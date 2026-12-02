@@ -3,7 +3,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "threads",
+    name: "thread",
     platforms: [
         .macOS(.v27),
         .iOS(.v27),
@@ -27,7 +27,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/executors", branch: "main"),
         .package(url: "https://github.com/rule-codes/finite", branch: "main", traits: ["Tagged"]),
         .package(
-            url: "https://github.com/rule-codes/synchronizers",
+            url: "https://github.com/rule-codes/synchronizer",
             branch: "main"
         ),
         .package(
@@ -52,25 +52,25 @@ let package = Package(
         .target(
             name: "Thread Barrier",
             dependencies: [
-                .product(name: "Synchronizer Blocking", package: "synchronizers")
+                .product(name: "Synchronizer Blocking", package: "synchronizer")
             ]
         ),
         .target(
             name: "Thread Gate",
             dependencies: [
-                .product(name: "Synchronizer Blocking", package: "synchronizers")
+                .product(name: "Synchronizer Blocking", package: "synchronizer")
             ]
         ),
         .target(
             name: "Thread Semaphore",
             dependencies: [
-                .product(name: "Synchronizer Blocking", package: "synchronizers")
+                .product(name: "Synchronizer Blocking", package: "synchronizer")
             ]
         ),
         .target(
             name: "Thread Worker",
             dependencies: [
-                .product(name: "Synchronizer Blocking", package: "synchronizers")
+                .product(name: "Synchronizer Blocking", package: "synchronizer")
             ]
         ),
 
@@ -82,7 +82,7 @@ let package = Package(
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Either", package: "either"),
                 .product(name: "Ownership", package: "ownership"),
-                .product(name: "Synchronizer Blocking", package: "synchronizers"),
+                .product(name: "Synchronizer Blocking", package: "synchronizer"),
             ]
         ),
         .target(

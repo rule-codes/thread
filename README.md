@@ -1,4 +1,4 @@
-# threads
+# thread
 
 Use this package when you work with real threads rather than tasks. Start from `Kernel.Thread.Pool` when async code has to call blocking work, such as a blocking system call, without tying up the cooperative pool. Use `Kernel.Thread.Semaphore`, `Kernel.Thread.Gate` and `Kernel.Thread.Barrier` to coordinate threads that block, `Kernel.Thread.Worker` for one long-lived thread you stop and join, and `Kernel.Thread.Actor` for an actor that runs on a thread executor. If the code that waits is async, use `Async.Semaphore` from swift-async-semaphore instead of `Kernel.Thread.Semaphore`. For raw thread spawning use swift-kernel, and for executors use swift-executors.
 
