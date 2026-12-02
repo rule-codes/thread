@@ -31,7 +31,7 @@ let package = Package(
             branch: "main"
         ),
         .package(
-            url: "https://github.com/rule-codes/async-semaphore",
+            url: "https://github.com/rule-codes/async",
             branch: "main"
         ),
         .package(
@@ -78,7 +78,7 @@ let package = Package(
             name: "Thread Pool",
             dependencies: [
                 .product(name: "Executors", package: "executors"),
-                .product(name: "Async Semaphore", package: "async-semaphore"),
+                .product(name: "Async Semaphore", package: "async"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Either", package: "either"),
                 .product(name: "Ownership", package: "ownership"),
@@ -123,7 +123,7 @@ let package = Package(
             dependencies: [
                 .target(name: "Thread Pool"),
                 .target(name: "Thread Gate"),
-                .product(name: "Async Semaphore", package: "async-semaphore"),
+                .product(name: "Async Semaphore", package: "async"),
                 .product(name: "Kernel Test Support", package: "kernel"),
             ]
         ),
