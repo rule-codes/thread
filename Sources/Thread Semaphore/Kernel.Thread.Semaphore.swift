@@ -1,5 +1,7 @@
 extension Kernel.Thread {
 
+    // swift-linter:disable:next unchecked sendable without reason
+    // REASON: _state is read and written only while sync is locked; sync and capacity are let.
     public final class Semaphore: @unchecked Sendable {
         @usableFromInline
         let sync: Synchronizer.Blocking<2>

@@ -85,6 +85,8 @@ extension Kernel.Thread.Pool {
                         }
 
                         let executor = executors.next()
+                        // swift-linter:disable:next discarded task
+                        // REASON: the operation runs on the pool's thread past a timeout or a cancellation, which only stop the wait; Lifecycle counts it until release(), and shutdown() waits for that count.
                         Task<Void, Never>(executorPreference: executor) {
                             guard let operation = work.take() else {
                                 preconditionFailure("Thread-pool operation was already taken")
@@ -175,6 +177,8 @@ extension Kernel.Thread.Pool {
                         }
 
                         let executor = executors.next()
+                        // swift-linter:disable:next discarded task
+                        // REASON: the operation runs on the pool's thread past a timeout or a cancellation, which only stop the wait; Lifecycle counts it until release(), and shutdown() waits for that count.
                         Task<Void, Never>(executorPreference: executor) {
                             guard let operation = work.take() else {
                                 preconditionFailure("Thread-pool operation was already taken")
@@ -227,7 +231,7 @@ extension Kernel.Thread.Pool {
         after remaining: Duration,
         for id: ObjectIdentifier
     ) -> Task<Void, Never> {
-        Task.detached { [lifecycle] in
+        Task { [lifecycle] in
             do {
                 try await Task.sleep(for: remaining)
             } catch {

@@ -1,5 +1,7 @@
 extension Kernel.Thread {
 
+    // swift-linter:disable:next unchecked sendable without reason
+    // REASON: _arrived and released are read and written only while sync is locked; target and sync are let.
     public final class Barrier: @unchecked Sendable {
         private var _arrived: Int = 0
         private let target: Int

@@ -1,5 +1,7 @@
 extension Kernel.Thread {
 
+    // swift-linter:disable:next unchecked sendable without reason
+    // REASON: _isOpen is read and written only while sync is locked; sync is a let.
     public final class Gate: @unchecked Sendable {
         private var _isOpen: Bool = false
         private let sync = Synchronizer.Blocking<1>()
