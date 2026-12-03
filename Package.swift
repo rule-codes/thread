@@ -19,12 +19,19 @@ let package = Package(
         .library(name: "Thread Worker", targets: ["Thread Worker"]),
         .library(name: "Thread Pool", targets: ["Thread Pool"]),
         .library(name: "Thread Actor", targets: ["Thread Actor"]),
+        .library(name: "Thread Executor", targets: ["Thread Executor"]),
 
         .library(name: "Threads", targets: ["Threads"]),
     ],
     dependencies: [
         .package(url: "https://github.com/rule-codes/kernel", branch: "main"),
-        .package(url: "https://github.com/rule-codes/executors", branch: "main"),
+        .package(url: "https://github.com/rule-codes/executor", branch: "main"),
+        .package(url: "https://github.com/rule-codes/tagged", branch: "main"),
+        .package(url: "https://github.com/rule-codes/clock", branch: "main"),
+        .package(url: "https://github.com/rule-codes/property", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ordinal", branch: "main"),
+        .package(url: "https://github.com/rule-codes/index", branch: "main"),
+        .package(url: "https://github.com/rule-codes/cpu", branch: "main"),
         .package(
             url: "https://github.com/rule-codes/synchronizer",
             branch: "main"
@@ -76,7 +83,7 @@ let package = Package(
         .target(
             name: "Thread Pool",
             dependencies: [
-                .product(name: "Executors", package: "executors"),
+                .target(name: "Thread Executor"),
                 .product(name: "Async Semaphore", package: "async"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Either", package: "either"),
@@ -87,10 +94,24 @@ let package = Package(
         .target(
             name: "Thread Actor",
             dependencies: [
-                .product(name: "Executors", package: "executors")
+                .target(name: "Thread Executor")
             ]
         ),
 
+        .target(
+            name: "Thread Executor",
+            dependencies: [
+                .product(name: "Tagged", package: "tagged"),
+                .product(name: "Kernel", package: "kernel"),
+                .product(name: "Clock Concurrency", package: "clock"),
+                .product(name: "Synchronizer Blocking", package: "synchronizer"),
+                .product(name: "Executor", package: "executor"),
+                .product(name: "Property", package: "property"),
+                .product(name: "Ordinal", package: "ordinal"),
+                .product(name: "Index", package: "index"),
+                .product(name: "CPU", package: "cpu"),
+            ]
+        ),
         .target(
             name: "Threads",
             dependencies: [
@@ -100,6 +121,15 @@ let package = Package(
                 .target(name: "Thread Worker"),
                 .target(name: "Thread Pool"),
                 .target(name: "Thread Actor"),
+                .target(name: "Thread Executor"),
+            ]
+        ),
+        .testTarget(
+            name: "Thread Executor Tests",
+            dependencies: [
+                .target(name: "Thread Executor"),
+                .product(name: "Kernel Test Support", package: "kernel"),
+                .product(name: "Clock Concurrency", package: "clock"),
             ]
         ),
 
