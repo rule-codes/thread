@@ -1,5 +1,5 @@
-import Thread_Executor
 import Testing
+import Thread_Executor
 
 enum `Executor.Main Tests` {}
 

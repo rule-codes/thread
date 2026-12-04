@@ -1,7 +1,7 @@
 import Clock_Concurrency
-import Thread_Executor
 import Synchronization
 import Testing
+import Thread_Executor
 
 enum `Executor.Timeout Tests` {}
 

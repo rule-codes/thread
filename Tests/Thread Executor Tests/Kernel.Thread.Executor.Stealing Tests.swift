@@ -1,7 +1,7 @@
-import Thread_Executor
 import Kernel_Test_Support
 import Synchronization
 import Testing
+import Thread_Executor
 
 extension Kernel.Thread.Executor.Stealing {
     enum Test {
