@@ -8,9 +8,16 @@ extension Kernel.Thread {
         private var released: Bool = false
         private let sync = Synchronizer.Blocking<1>()
 
-        public init(count: Int) {
+        public init(count: Kernel.Thread.Count) {
+            precondition(count >= .one, "Barrier count must be at least 1")
+            self.target = Int(clamping: count.cardinal)
+        }
+
+        @available(*, deprecated, message: "rewrite: Kernel.Thread.Barrier(count: Kernel.Thread.Count(UInt($0)))")
+        @_disfavoredOverload
+        public convenience init(count: some BinaryInteger) {
             precondition(count >= 1, "Barrier count must be at least 1")
-            self.target = count
+            self.init(count: Kernel.Thread.Count(UInt(count)))
         }
     }
 }

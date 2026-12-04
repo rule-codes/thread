@@ -15,9 +15,9 @@ extension Kernel.Thread.Executor {
 
         public init(_ options: Options = .init()) {
             self.count = options.count
-            let priorityTracking = options.priorityTracking
+            let priority = options.priority
             self.executors = Array(count: options.count) { _ in
-                Kernel.Thread.Executor(priorityTracking: priorityTracking)
+                Kernel.Thread.Executor(priority: priority)
             }
             self.cursor = .init(Atomic<Index<Kernel.Thread>>(.zero))
         }
@@ -30,8 +30,14 @@ extension Kernel.Thread.Executor.Sharded {
         executors[cursor.value.advance(within: count)]
     }
 
-    public func executor(at index: Int) -> Kernel.Thread.Executor {
-        executors[index % executors.count]
+    public func executor(at index: Index<Kernel.Thread>) -> Kernel.Thread.Executor {
+        executors[index % count]
+    }
+
+    @available(*, deprecated, message: "rewrite: executor(at: Index<Kernel.Thread>(Ordinal(UInt($0))))")
+    @_disfavoredOverload
+    public func executor(at index: some BinaryInteger) -> Kernel.Thread.Executor {
+        executors[Int(index) % executors.count]
     }
 
     public func isIsolatingCurrentContext() -> Bool? {
@@ -41,6 +47,8 @@ extension Kernel.Thread.Executor.Sharded {
         return false
     }
 
+    // swift-linter:disable:next compound identifier
+    // REASON: the same check as SerialExecutor.checkIsolated(), the standard library's name, which each shard implements; the pool keeps the name so that it reads as its shards do.
     public func checkIsolated() {
         guard isIsolatingCurrentContext() == true else {
             preconditionFailure(

@@ -4,7 +4,9 @@
 
 extension Executor {
 
-    public final class Main: SerialExecutor, @unsafe @unchecked Sendable {
+    // swift-linter:disable:next unchecked sendable without reason
+    // REASON: on Apple platforms the type stores nothing; elsewhere jobs, _stopped and _isRunning are read and written only while wait's lock is held, drainBuffer is touched only by the one thread inside run(until:), and wait and _shutdown are let.
+    public final class Main: SerialExecutor, @unchecked Sendable {
         #if !(os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS))
             private var jobs: Executor.Job.Queue
             private var drainBuffer: Executor.Job.Queue
@@ -69,10 +71,15 @@ extension Executor.Main {
     extension Executor.Main {
 
         public func run() {
-            runUntil { false }
+            run(until: { false })
         }
 
+        @available(*, deprecated, renamed: "run(until:)")
         public func runUntil(_ condition: () -> Bool) {
+            run(until: condition)
+        }
+
+        public func run(until condition: () -> Bool) {
             let entered: Bool = wait.withLock {
                 guard !_isRunning else { return false }
                 _isRunning = true

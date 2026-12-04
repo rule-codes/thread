@@ -1,6 +1,8 @@
 extension Executor {
 
-    public final class Cooperative: SerialExecutor, @unsafe @unchecked Sendable {
+    // swift-linter:disable:next unchecked sendable without reason
+    // REASON: jobs, _stopped and _isRunning are read and written only while wait's lock is held; drainBuffer is touched only by the one thread inside run(until:), which _isRunning admits alone; wait and _shutdown are let.
+    public final class Cooperative: SerialExecutor, @unchecked Sendable {
         private var jobs: Executor.Job.Queue
         private var drainBuffer: Executor.Job.Queue
 
@@ -52,10 +54,15 @@ extension Executor.Cooperative {
 extension Executor.Cooperative {
 
     public func run() {
-        runUntil { false }
+        run(until: { false })
     }
 
+    @available(*, deprecated, renamed: "run(until:)")
     public func runUntil(_ condition: () -> Bool) {
+        run(until: condition)
+    }
+
+    public func run(until condition: () -> Bool) {
         let entered: Bool = wait.withLock {
             guard !_isRunning else { return false }
             _isRunning = true

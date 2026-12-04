@@ -73,15 +73,15 @@ extension Kernel.Thread.Executor.Sharded.Test.Unit {
     }
 
     @Test
-    func `priorityTracking defaults to false`() {
+    func `priority defaults to ignored`() {
         let options = Kernel.Thread.Executor.Sharded.Options(count: 2)
-        #expect(options.priorityTracking == false)
+        #expect(options.priority == .ignored)
     }
 
     @Test
-    func `priorityTracking true runs jobs correctly`() async {
+    func `tracked priority runs jobs correctly`() async {
         let pool = Kernel.Thread.Executor.Sharded(
-            .init(count: 2, priorityTracking: true)
+            .init(count: 2, priority: .tracked)
         )
         let result = await Task(executorPreference: pool.next()) { 42 }.value
         #expect(result == 42)

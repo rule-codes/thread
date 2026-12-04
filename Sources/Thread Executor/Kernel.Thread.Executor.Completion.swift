@@ -3,14 +3,16 @@
     extension Kernel.Thread.Executor {
 
         @safe
-        public final class Completion: SerialExecutor, TaskExecutor, @unsafe @unchecked Sendable {
+        // swift-linter:disable:next unchecked sendable without reason
+        // REASON: loop is let and its queue is guarded by its own lock; threadHandle is written in init before the executor is shared, then read and taken only while loop.queueLock is held, or in deinit, when no other reference is left.
+        public final class Completion: SerialExecutor, TaskExecutor, @unchecked Sendable {
 
             let loop: Loop
             private var threadHandle: Kernel.Thread.Handle?
 
             public init(
                 kernel: consuming Kernel.Completion,
-                maxCompletionsPerPoll: Int = 256,
+                maxCompletionsPerPoll: Cardinal = 256,
                 tick:
                     sending @escaping (
                         () throws(Kernel.Completion.Error) -> UnsafeBufferPointer<
@@ -18,7 +20,11 @@
                         >
                     ) -> Outcome
             ) {
-                let loop = unsafe Loop(kernel: consume kernel, maxCompletionsPerPoll: maxCompletionsPerPoll, tick: tick)
+                let loop = unsafe Loop(
+                    kernel: consume kernel,
+                    maxCompletionsPerPoll: Int(clamping: maxCompletionsPerPoll),
+                    tick: tick
+                )
                 self.loop = loop
                 self.threadHandle = nil
                 loop.executor = self
@@ -27,6 +33,29 @@
                 ) { retained in
                     retained.consume().run()
                 }
+            }
+
+            @available(
+                *,
+                deprecated,
+                message: "rewrite: Kernel.Thread.Executor.Completion(kernel: $0, maxCompletionsPerPoll: Cardinal(UInt($1)), tick: $2)"
+            )
+            @_disfavoredOverload
+            public convenience init(
+                kernel: consuming Kernel.Completion,
+                maxCompletionsPerPoll: some BinaryInteger,
+                tick:
+                    sending @escaping (
+                        () throws(Kernel.Completion.Error) -> UnsafeBufferPointer<
+                            Kernel.Completion.Event
+                        >
+                    ) -> Outcome
+            ) {
+                unsafe self.init(
+                    kernel: kernel,
+                    maxCompletionsPerPoll: Cardinal(UInt(maxCompletionsPerPoll)),
+                    tick: tick
+                )
             }
 
             /// Ends the thread once its queue is empty, without waiting for it; the kernel is closed when the
@@ -77,6 +106,8 @@
             loop.queueLock.withLock { threadHandle?.isCurrent }
         }
 
+        // swift-linter:disable:next compound identifier
+        // REASON: witness of SerialExecutor.checkIsolated(), a requirement of the standard library.
         public func checkIsolated() {
             guard isIsolatingCurrentContext() == true else {
                 preconditionFailure(

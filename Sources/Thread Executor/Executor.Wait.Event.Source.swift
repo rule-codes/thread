@@ -25,6 +25,17 @@
 
     extension Executor.Wait.Event.Source {
 
+        /// Waits for events until the deadline, and gives the number of events written to `buffer`.
+        @inlinable
+        public mutating func wait(
+            deadline: Clock.Continuous.Deadline?,
+            into buffer: inout [Kernel.Event]
+        ) throws(Kernel.Event.Driver.Error) -> Cardinal {
+            Cardinal(UInt(clamping: try _source.poll(deadline: deadline, into: &buffer)))
+        }
+
+        @available(*, deprecated, message: "rewrite: Int(clamping: wait(deadline: $0, into: &$1))")
+        @_disfavoredOverload
         @inlinable
         public mutating func wait(
             deadline: Clock.Continuous.Deadline?,

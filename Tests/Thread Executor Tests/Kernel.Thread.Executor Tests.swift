@@ -65,7 +65,7 @@ extension Kernel.Thread.Executor.Test.`Edge Case` {
         Task(executorPreference: executor) {
             activeJobs.withLock { $0 += 1 }
             harness.update { $0.job1Running = true }
-            try? harness.wait(until: { $0.releaseJob1 }, timeout: .seconds(10))
+            do { try harness.wait(until: { $0.releaseJob1 }, timeout: .seconds(10)) } catch {}
             activeJobs.withLock { $0 -= 1 }
         }
 

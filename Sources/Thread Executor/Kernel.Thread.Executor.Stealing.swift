@@ -5,7 +5,9 @@ import Tagged
 
 extension Kernel.Thread.Executor {
 
-    public final class Stealing: TaskExecutor, @unsafe @unchecked Sendable {
+    // swift-linter:disable:next unchecked sendable without reason
+    // REASON: every stored property is let; crew is not Sendable itself, but its workers guard their queues with their own locks and its shutdown flag is atomic.
+    public final class Stealing: TaskExecutor, @unchecked Sendable {
         let crew: Crew
         private let cursor: Atomic<Index<Kernel.Thread>>
         public let count: Kernel.Thread.Count
@@ -16,7 +18,7 @@ extension Kernel.Thread.Executor {
             let crew = Crew(
                 workers: Array(count: options.count) { position in Worker(id: position) },
                 count: options.count,
-                priorityTracking: options.priorityTracking
+                priorityTracking: options.priority == .tracked
             )
             self.crew = crew
             crew.pool = self
@@ -70,5 +72,18 @@ extension Kernel.Thread.Executor.Stealing {
             } catch {
             }
         }
+    }
+}
+
+extension Kernel.Thread.Executor.Stealing {
+
+    public var runtime: Executor.Runtime {
+        if crew.workers.allSatisfy({ $0.runtime == .terminated }) { return .terminated }
+        return crew.shutdown.isSet ? .draining : .running
+    }
+
+    public var affinities: [Executor.Affinity] {
+        let total = crew.workers.count
+        return (0..<total).map { Executor.Affinity(index: $0, count: total) }
     }
 }

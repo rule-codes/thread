@@ -89,6 +89,7 @@ let package = Package(
                 .product(name: "Either", package: "either"),
                 .product(name: "Ownership", package: "ownership"),
                 .product(name: "Synchronizer Blocking", package: "synchronizer"),
+                .product(name: "Clock Concurrency", package: "clock"),
             ]
         ),
         .target(
@@ -153,6 +154,7 @@ let package = Package(
                 .target(name: "Thread Pool"),
                 .target(name: "Thread Gate"),
                 .product(name: "Async Semaphore", package: "async"),
+                .product(name: "Clock Concurrency", package: "clock"),
                 .product(name: "Kernel Test Support", package: "kernel"),
             ]
         ),

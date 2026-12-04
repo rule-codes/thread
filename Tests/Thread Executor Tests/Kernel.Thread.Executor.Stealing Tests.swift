@@ -34,7 +34,7 @@ private func withDeadline<T: Sendable>(
             if gate.claim() { continuation.resume(returning: value) }
         }
         Task {
-            try? await Task.sleep(for: deadline)
+            do { try await Task.sleep(for: deadline) } catch {}
             if gate.claim() { continuation.resume(returning: nil) }
         }
     }
@@ -66,9 +66,8 @@ extension Kernel.Thread.Executor.Stealing.Test.Unit {
             backlog.started.store(true, ordering: .releasing)
             while !backlog.released.load(ordering: .acquiring) {}
         }
-        while !backlog.started.load(ordering: .acquiring) {
-            await Task.yield()
-        }
+        // The blocker runs on the pool's own thread, so this spin ends without a suspension.
+        while !backlog.started.load(ordering: .acquiring) {}
 
         let tasks = (0..<2048).map { _ in
             Task(executorPreference: pool) {
@@ -96,15 +95,15 @@ extension Kernel.Thread.Executor.Stealing.Test.Unit {
     }
 
     @Test
-    func `priorityTracking defaults to false`() {
+    func `priority defaults to ignored`() {
         let options = Kernel.Thread.Executor.Stealing.Options(count: 2)
-        #expect(options.priorityTracking == false)
+        #expect(options.priority == .ignored)
     }
 
     @Test
-    func `priorityTracking true runs jobs correctly`() async {
+    func `tracked priority runs jobs correctly`() async {
         let pool = Kernel.Thread.Executor.Stealing(
-            .init(count: 2, priorityTracking: true)
+            .init(count: 2, priority: .tracked)
         )
         let result = await Task(executorPreference: pool) { 42 }.value
         #expect(result == 42)

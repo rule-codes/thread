@@ -3,14 +3,14 @@ import Testing
 
 @testable import Thread_Executor
 
-extension Executor {
-    enum `Affinity Test` {
+extension Executor.Affinity {
+    enum Test {
         @Suite struct Unit {}
         @Suite struct `Edge Case` {}
     }
 }
 
-extension Executor.`Affinity Test`.Unit {
+extension Executor.Affinity.Test.Unit {
     @Test
     func `sharded pool reports one affinity per shard, in order`() {
         let pool = Kernel.Thread.Executor.Sharded(.init(count: 3))
@@ -42,7 +42,7 @@ extension Executor.`Affinity Test`.Unit {
     }
 }
 
-extension Executor.`Affinity Test`.`Edge Case` {
+extension Executor.Affinity.Test.`Edge Case` {
     @Test
     func `pool of one shard reports a single affinity of count one`() {
         let pool = Kernel.Thread.Executor.Sharded(.init(count: 1))

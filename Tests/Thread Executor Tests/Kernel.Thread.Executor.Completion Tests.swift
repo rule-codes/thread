@@ -9,7 +9,7 @@ import Testing
     extension Kernel.Thread.Executor.Completion {
         enum Test {
             @Suite struct Unit {}
-            @Suite struct EdgeCase {}
+            @Suite struct `Edge Case` {}
         }
     }
 
@@ -23,7 +23,7 @@ import Testing
                 flush: {
                     let target = consumed.withLock { $0 } + 1
 
-                    try? wakes.wait(until: { $0 >= target }, timeout: .seconds(1))
+                    do { try wakes.wait(until: { $0 >= target }, timeout: .seconds(1)) } catch {}
                     consumed.withLock { $0 = target }
                     return .zero
                 },
@@ -50,7 +50,7 @@ import Testing
         }
     }
 
-    extension Kernel.Thread.Executor.Completion.Test.EdgeCase {
+    extension Kernel.Thread.Executor.Completion.Test.`Edge Case` {
 
         @Test
         func `enqueue during shutdown drain never overlaps a still-draining job`() async throws {
@@ -68,7 +68,7 @@ import Testing
             Task(executorPreference: executor) {
                 activeJobs.withLock { $0 += 1 }
                 harness.update { $0.job1Running = true }
-                try? harness.wait(until: { $0.releaseJob1 }, timeout: .seconds(10))
+                do { try harness.wait(until: { $0.releaseJob1 }, timeout: .seconds(10)) } catch {}
                 activeJobs.withLock { $0 -= 1 }
             }
 

@@ -3,21 +3,28 @@
     extension Kernel.Thread.Executor {
 
         @safe
-        public final class Polling: SerialExecutor, TaskExecutor, @unsafe @unchecked Sendable {
+        // swift-linter:disable:next unchecked sendable without reason
+        // REASON: loop is let and its queue is guarded by its own lock; threadHandle is written in init before the executor is shared, then read and taken only while loop.queueLock is held, or in deinit, when no other reference is left.
+        public final class Polling: SerialExecutor, TaskExecutor, @unchecked Sendable {
 
             let loop: Loop
             private var threadHandle: Kernel.Thread.Handle?
 
             public init(
                 source: consuming Kernel.Event.Source,
-                maxEventsPerPoll: Int = 256,
-                priorityTracking: Bool = false,
+                maxEventsPerPoll: Cardinal = 256,
+                priority: Kernel.Thread.Executor.Priority = .ignored,
                 tick:
                     sending @escaping (
                         () throws(Kernel.Event.Driver.Error) -> UnsafeBufferPointer<Kernel.Event>
                     ) -> Outcome
             ) {
-                let loop = unsafe Loop(source: consume source, maxEventsPerPoll: maxEventsPerPoll, priorityTracking: priorityTracking, tick: tick)
+                let loop = unsafe Loop(
+                    source: consume source,
+                    maxEventsPerPoll: Int(clamping: maxEventsPerPoll),
+                    priorityTracking: priority == .tracked,
+                    tick: tick
+                )
                 self.loop = loop
                 self.threadHandle = nil
                 loop.executor = self
@@ -26,6 +33,29 @@
                 ) { retained in
                     retained.consume().run()
                 }
+            }
+
+            @available(
+                *,
+                deprecated,
+                message: "rewrite: Kernel.Thread.Executor.Polling(source: $0, maxEventsPerPoll: Cardinal(UInt($1)), priority: $2 ? .tracked : .ignored, tick: $3)"
+            )
+            @_disfavoredOverload
+            public convenience init(
+                source: consuming Kernel.Event.Source,
+                maxEventsPerPoll: some BinaryInteger = 256,
+                priorityTracking: Bool = false,
+                tick:
+                    sending @escaping (
+                        () throws(Kernel.Event.Driver.Error) -> UnsafeBufferPointer<Kernel.Event>
+                    ) -> Outcome
+            ) {
+                unsafe self.init(
+                    source: source,
+                    maxEventsPerPoll: Cardinal(UInt(maxEventsPerPoll)),
+                    priority: priorityTracking ? .tracked : .ignored,
+                    tick: tick
+                )
             }
 
             /// Ends the thread once its queue is empty, without waiting for it.
@@ -84,6 +114,8 @@
             loop.queueLock.withLock { threadHandle?.isCurrent }
         }
 
+        // swift-linter:disable:next compound identifier
+        // REASON: witness of SerialExecutor.checkIsolated(), a requirement of the standard library.
         public func checkIsolated() {
             guard isIsolatingCurrentContext() == true else {
                 preconditionFailure(
