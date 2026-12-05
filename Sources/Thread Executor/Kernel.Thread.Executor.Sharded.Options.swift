@@ -4,11 +4,11 @@ extension Kernel.Thread.Executor.Sharded {
 
         public var count: Kernel.Thread.Count
 
-        public var priorityTracking: Bool
+        public var priority: Kernel.Thread.Executor.Priority
 
         public init(
             count: Kernel.Thread.Count? = nil,
-            priorityTracking: Bool = false
+            priority: Kernel.Thread.Executor.Priority = .ignored
         ) {
             self.count =
                 count
@@ -16,11 +16,27 @@ extension Kernel.Thread.Executor.Sharded {
                     Self.defaultCount,
                     Kernel.Thread.Count(Int(CPU.Logical.count))
                 )
-            self.priorityTracking = priorityTracking
+            self.priority = priority
         }
     }
 }
 
 extension Kernel.Thread.Executor.Sharded.Options {
+
+    @available(*, deprecated, message: "rewrite: .init(count: $0, priority: $1 ? .tracked : .ignored)")
+    @_disfavoredOverload
+    public init(
+        count: Kernel.Thread.Count? = nil,
+        priorityTracking: Bool = false
+    ) {
+        self.init(count: count, priority: priorityTracking ? .tracked : .ignored)
+    }
+
+    @available(*, deprecated, message: "rewrite: priority == .tracked")
+    public var priorityTracking: Bool {
+        get { priority == .tracked }
+        set { priority = newValue ? .tracked : .ignored }
+    }
+
     private static let defaultCount: Kernel.Thread.Count = 4
 }

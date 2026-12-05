@@ -1,4 +1,5 @@
 import Async_Semaphore
+import Clock_Concurrency
 import Either
 import Kernel_Test_Support
 import Testing
@@ -494,5 +495,29 @@ extension Kernel.Thread.Pool.Test.Admission {
             }
         }
         Issue.record("Expected one operation waiting for admission")
+    }
+}
+
+extension Kernel.Thread.Pool.Test.`Edge Case` {
+
+    @Test
+    func `timeout is measured on the clock of the options`() async {
+        let pool = Kernel.Thread.Pool(
+            .init(workers: .init(1), clock: Clock.`Any`(Clock.Immediate()))
+        )
+        let release = Kernel.Thread.Gate()
+        let failure: Kernel.Thread.Pool.Error?
+        do throws(Kernel.Thread.Pool.Error) {
+            _ = try await pool.run(timeout: .seconds(3600)) {
+                release.wait()
+                return 1
+            }
+            failure = nil
+        } catch {
+            failure = error
+        }
+        #expect(failure == .timeout)
+        release.open()
+        pool.shutdown()
     }
 }

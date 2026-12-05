@@ -11,11 +11,19 @@ extension Kernel.Thread {
 
         public let capacity: Int
 
-        public init(capacity: Int) {
-            precondition(capacity >= 1, "Semaphore capacity must be at least 1")
-            self.capacity = capacity
+        public init(capacity: Cardinal) {
+            precondition(capacity >= .one, "Semaphore capacity must be at least 1")
+            let permits = Int(clamping: capacity)
+            self.capacity = permits
             self.sync = Synchronizer.Blocking<2>()
-            self._state = State(capacity: capacity)
+            self._state = State(capacity: permits)
+        }
+
+        @available(*, deprecated, message: "rewrite: Kernel.Thread.Semaphore(capacity: Cardinal(UInt($0)))")
+        @_disfavoredOverload
+        public convenience init(capacity: some BinaryInteger) {
+            precondition(capacity >= 1, "Semaphore capacity must be at least 1")
+            self.init(capacity: Cardinal(UInt(capacity)))
         }
     }
 }

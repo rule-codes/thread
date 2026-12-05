@@ -3,14 +3,14 @@ import Testing
 
 @testable import Thread_Executor
 
-extension Executor {
-    enum `Runtime Test` {
+extension Executor.Runtime {
+    enum Test {
         @Suite struct Unit {}
         @Suite struct `Edge Case` {}
     }
 }
 
-extension Executor.`Runtime Test`.Unit {
+extension Executor.Runtime.Test.Unit {
     @Test
     func `single-thread executor reports running before shutdown`() {
         let executor = Kernel.Thread.Executor()
@@ -54,7 +54,7 @@ extension Executor.`Runtime Test`.Unit {
     }
 }
 
-extension Executor.`Runtime Test`.`Edge Case` {
+extension Executor.Runtime.Test.`Edge Case` {
     @Test
     func `sharded pool of one shard aggregates the single shard's state`() {
         let pool = Kernel.Thread.Executor.Sharded(.init(count: 1))

@@ -1,12 +1,14 @@
 extension Kernel.Thread {
 
-    public final class Executor: SerialExecutor, TaskExecutor, @unsafe @unchecked Sendable {
+    // swift-linter:disable:next unchecked sendable without reason
+    // REASON: loop is let and its queue is guarded by loop.wait's lock; threadHandle is written in init before the executor is shared, then read and taken only while that lock is held, or in deinit, when no other reference is left.
+    public final class Executor: SerialExecutor, TaskExecutor, @unchecked Sendable {
 
         let loop: Loop
         private var threadHandle: Kernel.Thread.Handle?
 
-        public init(mode: Mode = .serial, priorityTracking: Bool = false) {
-            let loop = Loop(mode: mode, priorityTracking: priorityTracking)
+        public init(mode: Mode = .serial, priority: Priority = .ignored) {
+            let loop = Loop(mode: mode, priorityTracking: priority == .tracked)
             self.loop = loop
             self.threadHandle = nil
             loop.executor = self
@@ -15,6 +17,12 @@ extension Kernel.Thread {
             ) { retained in
                 retained.consume().run()
             }
+        }
+
+        @available(*, deprecated, message: "rewrite: Kernel.Thread.Executor(mode: $0, priority: $1 ? .tracked : .ignored)")
+        @_disfavoredOverload
+        public convenience init(mode: Mode = .serial, priorityTracking: Bool = false) {
+            self.init(mode: mode, priority: priorityTracking ? .tracked : .ignored)
         }
 
         /// Ends the thread once its queue is empty, without waiting for it.
@@ -79,6 +87,8 @@ extension Kernel.Thread.Executor {
         loop.wait.withLock { threadHandle?.isCurrent }
     }
 
+    // swift-linter:disable:next compound identifier
+    // REASON: witness of SerialExecutor.checkIsolated(), a requirement of the standard library.
     public func checkIsolated() {
         guard isIsolatingCurrentContext() == true else {
             preconditionFailure(
@@ -129,6 +139,9 @@ extension Kernel.Thread.Executor {
     ) {
         #if os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
             if priorityTracking,
+                // swift-linter:disable:next raw value access
+                // REASON: JobPriority is the standard library's and has no typed conversion; its raw value is
+                // the priority that Darwin's QoS initializer maps.
                 let qos = Darwin.Kernel.Thread.QoS(priority: UInt32(job.priority.rawValue))
             {
                 qos.withOverride {
@@ -149,6 +162,9 @@ extension Kernel.Thread.Executor {
     ) {
         #if os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
             if priorityTracking,
+                // swift-linter:disable:next raw value access
+                // REASON: JobPriority is the standard library's and has no typed conversion; its raw value is
+                // the priority that Darwin's QoS initializer maps.
                 let qos = Darwin.Kernel.Thread.QoS(priority: UInt32(job.priority.rawValue))
             {
                 qos.withOverride {

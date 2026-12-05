@@ -1,5 +1,6 @@
 internal import Async_Semaphore
 internal import Cardinal
+public import Clock_Concurrency
 public import Either
 internal import Ownership
 
@@ -9,6 +10,7 @@ extension Kernel.Thread {
         let executors: Kernel.Thread.Executor.Sharded
         let admission: Async.Semaphore
         let lifecycle: Kernel.Thread.Pool.Lifecycle
+        let clock: Clock.`Any`<Duration>
 
         public init(_ options: Options = .init()) {
             let admitted = Int(clamping: options.admitted)
@@ -16,6 +18,7 @@ extension Kernel.Thread {
             self.executors = Kernel.Thread.Executor.Sharded(.init(count: options.workers))
             self.admission = Async.Semaphore(capacity: admitted)
             self.lifecycle = Kernel.Thread.Pool.Lifecycle(maximum: maximum)
+            self.clock = options.clock
         }
     }
 }
@@ -44,7 +47,7 @@ extension Kernel.Thread.Pool {
             _ operation: sending @escaping () -> T
         ) async throws(Kernel.Thread.Pool.Error) -> sending T
     {
-        let started = ContinuousClock.now
+        let started = clock.now
         try lifecycle.reserve()
         let result = Ownership.Latch<T>()
         let work = Ownership.Latch(operation)
@@ -61,7 +64,7 @@ extension Kernel.Thread.Pool {
                 }
 
                 if let timeout {
-                    let elapsed = started.duration(to: .now)
+                    let elapsed = started.duration(to: clock.now)
                     let remaining = elapsed < timeout ? timeout - elapsed : .zero
                     timer.store(deadline(after: remaining, for: id))
                 }
@@ -231,9 +234,9 @@ extension Kernel.Thread.Pool {
         after remaining: Swift.Duration,
         for id: ObjectIdentifier
     ) -> Task<Void, Never> {
-        Task { [lifecycle] in
+        Task { [lifecycle, clock] in
             do {
-                try await Task.sleep(for: remaining)
+                try await clock.sleep(until: clock.now.advanced(by: remaining), tolerance: nil)
             } catch {
                 return
             }

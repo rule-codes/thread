@@ -63,13 +63,13 @@
                 drainJobs()
                 if shutdown.isSet { break }
 
-                let count: Int
+                let count: Cardinal
                 let waitError: Kernel.Event.Driver.Error?
                 do throws(Kernel.Event.Driver.Error) {
                     count = try waitSource.wait(deadline: nil, into: &eventBuffer)
                     waitError = nil
                 } catch {
-                    count = 0
+                    count = .zero
                     waitError = error
                 }
                 if shutdown.isSet { break }
@@ -80,7 +80,7 @@
                         if let waitError { throw waitError }
                         return unsafe UnsafeBufferPointer<Kernel.Event>(
                             start: base.baseAddress,
-                            count: count
+                            count: Int(clamping: count)
                         )
                     }
                 }

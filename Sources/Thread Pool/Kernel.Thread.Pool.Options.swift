@@ -1,4 +1,5 @@
 public import Cardinal
+public import Clock_Concurrency
 
 extension Kernel.Thread.Pool {
 
@@ -10,10 +11,14 @@ extension Kernel.Thread.Pool {
 
         public let queued: Cardinal
 
+        /// The clock a timeout of `run(timeout:_:)` is measured and waited on.
+        public let clock: Clock.`Any`<Duration>
+
         public init(
             workers: Kernel.Thread.Count? = nil,
             admitted: Cardinal = Cardinal(256),
-            queued: Cardinal = Cardinal(256)
+            queued: Cardinal = Cardinal(256),
+            clock: Clock.`Any`<Duration> = Clock.`Any`(ContinuousClock())
         ) {
             precondition(admitted > .zero, "Thread-pool admission must be positive")
             let capacity = admitted.add.saturating(queued)
@@ -21,6 +26,7 @@ extension Kernel.Thread.Pool {
             self.workers = workers
             self.admitted = admitted
             self.queued = queued
+            self.clock = clock
         }
     }
 }

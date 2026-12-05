@@ -46,7 +46,7 @@ private func withDeadline<T: Sendable>(
             if gate.claim() { continuation.resume(returning: value) }
         }
         Task {
-            try? await Task.sleep(for: deadline)
+            do { try await Task.sleep(for: deadline) } catch {}
             if gate.claim() { continuation.resume(returning: nil) }
         }
     }
@@ -67,9 +67,9 @@ extension Executor.Cooperative.Test.Unit {
     }
 
     @Test
-    func `runUntil returns immediately when condition is already true`() {
+    func `run(until:) returns immediately when condition is already true`() {
         let executor = Executor.Cooperative()
-        executor.runUntil { true }
+        executor.run(until: { true })
         executor.shutdown()
     }
 
@@ -117,7 +117,7 @@ extension Executor.Cooperative.Test.Integration {
             Kernel.Thread.trap { executor.run() }
         )
 
-        try? await Task.sleep(for: .milliseconds(50))
+        do { try await Task.sleep(for: .milliseconds(50)) } catch {}
         executor.shutdown()
 
         do throws(Kernel.Thread.Error) {
@@ -134,7 +134,7 @@ extension Executor.Cooperative.Test.Integration {
             Kernel.Thread.trap { executor.run() }
         )
 
-        try? await Task.sleep(for: .milliseconds(50))
+        do { try await Task.sleep(for: .milliseconds(50)) } catch {}
         executor.stop()
 
         do throws(Kernel.Thread.Error) {
@@ -146,14 +146,14 @@ extension Executor.Cooperative.Test.Integration {
     }
 
     @Test
-    func `stop from another thread causes runUntil to return`() async {
+    func `stop from another thread causes run(until:) to return`() async {
         let executor = Executor.Cooperative()
 
         let thread = Kernel.Thread.Handle.Reference(
-            Kernel.Thread.trap { executor.runUntil { false } }
+            Kernel.Thread.trap { executor.run(until: { false }) }
         )
 
-        try? await Task.sleep(for: .milliseconds(50))
+        do { try await Task.sleep(for: .milliseconds(50)) } catch {}
         executor.stop()
 
         do throws(Kernel.Thread.Error) {
@@ -172,7 +172,7 @@ extension Executor.Cooperative.Test.Integration {
             Kernel.Thread.trap { executor.run() }
         )
 
-        try? await Task.sleep(for: .milliseconds(50))
+        do { try await Task.sleep(for: .milliseconds(50)) } catch {}
 
         await helper.increment()
         let result = await helper.value
@@ -194,7 +194,7 @@ extension Executor.Cooperative.Test.Integration {
             Kernel.Thread.trap { executor.run() }
         )
 
-        try? await Task.sleep(for: .milliseconds(50))
+        do { try await Task.sleep(for: .milliseconds(50)) } catch {}
 
         executor.stop()
         executor.shutdown()

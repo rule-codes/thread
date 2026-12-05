@@ -3,7 +3,9 @@ import Ordinal
 
 extension Kernel.Thread.Executor.Stealing {
 
-    package final class Worker: @unsafe @unchecked Sendable {
+    // swift-linter:disable:next unchecked sendable without reason
+    // REASON: deque, overflow and loopExited are read and written only while wait's lock is held; handle is written by start(crew:) before the thread runs and taken once at the end; rngState is touched only by the worker's own thread.
+    package final class Worker: @unchecked Sendable {
         let id: Index<Kernel.Thread>
         private var deque: Executor::Executor.Job.Deque
         private var overflow: Executor::Executor.Job.Queue
@@ -136,6 +138,15 @@ extension Kernel.Thread.Executor.Stealing.Worker {
             }
             guard let job else { return }
             crew.run(job)
+        }
+    }
+}
+
+extension Kernel.Thread.Executor.Stealing.Worker {
+
+    var runtime: Executor.Runtime {
+        wait.withLock {
+            loopExited ? .terminated : .running
         }
     }
 }
