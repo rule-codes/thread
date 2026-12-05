@@ -24,7 +24,7 @@
         }
 
         /// Sleeps until `clock` has moved `limit` on from now, then calls `fire`; a cancelled sleep calls nothing.
-        func sleep<Kept: Clock.Nonsending<Duration>>(on clock: Kept, for limit: Duration, then fire: @Sendable () -> Void) async {
+        func sleep<Kept: Clock.Nonsending<Swift.Duration>>(on clock: Kept, for limit: Swift.Duration, then fire: @Sendable () -> Void) async {
             do {
                 try await clock.sleep(until: clock.now.advanced(by: limit), tolerance: nil)
             } catch {

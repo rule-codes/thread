@@ -23,7 +23,7 @@ extension Executor.Wait.Condvar {
         sync.wait()
     }
 
-    public func wait(timeout: Duration) -> Bool {
+    public func wait(timeout: Swift.Duration) -> Bool {
         sync.wait(timeout: timeout)
     }
 }

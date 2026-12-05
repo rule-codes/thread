@@ -31,7 +31,7 @@ extension Kernel.Thread.Gate {
         }
     }
 
-    public func wait(timeout: Duration) -> Bool {
+    public func wait(timeout: Swift.Duration) -> Bool {
         sync.lock()
         defer { sync.unlock() }
         while !_isOpen {

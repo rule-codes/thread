@@ -27,7 +27,7 @@ extension `Executor.Timeout Tests` {
 
         var now: Instant { base.now }
 
-        func sleep(until deadline: Instant, tolerance: Duration?) async throws(CancellationError) {
+        func sleep(until deadline: Instant, tolerance: Swift.Duration?) async throws(CancellationError) {
             begun.yield()
             do {
                 try await base.sleep(until: deadline, tolerance: tolerance)

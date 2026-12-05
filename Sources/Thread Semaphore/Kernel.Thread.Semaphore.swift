@@ -50,7 +50,7 @@ extension Kernel.Thread.Semaphore {
     }
 
     @usableFromInline
-    func _acquire(timeout duration: Duration) throws(Error) -> Bool {
+    func _acquire(timeout duration: Swift.Duration) throws(Error) -> Bool {
         sync.lock()
         defer { sync.unlock() }
 
@@ -86,7 +86,7 @@ extension Kernel.Thread.Semaphore {
     }
 
     @usableFromInline
-    func _acquire(cancellation token: Cancellation, poll interval: Duration) throws(Error) {
+    func _acquire(cancellation token: Cancellation, poll interval: Swift.Duration) throws(Error) {
         sync.lock()
         defer { sync.unlock() }
 

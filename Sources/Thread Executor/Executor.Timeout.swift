@@ -19,7 +19,7 @@
         /// when the answer or a cancellation does. A limit of no time or less ends the wait at once: `expired` is
         /// called and the operation never starts. The answer is handed over once, so it need not be `Sendable`.
         public static func answer<Answer>(
-            within limit: Duration,
+            within limit: Swift.Duration,
             expired: (@Sendable () -> Void)? = nil,
             _ operation: @escaping @Sendable @isolated(any) () async -> sending Answer
         ) async -> sending Answer? {
@@ -31,7 +31,7 @@
         /// `answer(within:expired:_:)` with the operation's task preferring `executor`, so a call that blocks its
         /// thread blocks one of that executor's.
         public static func answer<Answer>(
-            within limit: Duration,
+            within limit: Swift.Duration,
             on executor: some TaskExecutor,
             expired: (@Sendable () -> Void)? = nil,
             _ operation: @escaping @Sendable @isolated(any) () async -> sending Answer
@@ -46,8 +46,8 @@
         ///
         /// The limit sleeps on `Keeper`, an actor on a thread of its own, so it ends the wait however busy the
         /// cooperative pool is, and a clock that resumes a sleeper on its actor, as `Clock.Test` does, can wake it.
-        public static func answer<Answer, Kept: Clock.Nonsending<Duration>>(
-            within limit: Duration,
+        public static func answer<Answer, Kept: Clock.Nonsending<Swift.Duration>>(
+            within limit: Swift.Duration,
             clock: Kept,
             on executor: some TaskExecutor,
             expired: (@Sendable () -> Void)? = nil,
@@ -70,7 +70,7 @@
         /// passes and gives the function that disarms it; `start` begins the operation's task, which ends `ending`
         /// with its answer. Without `arm`, the limit is a `Timer` on the wall clock.
         static func wait<Answer>(
-            within limit: Duration,
+            within limit: Swift.Duration,
             expired: (@Sendable () -> Void)?,
             arm: ((@escaping @Sendable () -> Void) -> @Sendable () -> Void)? = nil,
             start: (Ending<Answer>) -> Void
@@ -101,7 +101,7 @@
 
         /// Waits `limit` of wall time, or until the waiting task is cancelled. A limit of no time or less returns
         /// without suspending.
-        public static func pause(_ limit: Duration) async {
+        public static func pause(_ limit: Swift.Duration) async {
             guard limit > .zero else { return }
             let ending = Ending<Never>()
             let timer = Timer(after: limit) { _ = ending.end(with: nil) }

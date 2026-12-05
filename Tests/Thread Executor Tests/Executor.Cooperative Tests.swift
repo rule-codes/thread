@@ -36,7 +36,7 @@ private final class OneShot: Sendable {
 }
 
 private func withDeadline<T: Sendable>(
-    _ deadline: Duration = .seconds(5),
+    _ deadline: Swift.Duration = .seconds(5),
     _ operation: @escaping @Sendable () async -> T
 ) async -> T? {
     let gate = OneShot()

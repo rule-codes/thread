@@ -5,16 +5,16 @@ extension Kernel.Thread.Semaphore.Run {
         let semaphore: Kernel.Thread.Semaphore
 
         @usableFromInline
-        let duration: Duration
+        let duration: Swift.Duration
 
         @usableFromInline
-        init(semaphore: Kernel.Thread.Semaphore, duration: Duration) {
+        init(semaphore: Kernel.Thread.Semaphore, duration: Swift.Duration) {
             self.semaphore = semaphore
             self.duration = duration
         }
     }
 
-    public func timeout(_ duration: Duration) -> Timeout {
+    public func timeout(_ duration: Swift.Duration) -> Timeout {
         Timeout(semaphore: semaphore, duration: duration)
     }
 }

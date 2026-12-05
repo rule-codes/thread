@@ -13,7 +13,7 @@
 
             /// Arms a timer that calls `fire` once `limit` has passed on the wall clock; a limit of no time or less
             /// fires as soon as the queue runs it.
-            public init(after limit: Duration, _ fire: @escaping @Sendable () -> Void) {
+            public init(after limit: Swift.Duration, _ fire: @escaping @Sendable () -> Void) {
                 let phase = Phase()
                 self.phase = phase
                 Self.queue.asyncAfter(wallDeadline: .now() + .nanoseconds(Self.nanoseconds(limit))) {
@@ -28,7 +28,7 @@
         static let queue = DispatchQueue(label: "Executor.Timeout.Timer")
 
         /// A duration as whole nanoseconds for dispatch, held to what an `Int` counts and to no less than zero.
-        static func nanoseconds(_ limit: Duration) -> Int {
+        static func nanoseconds(_ limit: Swift.Duration) -> Int {
             let (seconds, attoseconds) = limit.components
             guard seconds >= 0, attoseconds >= 0 else { return 0 }
             let (whole, wide) = Int(clamping: seconds).multipliedReportingOverflow(by: 1_000_000_000)

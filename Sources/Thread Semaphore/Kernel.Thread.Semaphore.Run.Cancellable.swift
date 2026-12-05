@@ -8,7 +8,7 @@ extension Kernel.Thread.Semaphore.Run {
         let token: Kernel.Thread.Semaphore.Cancellation
 
         @usableFromInline
-        var interval: Duration
+        var interval: Swift.Duration
 
         @usableFromInline
         init(semaphore: Kernel.Thread.Semaphore, token: Kernel.Thread.Semaphore.Cancellation) {
@@ -25,9 +25,9 @@ extension Kernel.Thread.Semaphore.Run {
 
 extension Kernel.Thread.Semaphore.Run.Cancellable {
     @usableFromInline
-    static let minimum: Duration = .milliseconds(1)
+    static let minimum: Swift.Duration = .milliseconds(1)
 
-    public func poll(_ interval: Duration) -> Self {
+    public func poll(_ interval: Swift.Duration) -> Self {
         var copy = self
         copy.interval = max(interval, Self.minimum)
         return copy

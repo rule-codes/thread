@@ -40,7 +40,7 @@ extension Kernel.Thread.Pool {
 
     nonisolated(nonsending)
         public func run<T: ~Copyable>(
-            timeout: Duration? = nil,
+            timeout: Swift.Duration? = nil,
             _ operation: sending @escaping () -> T
         ) async throws(Kernel.Thread.Pool.Error) -> sending T
     {
@@ -128,7 +128,7 @@ extension Kernel.Thread.Pool {
     @_disfavoredOverload
     nonisolated(nonsending)
         public func run<T: ~Copyable, E: Swift.Error>(
-            timeout: Duration? = nil,
+            timeout: Swift.Duration? = nil,
             _ operation: sending @escaping () throws(E) -> T
         ) async throws(Either<Kernel.Thread.Pool.Error, E>) -> sending T
     {
@@ -228,7 +228,7 @@ extension Kernel.Thread.Pool {
     }
 
     private func deadline(
-        after remaining: Duration,
+        after remaining: Swift.Duration,
         for id: ObjectIdentifier
     ) -> Task<Void, Never> {
         Task { [lifecycle] in

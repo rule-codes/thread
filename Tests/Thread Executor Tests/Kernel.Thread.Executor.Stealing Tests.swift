@@ -24,7 +24,7 @@ private final class Backlog: Sendable {
 }
 
 private func withDeadline<T: Sendable>(
-    _ deadline: Duration = .seconds(15),
+    _ deadline: Swift.Duration = .seconds(15),
     _ operation: @escaping @Sendable () async -> T
 ) async -> T? {
     let gate = OneShot()

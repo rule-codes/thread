@@ -1,7 +1,7 @@
 import Thread_Gate
 
 extension Kernel.Thread.Gate {
-    func opened(within timeout: Duration) async -> Bool {
+    func opened(within timeout: Swift.Duration) async -> Bool {
         let deadline = ContinuousClock.now.advanced(by: timeout)
         while !isOpen {
             guard ContinuousClock.now < deadline else { return false }
