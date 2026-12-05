@@ -1,4 +1,4 @@
-internal import Synchronizer_Blocking
+internal import Synchronizer
 
 extension Kernel.Thread.Pool {
 
@@ -77,7 +77,7 @@ extension Kernel.Thread.Pool.Lifecycle {
         sync.unlock()
 
         if idle {
-            sync.broadcast(condition: 0)
+            sync.broadcast(condition: Ordinal(UInt(0)))
         }
     }
 
@@ -94,7 +94,7 @@ extension Kernel.Thread.Pool.Lifecycle {
         sync.lock()
         defer { sync.unlock() }
         while count != 0 {
-            sync.wait(condition: 0)
+            sync.wait(condition: Ordinal(UInt(0)))
         }
     }
 }

@@ -29,7 +29,7 @@
                 self.threadHandle = nil
                 loop.executor = self
                 self.threadHandle = unsafe Kernel.Thread.trap(
-                    Ownership.Transfer.Retained<Kernel.Thread.Executor.Completion.Loop>.Outgoing(loop)
+                    Ownership.Retained<Kernel.Thread.Executor.Completion.Loop>(loop)
                 ) { retained in
                     retained.consume().run()
                 }

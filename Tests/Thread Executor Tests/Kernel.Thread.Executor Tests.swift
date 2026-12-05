@@ -57,10 +57,10 @@ extension Kernel.Thread.Executor.Test.`Edge Case` {
             var job1Running = false
             var releaseJob1 = false
         }
-        let harness = KernelThreadTest.Harness(State())
+        let harness = Kernel.Thread.Test.Harness(State())
         let executor = Kernel.Thread.Executor()
-        let activeJobs = LockedBox<Int>(0)
-        let concurrentExecutionDetected = LockedBox<Bool>(false)
+        let activeJobs = Kernel.Thread.Test.Box<Int>(0)
+        let concurrentExecutionDetected = Kernel.Thread.Test.Box<Bool>(false)
 
         Task(executorPreference: executor) {
             activeJobs.withLock { $0 += 1 }

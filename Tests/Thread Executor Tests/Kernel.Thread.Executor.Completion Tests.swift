@@ -16,8 +16,8 @@ import Testing
     extension Kernel.Thread.Executor.Completion.Test {
 
         fileprivate static func syntheticKernel() -> Kernel.Completion {
-            let wakes = KernelThreadTest.Harness(0)
-            let consumed = LockedBox<Int>(0)
+            let wakes = Kernel.Thread.Test.Harness(0)
+            let consumed = Kernel.Thread.Test.Box<Int>(0)
             let driver = Kernel.Completion.Driver(
                 submit: { _, _ in },
                 flush: {
@@ -58,12 +58,12 @@ import Testing
                 var job1Running = false
                 var releaseJob1 = false
             }
-            let harness = KernelThreadTest.Harness(State())
+            let harness = Kernel.Thread.Test.Harness(State())
             let executor = unsafe Kernel.Thread.Executor.Completion(
                 kernel: Kernel.Thread.Executor.Completion.Test.syntheticKernel()
             ) { _ in .continue }
-            let activeJobs = LockedBox<Int>(0)
-            let concurrentExecutionDetected = LockedBox<Bool>(false)
+            let activeJobs = Kernel.Thread.Test.Box<Int>(0)
+            let concurrentExecutionDetected = Kernel.Thread.Test.Box<Bool>(false)
 
             Task(executorPreference: executor) {
                 activeJobs.withLock { $0 += 1 }

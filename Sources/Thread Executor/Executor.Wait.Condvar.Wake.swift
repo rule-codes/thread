@@ -1,5 +1,5 @@
 public import Property
-internal import Synchronizer_Blocking
+internal import Synchronizer
 
 extension Executor.Wait.Condvar {
 

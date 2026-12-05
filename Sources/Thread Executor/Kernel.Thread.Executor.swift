@@ -13,7 +13,7 @@ extension Kernel.Thread {
             self.threadHandle = nil
             loop.executor = self
             self.threadHandle = unsafe Kernel.Thread.trap(
-                Ownership.Transfer.Retained<Kernel.Thread.Executor.Loop>.Outgoing(loop)
+                Ownership.Retained<Kernel.Thread.Executor.Loop>(loop)
             ) { retained in
                 retained.consume().run()
             }

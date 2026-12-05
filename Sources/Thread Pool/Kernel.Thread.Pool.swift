@@ -10,13 +10,13 @@ extension Kernel.Thread {
         let executors: Kernel.Thread.Executor.Sharded
         let admission: Async.Semaphore
         let lifecycle: Kernel.Thread.Pool.Lifecycle
-        let clock: Clock.`Any`<Duration>
+        let clock: Clock.`Any`<Swift.Duration>
 
         public init(_ options: Options = .init()) {
             let admitted = Int(clamping: options.admitted)
             let maximum = Int(clamping: options.admitted.add.saturating(options.queued))
             self.executors = Kernel.Thread.Executor.Sharded(.init(count: options.workers))
-            self.admission = Async.Semaphore(capacity: admitted)
+            self.admission = Async.Semaphore.init(capacity: Cardinal(UInt(clamping: admitted)))
             self.lifecycle = Kernel.Thread.Pool.Lifecycle(maximum: maximum)
             self.clock = options.clock
         }

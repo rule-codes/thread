@@ -19,7 +19,7 @@ extension Kernel.Thread.Executor.Stealing {
 
         init(id: Index<Kernel.Thread>) {
             self.id = id
-            self.deque = .init(capacity: 1024)
+            self.deque = .init(capacity: Index<UnownedJob>.Count(_unchecked: Cardinal(UInt(1024))))
             self.overflow = .init()
             self.wait = .init()
             self.loopExited = false
@@ -45,7 +45,7 @@ extension Kernel.Thread.Executor.Stealing.Worker {
     func start(crew: Kernel.Thread.Executor.Stealing.Crew) {
         let id = self.id
         self.handle = unsafe Kernel.Thread.trap(
-            Ownership.Transfer.Retained<Kernel.Thread.Executor.Stealing.Crew>.Outgoing(crew)
+            Ownership.Retained<Kernel.Thread.Executor.Stealing.Crew>(crew)
         ) { retained in
             let crew = retained.consume()
             crew.workers[id].runLoop(crew: crew)

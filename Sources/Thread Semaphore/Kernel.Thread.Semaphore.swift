@@ -51,7 +51,7 @@ extension Kernel.Thread.Semaphore {
                 return
             }
             _state.waiters += 1
-            sync.wait(condition: Condition.available.rawValue)
+            sync.wait(condition: Ordinal(UInt(Condition.available.rawValue)))
             _state.waiters -= 1
             precondition(_state.waiters >= 0, "Waiter count underflow")
         }
@@ -87,7 +87,7 @@ extension Kernel.Thread.Semaphore {
             }
 
             _state.waiters += 1
-            _ = sync.wait(condition: Condition.available.rawValue, timeout: remaining)
+            _ = sync.wait(condition: Ordinal(UInt(Condition.available.rawValue)), timeout: remaining)
             _state.waiters -= 1
             precondition(_state.waiters >= 0, "Waiter count underflow")
         }
@@ -120,7 +120,7 @@ extension Kernel.Thread.Semaphore {
             }
 
             _state.waiters += 1
-            _ = sync.wait(condition: Condition.available.rawValue, timeout: interval)
+            _ = sync.wait(condition: Ordinal(UInt(Condition.available.rawValue)), timeout: interval)
             _state.waiters -= 1
             precondition(_state.waiters >= 0, "Waiter count underflow")
         }
@@ -176,7 +176,7 @@ extension Kernel.Thread.Semaphore {
         }
 
         while _state.lifecycle != .closed {
-            sync.wait(condition: Condition.shutdown.rawValue)
+            sync.wait(condition: Ordinal(UInt(Condition.shutdown.rawValue)))
         }
     }
 }
@@ -203,11 +203,11 @@ extension Kernel.Thread.Semaphore {
 
         case .signal(let condition):
 
-            sync.signal(condition: condition.rawValue)
+            sync.signal(condition: Ordinal(UInt(condition.rawValue)))
 
         case .broadcast(let condition):
 
-            sync.broadcast(condition: condition.rawValue)
+            sync.broadcast(condition: Ordinal(UInt(condition.rawValue)))
         }
     }
 }

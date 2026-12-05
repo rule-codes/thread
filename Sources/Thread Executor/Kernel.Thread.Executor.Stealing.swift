@@ -84,6 +84,6 @@ extension Kernel.Thread.Executor.Stealing {
 
     public var affinities: [Executor.Affinity] {
         let total = crew.workers.count
-        return (0..<total).map { Executor.Affinity(index: $0, count: total) }
+        return (0..<total).map { Executor.Affinity(index: Ordinal(UInt($0)), count: Cardinal(UInt(total))) }
     }
 }

@@ -33,12 +33,12 @@ extension Executor.Affinity.Test.Unit {
 
     @Test
     func `equal index and count compare equal`() {
-        #expect(Executor.Affinity(index: 1, count: 4) == Executor.Affinity(index: 1, count: 4))
+        #expect(Executor.Affinity(index: Ordinal(UInt(1)), count: Cardinal(UInt(4))) == Executor.Affinity(index: Ordinal(UInt(1)), count: Cardinal(UInt(4))))
     }
 
     @Test
     func `differing index does not compare equal`() {
-        #expect(Executor.Affinity(index: 0, count: 4) != Executor.Affinity(index: 1, count: 4))
+        #expect(Executor.Affinity(index: Ordinal(UInt(0)), count: Cardinal(UInt(4))) != Executor.Affinity(index: Ordinal(UInt(1)), count: Cardinal(UInt(4))))
     }
 }
 
@@ -46,20 +46,20 @@ extension Executor.Affinity.Test.`Edge Case` {
     @Test
     func `pool of one shard reports a single affinity of count one`() {
         let pool = Kernel.Thread.Executor.Sharded(.init(count: 1))
-        #expect(pool.affinities == [Executor.Affinity(index: 0, count: 1)])
+        #expect(pool.affinities == [Executor.Affinity(index: Ordinal(UInt(0)), count: Cardinal(UInt(1)))])
         pool.shutdown()
     }
 
     @Test
     func `pool of one worker reports a single affinity of count one`() {
         let pool = Kernel.Thread.Executor.Stealing(.init(count: 1))
-        #expect(pool.affinities == [Executor.Affinity(index: 0, count: 1)])
+        #expect(pool.affinities == [Executor.Affinity(index: Ordinal(UInt(0)), count: Cardinal(UInt(1)))])
         pool.shutdown()
     }
 
     @Test
     func `boundary index equal to count minus one is the last valid position`() {
-        let affinity = Executor.Affinity(index: 3, count: 4)
+        let affinity = Executor.Affinity(index: Ordinal(UInt(3)), count: Cardinal(UInt(4)))
         #expect(affinity.index == 3)
         #expect(affinity.count == 4)
     }

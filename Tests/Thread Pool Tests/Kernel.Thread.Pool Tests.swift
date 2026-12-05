@@ -21,9 +21,9 @@ extension Kernel.Thread.Pool.Test {
     struct Failure: Swift.Error, Equatable {}
 
     struct Resource: ~Copyable {
-        let census: KernelThreadTest.Harness<Int>
+        let census: Kernel.Thread.Test.Harness<Int>
 
-        init(_ census: KernelThreadTest.Harness<Int>) {
+        init(_ census: Kernel.Thread.Test.Harness<Int>) {
             self.census = census
         }
 
@@ -133,7 +133,7 @@ extension Kernel.Thread.Pool.Test.`Edge Case` {
         let started = Kernel.Thread.Gate()
         let release = Kernel.Thread.Gate()
         let finished = Kernel.Thread.Gate()
-        let census = KernelThreadTest.Harness(0)
+        let census = Kernel.Thread.Test.Harness(0)
 
         let request = Task { () -> Kernel.Thread.Pool.Error? in
             defer { finished.open() }
@@ -153,11 +153,11 @@ extension Kernel.Thread.Pool.Test.`Edge Case` {
         request.cancel()
         #expect(await finished.opened(within: .milliseconds(200)))
         #expect(await request.value == .cancelled)
-        #expect(census.withLocked { $0 } == 0)
+        #expect(census.withLock { $0 } == 0)
 
         release.open()
         pool.shutdown()
-        #expect(census.withLocked { $0 } == 1)
+        #expect(census.withLock { $0 } == 1)
     }
 
     @Test
@@ -445,17 +445,17 @@ extension Kernel.Thread.Pool.Test.Integration {
     @Test
     func `run transfers a move-only result`() async throws(Kernel.Thread.Pool.Error) {
         let pool = Kernel.Thread.Pool(.init(workers: .init(1)))
-        let census = KernelThreadTest.Harness(0)
+        let census = Kernel.Thread.Test.Harness(0)
 
         do {
             let resource = try await pool.run {
                 Kernel.Thread.Pool.Test.Resource(census)
             }
-            #expect(census.withLocked { $0 } == 0)
+            #expect(census.withLock { $0 } == 0)
             #expect(resource.census === census)
         }
 
-        #expect(census.withLocked { $0 } == 1)
+        #expect(census.withLock { $0 } == 1)
         pool.shutdown()
     }
 
@@ -464,18 +464,18 @@ extension Kernel.Thread.Pool.Test.Integration {
         Kernel.Thread.Pool.Error, Kernel.Thread.Pool.Test.Failure
     >) {
         let pool = Kernel.Thread.Pool(.init(workers: .init(1)))
-        let census = KernelThreadTest.Harness(0)
+        let census = Kernel.Thread.Test.Harness(0)
 
         do {
             let resource = try await pool.run {
                 () throws(Kernel.Thread.Pool.Test.Failure) -> Kernel.Thread.Pool.Test.Resource in
                 Kernel.Thread.Pool.Test.Resource(census)
             }
-            #expect(census.withLocked { $0 } == 0)
+            #expect(census.withLock { $0 } == 0)
             #expect(resource.census === census)
         }
 
-        #expect(census.withLocked { $0 } == 1)
+        #expect(census.withLock { $0 } == 1)
         pool.shutdown()
     }
 }
@@ -485,7 +485,7 @@ extension Kernel.Thread.Pool.Test.Admission {
         in pool: Kernel.Thread.Pool
     ) async {
         for _ in 0..<500 {
-            if pool.admission.metrics.currentWaiters == 1 {
+            if pool.admission.metrics.waiters == 1 {
                 return
             }
             let interval = Task { try await Task.sleep(for: .milliseconds(10)) }

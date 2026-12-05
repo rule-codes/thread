@@ -16,8 +16,8 @@ import Testing
     extension Kernel.Thread.Executor.Polling.Test {
 
         fileprivate static func syntheticSource() -> Kernel.Event.Source {
-            let wakes = KernelThreadTest.Harness(0)
-            let consumed = LockedBox<Int>(0)
+            let wakes = Kernel.Thread.Test.Harness(0)
+            let consumed = Kernel.Thread.Test.Box<Int>(0)
             let driver = Kernel.Event.Driver(
                 add: { _, _, _ in },
                 modify: { _, _, _, _ in },
@@ -81,12 +81,12 @@ import Testing
                 var job1Running = false
                 var releaseJob1 = false
             }
-            let harness = KernelThreadTest.Harness(State())
+            let harness = Kernel.Thread.Test.Harness(State())
             let executor = unsafe Kernel.Thread.Executor.Polling(
                 source: Kernel.Thread.Executor.Polling.Test.syntheticSource()
             ) { _ in .continue }
-            let activeJobs = LockedBox<Int>(0)
-            let concurrentExecutionDetected = LockedBox<Bool>(false)
+            let activeJobs = Kernel.Thread.Test.Box<Int>(0)
+            let concurrentExecutionDetected = Kernel.Thread.Test.Box<Bool>(false)
 
             Task(executorPreference: executor) {
                 activeJobs.withLock { $0 += 1 }

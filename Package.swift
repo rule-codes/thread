@@ -58,25 +58,25 @@ let package = Package(
         .target(
             name: "Thread Barrier",
             dependencies: [
-                .product(name: "Synchronizer Blocking", package: "synchronizer")
+                .product(name: "Synchronizer", package: "synchronizer")
             ]
         ),
         .target(
             name: "Thread Gate",
             dependencies: [
-                .product(name: "Synchronizer Blocking", package: "synchronizer")
+                .product(name: "Synchronizer", package: "synchronizer")
             ]
         ),
         .target(
             name: "Thread Semaphore",
             dependencies: [
-                .product(name: "Synchronizer Blocking", package: "synchronizer")
+                .product(name: "Synchronizer", package: "synchronizer")
             ]
         ),
         .target(
             name: "Thread Worker",
             dependencies: [
-                .product(name: "Synchronizer Blocking", package: "synchronizer")
+                .product(name: "Synchronizer", package: "synchronizer")
             ]
         ),
 
@@ -88,7 +88,7 @@ let package = Package(
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Either", package: "either"),
                 .product(name: "Ownership", package: "ownership"),
-                .product(name: "Synchronizer Blocking", package: "synchronizer"),
+                .product(name: "Synchronizer", package: "synchronizer"),
                 .product(name: "Clock Concurrency", package: "clock"),
             ]
         ),
@@ -105,7 +105,7 @@ let package = Package(
                 .product(name: "Tagged", package: "tagged"),
                 .product(name: "Kernel", package: "kernel"),
                 .product(name: "Clock Concurrency", package: "clock"),
-                .product(name: "Synchronizer Blocking", package: "synchronizer"),
+                .product(name: "Synchronizer", package: "synchronizer"),
                 .product(name: "Executor", package: "executor"),
                 .product(name: "Property", package: "property"),
                 .product(name: "Ordinal", package: "ordinal"),
