@@ -35,7 +35,7 @@ extension Kernel.Thread.Gate {
         sync.lock()
         defer { sync.unlock() }
         while !_isOpen {
-            if !sync.wait(condition: 0, timeout: timeout) {
+            if !sync.wait(condition: .zero, timeout: timeout) {
                 return _isOpen
             }
         }

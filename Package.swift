@@ -38,7 +38,8 @@ let package = Package(
         ),
         .package(
             url: "https://github.com/rule-codes/async",
-            branch: "main"
+            branch: "main",
+            traits: ["Semaphore"]
         ),
         .package(
             url: "https://github.com/rule-codes/cardinal",

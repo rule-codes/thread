@@ -24,7 +24,7 @@ extension Kernel.Thread {
 
 extension Kernel.Thread.Barrier {
 
-    public func arrive(timeout: Duration = .seconds(5)) -> Bool {
+    public func arrive(timeout: Swift.Duration = .seconds(5)) -> Bool {
         sync.lock()
         defer { sync.unlock() }
 
@@ -32,12 +32,12 @@ extension Kernel.Thread.Barrier {
 
         if _arrived >= target {
             released = true
-            sync.broadcast(condition: 0)
+            sync.broadcast(condition: .zero)
             return true
         }
 
         while !released {
-            if !sync.wait(condition: 0, timeout: timeout) {
+            if !sync.wait(condition: .zero, timeout: timeout) {
                 return false
             }
         }
