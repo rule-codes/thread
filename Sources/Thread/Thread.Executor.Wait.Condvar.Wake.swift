@@ -1,0 +1,25 @@
+public import Property
+internal import Synchronizer
+
+extension Thread.Executor.Wait.Condvar {
+
+    public enum Wake {}
+}
+
+extension Thread.Executor.Wait.Condvar {
+
+    public var wake: Property<Wake, Thread.Executor.Wait.Condvar> {
+        Property(self)
+    }
+}
+
+extension Property where Tag == Thread.Executor.Wait.Condvar.Wake, Base == Thread.Executor.Wait.Condvar {
+
+    public func callAsFunction() {
+        base.sync.signal()
+    }
+
+    public func all() {
+        base.sync.broadcast()
+    }
+}

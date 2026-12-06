@@ -13,13 +13,6 @@ let package = Package(
     ],
     products: [
         .library(name: "Thread", targets: ["Thread"]),
-        .library(name: "Thread Barrier", targets: ["Thread Barrier"]),
-        .library(name: "Thread Gate", targets: ["Thread Gate"]),
-        .library(name: "Thread Semaphore", targets: ["Thread Semaphore"]),
-        .library(name: "Thread Worker", targets: ["Thread Worker"]),
-        .library(name: "Thread Pool", targets: ["Thread Pool"]),
-        .library(name: "Thread Actor", targets: ["Thread Actor"]),
-        .library(name: "Thread Executor", targets: ["Thread Executor"]),
     ],
     dependencies: [
         .package(url: "https://github.com/rule-codes/kernel", branch: "main"),
@@ -53,98 +46,28 @@ let package = Package(
         ),
     ],
     targets: [
-        .target(name: "Thread"),
         .target(
-            name: "Thread Barrier",
+            name: "Thread",
             dependencies: [
-                .target(name: "Thread"),
-                .product(name: "Synchronizer", package: "synchronizer")
-            ]
-        ),
-        .target(
-            name: "Thread Gate",
-            dependencies: [
-                .target(name: "Thread"),
-                .product(name: "Synchronizer", package: "synchronizer")
-            ]
-        ),
-        .target(
-            name: "Thread Semaphore",
-            dependencies: [
-                .target(name: "Thread"),
-                .product(name: "Synchronizer", package: "synchronizer")
-            ]
-        ),
-        .target(
-            name: "Thread Worker",
-            dependencies: [
-                .target(name: "Thread"),
-                .product(name: "Synchronizer", package: "synchronizer")
-            ]
-        ),
-
-        .target(
-            name: "Thread Pool",
-            dependencies: [
-                .target(name: "Thread Executor"),
                 .product(name: "Async Semaphore", package: "async"),
                 .product(name: "Cardinal", package: "cardinal"),
-                .product(name: "Either", package: "either"),
-                .product(name: "Ownership", package: "ownership"),
-                .product(name: "Synchronizer", package: "synchronizer"),
                 .product(name: "Clock Concurrency", package: "clock"),
+                .product(name: "CPU", package: "cpu"),
+                .product(name: "Either", package: "either"),
+                .product(name: "Executor", package: "executor"),
+                .product(name: "Index", package: "index"),
+                .product(name: "Kernel", package: "kernel"),
+                .product(name: "Ordinal", package: "ordinal"),
+                .product(name: "Ownership", package: "ownership"),
+                .product(name: "Property", package: "property"),
+                .product(name: "Synchronizer", package: "synchronizer"),
+                .product(name: "Tagged", package: "tagged"),
             ]
         ),
-        .target(
-            name: "Thread Actor",
-            dependencies: [
-                .target(name: "Thread Executor")
-            ]
-        ),
-
-        .target(
-            name: "Thread Executor",
+        .testTarget(
+            name: "Thread Tests",
             dependencies: [
                 .target(name: "Thread"),
-                .product(name: "Tagged", package: "tagged"),
-                .product(name: "Kernel", package: "kernel"),
-                .product(name: "Clock Concurrency", package: "clock"),
-                .product(name: "Synchronizer", package: "synchronizer"),
-                .product(name: "Executor", package: "executor"),
-                .product(name: "Property", package: "property"),
-                .product(name: "Ordinal", package: "ordinal"),
-                .product(name: "Index", package: "index"),
-                .product(name: "CPU", package: "cpu"),
-            ]
-        ),
-        .testTarget(
-            name: "Thread Executor Tests",
-            dependencies: [
-                .target(name: "Thread Executor"),
-                .product(name: "Kernel Test Support", package: "kernel"),
-                .product(name: "Clock Concurrency", package: "clock"),
-            ]
-        ),
-
-        .testTarget(
-            name: "Thread Semaphore Tests",
-            dependencies: [
-                .target(name: "Thread Semaphore"),
-                .target(name: "Thread Gate"),
-                .product(name: "Kernel Test Support", package: "kernel"),
-            ]
-        ),
-        .testTarget(
-            name: "Thread Actor Tests",
-            dependencies: [
-                .target(name: "Thread Actor")
-            ]
-        ),
-        .testTarget(
-            name: "Thread Pool Tests",
-            dependencies: [
-                .target(name: "Thread Pool"),
-                .target(name: "Thread Gate"),
                 .product(name: "Async Semaphore", package: "async"),
                 .product(name: "Clock Concurrency", package: "clock"),
                 .product(name: "Kernel Test Support", package: "kernel"),
