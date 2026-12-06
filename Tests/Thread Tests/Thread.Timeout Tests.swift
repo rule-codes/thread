@@ -1,6 +1,7 @@
 import Clock_Concurrency
 import Synchronization
 import Testing
+
 @testable import Thread
 
 enum `Thread.Timeout Tests` {}
@@ -63,10 +64,14 @@ extension `Thread.Timeout Tests` {
         func `past the limit the wait gives nil and calls expired once, while the operation is left behind`() async {
             let expired = Count()
             let started = ContinuousClock.now
-            let answer = await Thread.Timeout.answer(within: .milliseconds(100), expired: { expired.add() }, { () async -> Int in
-                await Thread.Timeout.pause(.seconds(5))
-                return 1
-            })
+            let answer = await Thread.Timeout.answer(
+                within: .milliseconds(100),
+                expired: { expired.add() },
+                { () async -> Int in
+                    await Thread.Timeout.pause(.seconds(5))
+                    return 1
+                }
+            )
             #expect(answer == nil)
             #expect(expired.total == 1)
             #expect(ContinuousClock.now - started < .seconds(4))
@@ -75,10 +80,14 @@ extension `Thread.Timeout Tests` {
         @Test
         func `a limit of no time ends the wait at once and starts nothing`() async {
             let (expired, started) = (Count(), Count())
-            let answer = await Thread.Timeout.answer(within: .zero, expired: { expired.add() }, { () async -> Int in
-                started.add()
-                return 1
-            })
+            let answer = await Thread.Timeout.answer(
+                within: .zero,
+                expired: { expired.add() },
+                { () async -> Int in
+                    started.add()
+                    return 1
+                }
+            )
             await Thread.Timeout.pause(.milliseconds(50))
             #expect(answer == nil)
             #expect(expired.total == 1)
@@ -89,10 +98,14 @@ extension `Thread.Timeout Tests` {
         func `a cancelled wait ends at once with nil and does not call expired`() async {
             let expired = Count()
             let waiting = Task {
-                await Thread.Timeout.answer(within: .seconds(30), expired: { expired.add() }, { () async -> Int in
-                    await Thread.Timeout.pause(.seconds(5))
-                    return 1
-                })
+                await Thread.Timeout.answer(
+                    within: .seconds(30),
+                    expired: { expired.add() },
+                    { () async -> Int in
+                        await Thread.Timeout.pause(.seconds(5))
+                        return 1
+                    }
+                )
             }
             await Thread.Timeout.pause(.milliseconds(50))
             waiting.cancel()
@@ -149,10 +162,16 @@ extension `Thread.Timeout Tests` {
             let (clock, expired) = (Armed(), Count())
             var begun = clock.sleeps.makeAsyncIterator()
             let waiting = Task {
-                await Thread.Timeout.answer(within: .milliseconds(200), clock: clock, on: Thread.Executor(), expired: { expired.add() }, { () -> Int in
-                    await Thread.Timeout.pause(.seconds(30))
-                    return 1
-                })
+                await Thread.Timeout.answer(
+                    within: .milliseconds(200),
+                    clock: clock,
+                    on: Thread.Executor(),
+                    expired: { expired.add() },
+                    { () -> Int in
+                        await Thread.Timeout.pause(.seconds(30))
+                        return 1
+                    }
+                )
             }
             await begun.next()
             await clock.base.advance(by: .milliseconds(199))

@@ -5,7 +5,6 @@ import Kernel_Test_Support
 import Testing
 @testable import Thread
 
-
 extension Thread.Pool {
     enum Test {
         @Suite struct Unit {}

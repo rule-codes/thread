@@ -12,7 +12,7 @@ let package = Package(
         .visionOS(.v27),
     ],
     products: [
-        .library(name: "Thread", targets: ["Thread"]),
+        .library(name: "Thread", targets: ["Thread"])
     ],
     dependencies: [
         .package(url: "https://github.com/rule-codes/kernel", branch: "main"),

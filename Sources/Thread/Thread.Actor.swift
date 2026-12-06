@@ -1,4 +1,3 @@
-
 extension Thread {
 
     public actor Actor {
