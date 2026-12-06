@@ -16,7 +16,7 @@ extension Kernel.Thread {
             let admitted = Int(clamping: options.admitted)
             let maximum = Int(clamping: options.admitted.add.saturating(options.queued))
             self.executors = Kernel.Thread.Executor.Sharded(.init(count: options.workers))
-            self.admission = Async.Semaphore.init(capacity: Cardinal(UInt(clamping: admitted)))
+            self.admission = Async.Semaphore(capacity: Cardinal(UInt(clamping: admitted)))
             self.lifecycle = Kernel.Thread.Pool.Lifecycle(maximum: maximum)
             self.clock = options.clock
         }
@@ -33,7 +33,7 @@ extension Kernel.Thread.Pool {
     public func shutdown() {
         let deliveries = lifecycle.close()
         admission.shutdown()
-        deliveries.forEach { $0.resume(returning: .shutdown) }
+        for element in deliveries { element.resume(returning: .shutdown) }
         lifecycle.wait()
         executors.shutdown()
     }
