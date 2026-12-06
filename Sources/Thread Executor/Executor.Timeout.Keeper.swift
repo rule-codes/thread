@@ -6,10 +6,10 @@
         /// however busy the cooperative pool is, and it is an actor, so a clock that resumes a sleeper on its actor
         /// can wake it there.
         actor Keeper {
-            nonisolated let executor: Kernel.Thread.Executor
+            nonisolated let executor: Thread.Executor
 
             init() {
-                self.executor = Kernel.Thread.Executor()
+                self.executor = Thread.Executor()
             }
         }
     }

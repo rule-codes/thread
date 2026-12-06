@@ -42,7 +42,7 @@ extension `Executor.Timeout Tests` {
         @Test
         func `an answer that comes within the limit is what the wait gives, and the limit never expires`() async {
             let expired = Count()
-            let answer = await Executor.Timeout.answer(within: .seconds(10), expired: { expired.add() }) { 42 }
+            let answer = await Executor.Timeout.answer(within: .seconds(10), expired: { expired.add() }, { 42 })
             #expect(answer == 42)
             await Executor.Timeout.pause(.milliseconds(50))
             #expect(expired.total == 0)
@@ -63,10 +63,10 @@ extension `Executor.Timeout Tests` {
         func `past the limit the wait gives nil and calls expired once, while the operation is left behind`() async {
             let expired = Count()
             let started = ContinuousClock.now
-            let answer = await Executor.Timeout.answer(within: .milliseconds(100), expired: { expired.add() }) { () async -> Int in
+            let answer = await Executor.Timeout.answer(within: .milliseconds(100), expired: { expired.add() }, { () async -> Int in
                 await Executor.Timeout.pause(.seconds(5))
                 return 1
-            }
+            })
             #expect(answer == nil)
             #expect(expired.total == 1)
             #expect(ContinuousClock.now - started < .seconds(4))
@@ -75,10 +75,10 @@ extension `Executor.Timeout Tests` {
         @Test
         func `a limit of no time ends the wait at once and starts nothing`() async {
             let (expired, started) = (Count(), Count())
-            let answer = await Executor.Timeout.answer(within: .zero, expired: { expired.add() }) { () async -> Int in
+            let answer = await Executor.Timeout.answer(within: .zero, expired: { expired.add() }, { () async -> Int in
                 started.add()
                 return 1
-            }
+            })
             await Executor.Timeout.pause(.milliseconds(50))
             #expect(answer == nil)
             #expect(expired.total == 1)
@@ -89,10 +89,10 @@ extension `Executor.Timeout Tests` {
         func `a cancelled wait ends at once with nil and does not call expired`() async {
             let expired = Count()
             let waiting = Task {
-                await Executor.Timeout.answer(within: .seconds(30), expired: { expired.add() }) { () async -> Int in
+                await Executor.Timeout.answer(within: .seconds(30), expired: { expired.add() }, { () async -> Int in
                     await Executor.Timeout.pause(.seconds(5))
                     return 1
-                }
+                })
             }
             await Executor.Timeout.pause(.milliseconds(50))
             waiting.cancel()
@@ -102,7 +102,7 @@ extension `Executor.Timeout Tests` {
 
         @Test
         func `an operation that blocks the thread of its executor does not hold the limit up`() async {
-            let executor = Kernel.Thread.Executor()
+            let executor = Thread.Executor()
             let answer = await Executor.Timeout.answer(within: .milliseconds(100), on: executor) { () -> Int in
                 Self.block(milliseconds: 1_000)
                 return 1
@@ -149,10 +149,10 @@ extension `Executor.Timeout Tests` {
             let (clock, expired) = (Armed(), Count())
             var begun = clock.sleeps.makeAsyncIterator()
             let waiting = Task {
-                await Executor.Timeout.answer(within: .milliseconds(200), clock: clock, on: Kernel.Thread.Executor(), expired: { expired.add() }) { () -> Int in
+                await Executor.Timeout.answer(within: .milliseconds(200), clock: clock, on: Thread.Executor(), expired: { expired.add() }, { () -> Int in
                     await Executor.Timeout.pause(.seconds(30))
                     return 1
-                }
+                })
             }
             await begun.next()
             await clock.base.advance(by: .milliseconds(199))
@@ -165,7 +165,7 @@ extension `Executor.Timeout Tests` {
         @Test
         func `an answer before a clock's limit is given, and the limit is disarmed`() async {
             let (clock, expired) = (Armed(), Count())
-            let answer = await Executor.Timeout.answer(within: .milliseconds(200), clock: clock, on: Kernel.Thread.Executor(), expired: { expired.add() }) { 42 }
+            let answer = await Executor.Timeout.answer(within: .milliseconds(200), clock: clock, on: Thread.Executor(), expired: { expired.add() }, { 42 })
             #expect(answer == 42)
             await clock.base.run()
             #expect(expired.total == 0)

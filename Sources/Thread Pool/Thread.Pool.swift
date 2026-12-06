@@ -1,0 +1,246 @@
+internal import Async_Semaphore
+internal import Cardinal
+public import Clock_Concurrency
+public import Either
+internal import Ownership
+
+extension Thread {
+
+    public struct Pool: Sendable {
+        let executors: Thread.Executor.Sharded
+        let admission: Async.Semaphore
+        let lifecycle: Thread.Pool.Lifecycle
+        let clock: Clock.`Any`<Swift.Duration>
+
+        public init(_ options: Options = .init()) {
+            let admitted = Int(clamping: options.admitted)
+            let maximum = Int(clamping: options.admitted.add.saturating(options.queued))
+            self.executors = Thread.Executor.Sharded(.init(count: options.workers))
+            self.admission = Async.Semaphore(capacity: Cardinal(UInt(clamping: admitted)))
+            self.lifecycle = Thread.Pool.Lifecycle(maximum: maximum)
+            self.clock = options.clock
+        }
+    }
+}
+
+extension Thread.Pool {
+
+    public static let shared: Thread.Pool = .init()
+}
+
+extension Thread.Pool {
+
+    public func shutdown() {
+        let deliveries = lifecycle.close()
+        admission.shutdown()
+        for element in deliveries { element.resume(returning: .shutdown) }
+        lifecycle.wait()
+        executors.shutdown()
+    }
+}
+
+extension Thread.Pool {
+
+    nonisolated(nonsending)
+        public func run<T: ~Copyable>(
+            timeout: Swift.Duration? = nil,
+            _ operation: sending @escaping () -> T
+        ) async throws(Thread.Pool.Error) -> sending T
+    {
+        let started = clock.now
+        try lifecycle.reserve()
+        let result = Ownership.Latch<T>()
+        let work = Ownership.Latch(operation)
+        let timer = Ownership.Latch<Task<Void, Never>>()
+        let dispatch = Ownership.Latch<Task<Void, Never>>()
+        let id = ObjectIdentifier(result)
+
+        let failure: Thread.Pool.Error? = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                guard lifecycle.register(id, continuation: continuation) else {
+                    continuation.resume(returning: .shutdown)
+                    lifecycle.release()
+                    return
+                }
+
+                if let timeout {
+                    let elapsed = started.duration(to: clock.now)
+                    let remaining = elapsed < timeout ? timeout - elapsed : .zero
+                    timer.store(deadline(after: remaining, for: id))
+                }
+
+                dispatch.store(
+                    Task {
+                        do throws(Async.Semaphore.Error) {
+                            try await admission.wait()
+                        } catch {
+                            lifecycle.resolve(id)?.resume(
+                                returning: Thread.Pool.Error(from: error)
+                            )
+                            lifecycle.release()
+                            return
+                        }
+
+                        if !lifecycle.admit(id) || Task.isCancelled {
+                            admission.signal()
+                            lifecycle.release()
+                            return
+                        }
+
+                        let executor = executors.next()
+                        // swift-linter:disable:next discarded task
+                        // REASON: the operation runs on the pool's thread past a timeout or a cancellation, which only stop the wait; Lifecycle counts it until release(), and shutdown() waits for that count.
+                        Task<Void, Never>(executorPreference: executor) {
+                            guard let operation = work.take() else {
+                                preconditionFailure("Thread-pool operation was already taken")
+                            }
+                            result.store(operation())
+                            lifecycle.resolve(id)?.resume(returning: nil)
+                            admission.signal()
+                            lifecycle.release()
+                        }
+                    }
+                )
+
+                if Task.isCancelled {
+                    lifecycle.resolve(id)?.resume(returning: .cancelled)
+                }
+            }
+        } onCancel: {
+            lifecycle.resolve(id)?.resume(returning: .cancelled)
+        }
+
+        if let task = timer.take() {
+            task.cancel()
+            _ = await task.result
+        }
+        if let task = dispatch.take() {
+            task.cancel()
+            await task.value
+        }
+
+        if let failure {
+            throw failure
+        }
+        guard let result = result.take() else {
+            preconditionFailure("Thread-pool completion did not publish a result")
+        }
+        return result
+    }
+
+    @_disfavoredOverload
+    nonisolated(nonsending)
+        public func run<T: ~Copyable, E: Swift.Error>(
+            timeout: Swift.Duration? = nil,
+            _ operation: sending @escaping () throws(E) -> T
+        ) async throws(Either<Thread.Pool.Error, E>) -> sending T
+    {
+        let started = ContinuousClock.now
+        do throws(Thread.Pool.Error) {
+            try lifecycle.reserve()
+        } catch {
+            throw .left(error)
+        }
+        let outcome = Ownership.Latch<Thread.Pool.Outcome<T, E>>()
+        let work = Ownership.Latch(operation)
+        let timer = Ownership.Latch<Task<Void, Never>>()
+        let dispatch = Ownership.Latch<Task<Void, Never>>()
+        let id = ObjectIdentifier(outcome)
+
+        let failure: Thread.Pool.Error? = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                guard lifecycle.register(id, continuation: continuation) else {
+                    continuation.resume(returning: .shutdown)
+                    lifecycle.release()
+                    return
+                }
+
+                if let timeout {
+                    let elapsed = started.duration(to: .now)
+                    let remaining = elapsed < timeout ? timeout - elapsed : .zero
+                    timer.store(deadline(after: remaining, for: id))
+                }
+
+                dispatch.store(
+                    Task {
+                        do throws(Async.Semaphore.Error) {
+                            try await admission.wait()
+                        } catch {
+                            lifecycle.resolve(id)?.resume(
+                                returning: Thread.Pool.Error(from: error)
+                            )
+                            lifecycle.release()
+                            return
+                        }
+
+                        if !lifecycle.admit(id) || Task.isCancelled {
+                            admission.signal()
+                            lifecycle.release()
+                            return
+                        }
+
+                        let executor = executors.next()
+                        // swift-linter:disable:next discarded task
+                        // REASON: the operation runs on the pool's thread past a timeout or a cancellation, which only stop the wait; Lifecycle counts it until release(), and shutdown() waits for that count.
+                        Task<Void, Never>(executorPreference: executor) {
+                            guard let operation = work.take() else {
+                                preconditionFailure("Thread-pool operation was already taken")
+                            }
+                            do throws(E) {
+                                outcome.store(.success(try operation()))
+                            } catch {
+                                outcome.store(.failure(error))
+                            }
+                            lifecycle.resolve(id)?.resume(returning: nil)
+                            admission.signal()
+                            lifecycle.release()
+                        }
+                    }
+                )
+
+                if Task.isCancelled {
+                    lifecycle.resolve(id)?.resume(returning: .cancelled)
+                }
+            }
+        } onCancel: {
+            lifecycle.resolve(id)?.resume(returning: .cancelled)
+        }
+
+        if let task = timer.take() {
+            task.cancel()
+            _ = await task.result
+        }
+        if let task = dispatch.take() {
+            task.cancel()
+            await task.value
+        }
+
+        if let failure {
+            throw .left(failure)
+        }
+        guard let outcome = outcome.take() else {
+            preconditionFailure("Thread-pool completion did not publish an outcome")
+        }
+        switch consume outcome {
+        case .success(let result):
+            return result
+
+        case .failure(let error):
+            throw .right(error)
+        }
+    }
+
+    private func deadline(
+        after remaining: Swift.Duration,
+        for id: ObjectIdentifier
+    ) -> Task<Void, Never> {
+        Task { [lifecycle, clock] in
+            do {
+                try await clock.sleep(until: clock.now.advanced(by: remaining), tolerance: nil)
+            } catch {
+                return
+            }
+            lifecycle.resolve(id)?.resume(returning: .timeout)
+        }
+    }
+}
