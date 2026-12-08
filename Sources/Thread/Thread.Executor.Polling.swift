@@ -6,6 +6,8 @@
         // swift-linter:disable:next unchecked sendable without reason
         // REASON: loop is let and its queue is guarded by its own lock; threadHandle is written in init before the executor is shared, then read and taken only while loop.queueLock is held, or in deinit, when no other reference is left.
         public final class Polling: SerialExecutor, TaskExecutor, @unchecked Sendable {
+            /// The jobs this executor was given: one hop each.
+            public let hops = Executor::Executor.Hop.Count()
 
             let loop: Loop
             private var threadHandle: Kernel.Thread.Handle?
@@ -54,6 +56,7 @@
         }
 
         public func enqueue(_ job: UnownedJob) {
+            hops.record()
 
             // WHY: The job may be the last thing that holds this executor: once it is in the queue the thread can
             // run it and this executor can go, so the loop is held here and `self` is not read again.

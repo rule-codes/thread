@@ -70,6 +70,8 @@ let package = Package(
                 .target(name: "Thread"),
                 .product(name: "Async Semaphore", package: "async"),
                 .product(name: "Clock Concurrency", package: "clock"),
+                .product(name: "Either", package: "either"),
+                .product(name: "Kernel", package: "kernel"),
                 .product(name: "Kernel Test Support", package: "kernel"),
             ]
         ),

@@ -233,3 +233,34 @@ extension Thread.Executor.Test.`Edge Case` {
         }
     }
 }
+
+/// An actor on a thread of its own, whose executor counts the hops onto it.
+private actor Counted {
+    nonisolated let executor = Thread.Executor()
+    nonisolated var unownedExecutor: UnownedSerialExecutor { unsafe executor.asUnownedSerialExecutor() }
+    var value = 0
+    func bump() { value += 1 }
+    func run(_ body: @Sendable (isolated Counted) -> Void) { body(self) }
+}
+
+extension Thread.Executor.Test.Integration {
+    @Test
+    func `each call to an actor on the executor is one hop`() async {
+        let counted = Counted()
+        let earlier = counted.executor.hops.capture()
+        for _ in 0..<1_000 { await counted.bump() }
+        let hops = counted.executor.hops.since(earlier)
+        #expect(hops > 1)
+        #expect(hops <= 1_000)
+    }
+
+    @Test
+    func `a lent body on the executor is one hop`() async {
+        let counted = Counted()
+        let earlier = counted.executor.hops.capture()
+        await counted.run { counted in
+            for _ in 0..<1_000 { counted.bump() }
+        }
+        #expect(counted.executor.hops.since(earlier) <= 1)
+    }
+}

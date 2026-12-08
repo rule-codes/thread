@@ -150,3 +150,16 @@ extension Thread.Executor.Stealing.Test.Unit {
         }
     }
 #endif
+
+extension Thread.Executor.Stealing.Test.Unit {
+    @Test(.timeLimit(.minutes(2)))
+    func `each task the pool is given is one hop`() async {
+        let pool = Thread.Executor.Stealing(.init(count: 2))
+        let earlier = pool.hops.capture()
+        for _ in 0..<100 {
+            await Task(executorPreference: pool) {}.value
+        }
+        #expect(pool.hops.since(earlier) >= 100)
+        pool.shutdown()
+    }
+}
