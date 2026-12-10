@@ -1,13 +1,14 @@
+import Index
+import Queue
 extension Thread.Executor {
 
     // swift-linter:disable:next unchecked sendable without reason
     // REASON: jobs, _stopped and _isRunning are read and written only while wait's lock is held; drainBuffer is touched only by the one thread inside run(until:), which _isRunning admits alone; wait and _shutdown are let.
     public final class Cooperative: SerialExecutor, @unchecked Sendable {
-        /// The jobs this executor was given: one hop each.
         public let hops = Executor::Executor.Hop.Count()
 
-        private var jobs: Executor.Job.Queue
-        private var drainBuffer: Executor.Job.Queue
+        private var jobs: Queue::Queue<UnownedJob>
+        private var drainBuffer: Queue::Queue<UnownedJob>
 
         private let wait: Thread.Executor.Wait.Condvar
         private let _shutdown: Executor.Shutdown.Flag
@@ -17,8 +18,8 @@ extension Thread.Executor {
         private var _isRunning: Bool
 
         public init() {
-            self.jobs = .init()
-            self.drainBuffer = .init()
+            self.jobs = .init(minimumCapacity: Index<UnownedJob>.Count(64))
+            self.drainBuffer = .init(minimumCapacity: Index<UnownedJob>.Count(64))
 
             self.wait = .init()
             self._shutdown = .init()

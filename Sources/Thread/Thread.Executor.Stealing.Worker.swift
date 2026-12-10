@@ -1,5 +1,6 @@
 import Index
 import Ordinal
+import Queue
 
 extension Thread.Executor.Stealing {
 
@@ -8,7 +9,7 @@ extension Thread.Executor.Stealing {
     package final class Worker: @unchecked Sendable {
         let id: Index<Kernel.Thread>
         private var deque: Executor::Executor.Job.Deque
-        private var overflow: Executor::Executor.Job.Queue
+        private var overflow: Queue::Queue<UnownedJob>
 
         internal let wait: Thread.Executor.Wait.Condvar
 
@@ -20,7 +21,7 @@ extension Thread.Executor.Stealing {
         init(id: Index<Kernel.Thread>) {
             self.id = id
             self.deque = .init(capacity: Index<UnownedJob>.Count(_unchecked: Cardinal(UInt(1024))))
-            self.overflow = .init()
+            self.overflow = .init(minimumCapacity: Index<UnownedJob>.Count(64))
             self.wait = .init()
             self.loopExited = false
 
@@ -41,7 +42,6 @@ extension Thread.Executor.Stealing.Worker {
 }
 
 extension Thread.Executor.Stealing.Worker {
-    /// Starts this worker's thread, which holds the crew, never the pool.
     func start(crew: Thread.Executor.Stealing.Crew) {
         let id = self.id
         self.handle = unsafe Kernel.Thread.trap(
@@ -52,10 +52,7 @@ extension Thread.Executor.Stealing.Worker {
         }
     }
 
-    /// Wakes the thread after the crew's flag is set.
     func wake() {
-        // WHY: The thread checks the flag under this lock before it waits, so taking the lock here means it
-        // either sees the flag or is already waiting when the wake comes; without it the wake can be lost.
         wait.withLock {}
         wait.wake.all()
     }
@@ -64,7 +61,6 @@ extension Thread.Executor.Stealing.Worker {
         try handle.take()?.join()
     }
 
-    /// Lets the thread end by itself, unjoined.
     func detach() {
         do throws(Kernel.Thread.Error) {
             try handle.take()?.detach()

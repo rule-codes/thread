@@ -22,6 +22,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/property", branch: "main"),
         .package(url: "https://github.com/rule-codes/ordinal", branch: "main"),
         .package(url: "https://github.com/rule-codes/index", branch: "main"),
+        .package(url: "https://github.com/rule-codes/queue", branch: "main"),
         .package(url: "https://github.com/rule-codes/cpu", branch: "main"),
         .package(
             url: "https://github.com/rule-codes/synchronizer",
@@ -60,6 +61,7 @@ let package = Package(
                 .product(name: "Ordinal", package: "ordinal"),
                 .product(name: "Ownership", package: "ownership"),
                 .product(name: "Property", package: "property"),
+                .product(name: "Queue", package: "queue"),
                 .product(name: "Synchronizer", package: "synchronizer"),
                 .product(name: "Tagged", package: "tagged"),
             ]

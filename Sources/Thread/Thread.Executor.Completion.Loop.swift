@@ -1,18 +1,14 @@
+import Index
+import Queue
 #if !os(Windows)
 
     extension Thread.Executor.Completion {
 
-        /// What a completion executor's thread runs: its queue of jobs, its kernel and its tick.
-        ///
-        /// The thread holds the loop and never the executor, so the executor's last reference can go while its
-        /// thread waits on the kernel; its `deinit` then sets the flag, wakes the kernel, and the thread ends,
-        /// and the loop closes the kernel when it is let go. A job runs only while something holds the executor,
-        /// so the loop reaches it through an unowned reference.
         @safe
         final class Loop {
 
-            var jobs: Executor::Executor.Job.Queue
-            var drainBuffer: Executor::Executor.Job.Queue
+            var jobs: Queue::Queue<UnownedJob>
+            var drainBuffer: Queue::Queue<UnownedJob>
             let queueLock: Kernel.Thread.Mutex
             var kernel: Kernel.Completion?
             let kernelWakeup: Kernel.Wakeup.Channel
@@ -39,8 +35,8 @@
                         >
                     ) -> Outcome
             ) {
-                self.jobs = .init()
-                self.drainBuffer = .init()
+                self.jobs = .init(minimumCapacity: Index<UnownedJob>.Count(64))
+                self.drainBuffer = .init(minimumCapacity: Index<UnownedJob>.Count(64))
                 self.queueLock = .init()
                 self.kernelWakeup = kernel.wakeup
                 self.kernel = consume kernel
@@ -61,7 +57,6 @@
 
     extension Thread.Executor.Completion.Loop {
 
-        /// Sets the flag and wakes the kernel, so the thread ends once its queue is empty.
         func end() {
             shutdown.set()
             kernelWakeup.wake()
@@ -124,7 +119,7 @@
         private func drainJobs(publishLoopExitedIfEmpty: Bool = false) {
             while true {
                 let isEmpty: Bool = queueLock.withLock {
-                    jobs.drain(into: &drainBuffer)
+                    swap(&jobs, &drainBuffer)
                     if publishLoopExitedIfEmpty && drainBuffer.isEmpty {
 
                         exited = true

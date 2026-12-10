@@ -1,3 +1,5 @@
+import Index
+import Queue
 #if os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
     import Dispatch
 #endif
@@ -7,12 +9,11 @@ extension Thread.Executor {
     // swift-linter:disable:next unchecked sendable without reason
     // REASON: on Apple platforms the type stores nothing; elsewhere jobs, _stopped and _isRunning are read and written only while wait's lock is held, drainBuffer is touched only by the one thread inside run(until:), and wait and _shutdown are let.
     public final class Main: SerialExecutor, @unchecked Sendable {
-        /// The jobs this executor was given: one hop each.
         public let hops = Executor::Executor.Hop.Count()
 
         #if !(os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS))
-            private var jobs: Executor.Job.Queue
-            private var drainBuffer: Executor.Job.Queue
+            private var jobs: Queue::Queue<UnownedJob>
+            private var drainBuffer: Queue::Queue<UnownedJob>
 
             private let wait: Thread.Executor.Wait.Condvar
             private let _shutdown: Executor.Shutdown.Flag
@@ -22,8 +23,8 @@ extension Thread.Executor {
 
         private init() {
             #if !(os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS))
-                self.jobs = .init()
-                self.drainBuffer = .init()
+                self.jobs = .init(minimumCapacity: Index<UnownedJob>.Count(64))
+                self.drainBuffer = .init(minimumCapacity: Index<UnownedJob>.Count(64))
 
                 self.wait = .init()
                 self._shutdown = .init()
