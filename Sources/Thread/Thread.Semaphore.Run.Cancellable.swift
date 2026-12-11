@@ -1,6 +1,6 @@
 extension Thread.Semaphore.Run {
 
-    public struct Cancellable: Sendable {
+    @frozen public struct Cancellable: Sendable {
         @usableFromInline
         let semaphore: Thread.Semaphore
 

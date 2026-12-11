@@ -8,7 +8,6 @@ extension Thread.Executor {
     // swift-linter:disable:next unchecked sendable without reason
     // REASON: every stored property is let; crew is not Sendable itself, but its workers guard their queues with their own locks and its shutdown flag is atomic.
     public final class Stealing: TaskExecutor, @unchecked Sendable {
-        /// The jobs this executor was given: one hop each.
         public let hops = Executor::Executor.Hop.Count()
 
         let crew: Crew
@@ -30,7 +29,6 @@ extension Thread.Executor {
             }
         }
 
-        /// Ends the workers' threads once their queues are empty, without waiting for them.
         deinit {
             crew.end()
             for worker in crew.workers {
@@ -55,7 +53,6 @@ extension Thread.Executor.Stealing {
         unsafe UnownedTaskExecutor(ordinary: self)
     }
 
-    /// Runs a job here, on this executor.
     func run(_ job: UnownedJob) {
         unsafe Thread.Executor.runJob(
             job,

@@ -1,12 +1,10 @@
 import Testing
-// The only import: `Thread.Executor` is in reach of a client that depends on `Thread Actor` alone.
 @testable import Thread
 
 extension Thread.Actor {
     @Suite struct Test {}
 }
 
-/// Not Sendable.
 private final class Tally {
     var count = 0
 }
@@ -20,7 +18,6 @@ extension Thread.Actor.Test {
     @Test func `the executor is read without a hop`() {
         let executor = Thread.Executor()
         let actor = Thread.Actor(executor: executor)
-        // Synchronous, from outside the actor and outside the module.
         #expect(actor.executor === executor)
         #expect(actor.executor.isIsolatingCurrentContext() == false)
     }

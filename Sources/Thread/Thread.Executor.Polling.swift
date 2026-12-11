@@ -6,7 +6,6 @@
         // swift-linter:disable:next unchecked sendable without reason
         // REASON: loop is let and its queue is guarded by its own lock; threadHandle is written in init before the executor is shared, then read and taken only while loop.queueLock is held, or in deinit, when no other reference is left.
         public final class Polling: SerialExecutor, TaskExecutor, @unchecked Sendable {
-            /// The jobs this executor was given: one hop each.
             public let hops = Executor::Executor.Hop.Count()
 
             let loop: Loop
@@ -37,7 +36,6 @@
                 }
             }
 
-            /// Ends the thread once its queue is empty, without waiting for it.
             deinit {
                 guard let handle = threadHandle.take() else { return }
                 loop.end()
@@ -58,8 +56,6 @@
         public func enqueue(_ job: UnownedJob) {
             hops.record()
 
-            // WHY: The job may be the last thing that holds this executor: once it is in the queue the thread can
-            // run it and this executor can go, so the loop is held here and `self` is not read again.
             let loop = self.loop
             let runInline: Bool = loop.queueLock.withLock {
                 guard !loop.exited else { return true }
@@ -77,7 +73,6 @@
             unsafe UnownedSerialExecutor(ordinary: self)
         }
 
-        /// Runs a job here, on this executor.
         func run(_ job: UnownedJob) {
             unsafe Thread.Executor.runJob(
                 job,
@@ -89,7 +84,6 @@
 
     extension Thread.Executor.Polling {
 
-        /// Whether this is the executor's thread; nil once `shutdown()` has taken the thread's handle.
         public func isIsolatingCurrentContext() -> Bool? {
             loop.queueLock.withLock { threadHandle?.isCurrent }
         }
@@ -121,7 +115,6 @@
 
     extension Thread.Executor.Polling {
 
-        /// Ends the thread once its queue is empty and waits for it; a second call does nothing.
         public func shutdown() {
             loop.end()
             var taken: Kernel.Thread.Handle? = nil

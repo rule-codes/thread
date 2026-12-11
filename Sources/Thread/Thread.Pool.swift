@@ -1,4 +1,4 @@
-internal import Async_Semaphore
+public import Async_Semaphore
 internal import Cardinal
 public import Clock_Concurrency
 public import Either
@@ -6,7 +6,7 @@ internal import Ownership
 
 extension Thread {
 
-    public struct Pool: Sendable {
+    @frozen public struct Pool: Sendable {
         let executors: Thread.Executor.Sharded
         let admission: Async.Semaphore
         let lifecycle: Thread.Pool.Lifecycle

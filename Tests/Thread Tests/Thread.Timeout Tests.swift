@@ -7,14 +7,12 @@ import Testing
 enum `Thread.Timeout Tests` {}
 
 extension `Thread.Timeout Tests` {
-    /// Counts calls from any thread.
     final class Count: Sendable {
         let value = Atomic<Int>(0)
         func add() { value.add(1, ordering: .relaxed) }
         var total: Int { value.load(ordering: .relaxed) }
     }
 
-    /// A test clock that says when a sleep has begun, its deadline already taken from where the clock stands.
     struct Armed: Clock.Nonsending, Sendable {
         typealias Instant = Clock.Test.Instant
 
@@ -49,7 +47,6 @@ extension `Thread.Timeout Tests` {
             #expect(expired.total == 0)
         }
 
-        /// A class that is not `Sendable`.
         final class Unshared {
             var value = 7
         }

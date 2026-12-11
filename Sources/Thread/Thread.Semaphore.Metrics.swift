@@ -1,6 +1,6 @@
 extension Thread.Semaphore {
 
-    public struct Metrics: Sendable, Equatable {
+    @frozen public struct Metrics: Sendable, Equatable {
 
         public var acquisitions: UInt64 = 0
 

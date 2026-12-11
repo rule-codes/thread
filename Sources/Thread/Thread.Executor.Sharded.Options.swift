@@ -1,6 +1,6 @@
 extension Thread.Executor.Sharded {
 
-    public struct Options: Sendable {
+    @frozen public struct Options: Sendable {
 
         public var count: Kernel.Thread.Count
 

@@ -2,7 +2,7 @@ internal import Async_Semaphore
 
 extension Thread.Pool {
 
-    public enum Error: Swift.Error, Sendable, Equatable {
+    @frozen public enum Error: Swift.Error, Sendable, Equatable {
 
         case capacity
 

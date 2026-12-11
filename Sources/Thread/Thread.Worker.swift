@@ -2,7 +2,7 @@ import Synchronization
 
 extension Thread {
 
-    public struct Worker: ~Copyable, Sendable {
+    @frozen public struct Worker: ~Copyable, Sendable {
 
         private var handle: Kernel.Thread.Handle
 

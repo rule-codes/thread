@@ -3,7 +3,6 @@ extension Thread {
     // swift-linter:disable:next unchecked sendable without reason
     // REASON: loop is let and its queue is guarded by loop.wait's lock; threadHandle is written in init before the executor is shared, then read and taken only while that lock is held, or in deinit, when no other reference is left.
     public final class Executor: SerialExecutor, TaskExecutor, @unchecked Sendable {
-        /// The jobs this executor was given: one hop each.
         public let hops = Executor::Executor.Hop.Count()
 
         let loop: Loop
@@ -21,7 +20,6 @@ extension Thread {
             }
         }
 
-        /// Ends the thread once its queue is empty, without waiting for it.
         deinit {
             guard let handle = threadHandle.take() else { return }
             loop.end()
@@ -38,8 +36,6 @@ extension Thread.Executor {
     public func enqueue(_ job: UnownedJob) {
         hops.record()
 
-        // WHY: The job may be the last thing that holds this executor: once it is in the queue the thread can run
-        // it and this executor can go, so the loop is held here and `self` is not read again.
         let loop = self.loop
         let runInline: Bool = loop.wait.withLock {
             guard !loop.exited else { return true }
@@ -57,7 +53,6 @@ extension Thread.Executor {
         unsafe UnownedSerialExecutor(ordinary: self)
     }
 
-    /// Runs a job here, as this executor's mode says.
     func run(_ job: UnownedJob) {
         switch loop.mode {
         case .serial:
@@ -79,7 +74,6 @@ extension Thread.Executor {
 
 extension Thread.Executor {
 
-    /// Whether this is the executor's thread; nil once `shutdown()` has taken the thread's handle.
     public func isIsolatingCurrentContext() -> Bool? {
         loop.wait.withLock { threadHandle?.isCurrent }
     }
@@ -103,7 +97,6 @@ extension Thread.Executor {
 
 extension Thread.Executor {
 
-    /// Ends the thread once its queue is empty and waits for it; a second call does nothing.
     public func shutdown() {
         var taken: Kernel.Thread.Handle? = nil
         loop.wait.withLock { taken = threadHandle.take() }

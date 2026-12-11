@@ -4,7 +4,7 @@
 
     extension Thread.Executor.Wait.Event {
 
-        public struct Source: ~Copyable {
+        @frozen public struct Source: ~Copyable {
             @usableFromInline
             internal var _source: Kernel.Event.Source
 
@@ -24,7 +24,6 @@
 
     extension Thread.Executor.Wait.Event.Source {
 
-        /// Waits for events until the deadline, and gives the number of events written to `buffer`.
         @inlinable
         public mutating func wait(
             deadline: Clock.Continuous.Deadline?,

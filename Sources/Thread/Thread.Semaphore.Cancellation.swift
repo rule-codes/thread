@@ -2,7 +2,7 @@ internal import Synchronization
 
 extension Thread.Semaphore {
 
-    public struct Cancellation: Sendable {
+    @frozen public struct Cancellation: Sendable {
         @usableFromInline
         let storage: Storage
 

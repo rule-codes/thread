@@ -4,7 +4,7 @@ extension Thread.Pool {
 
     // swift-linter:disable:next unchecked sendable without reason
     // REASON: count, open and deliveries are read and written only between sync.lock() and sync.unlock(); maximum and sync are let.
-    final class Lifecycle: @unchecked Sendable {
+    @usableFromInline final class Lifecycle: @unchecked Sendable {
         private let sync = Synchronizer.Blocking<1>()
         private let maximum: Int
         private var open = true

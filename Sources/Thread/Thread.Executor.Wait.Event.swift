@@ -1,4 +1,3 @@
 extension Thread.Executor.Wait {
-    /// Waits on the kernel's events.
-    public enum Event {}
+    @frozen public enum Event {}
 }

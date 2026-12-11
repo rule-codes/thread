@@ -2,22 +2,10 @@
     public import Clock_Concurrency
 
     extension Thread {
-        /// Waits with a time limit on the wall clock.
-        ///
-        /// A limit here is measured on the wall clock and kept by a timer on a dispatch queue of its own, so it ends
-        /// a wait however busy Swift's cooperative pool is, and in a process whose uptime does not move, where a
-        /// sleep on `ContinuousClock` or `SuspendingClock` would never end.
-        public enum Timeout {}
+        @frozen public enum Timeout {}
     }
 
     extension Thread.Timeout {
-        /// What `operation` gives, or nil at the first of: `limit` passing on the wall clock, or the cancellation of
-        /// the waiting task.
-        ///
-        /// The operation runs as a task of its own, isolated as it is declared. It is not stopped when the wait ends
-        /// without it: what it gives later is dropped. `expired` is called once when the limit ends the wait, never
-        /// when the answer or a cancellation does. A limit of no time or less ends the wait at once: `expired` is
-        /// called and the operation never starts. The answer is handed over once, so it need not be `Sendable`.
         public static func answer<Answer>(
             within limit: Swift.Duration,
             expired: (@Sendable () -> Void)? = nil,
@@ -28,8 +16,6 @@
             }
         }
 
-        /// `answer(within:expired:_:)` with the operation's task preferring `executor`, so a call that blocks its
-        /// thread blocks one of that executor's.
         public static func answer<Answer>(
             within limit: Swift.Duration,
             on executor: some TaskExecutor,
@@ -41,11 +27,6 @@
             }
         }
 
-        /// `answer(within:on:expired:_:)` with the limit kept on `clock` instead of the wall clock: it passes when
-        /// `clock` reaches it, and with a clock a test moves, only then.
-        ///
-        /// The limit sleeps on `Keeper`, an actor on a thread of its own, so it ends the wait however busy the
-        /// cooperative pool is, and a clock that resumes a sleeper on its actor, as `Clock.Test` does, can wake it.
         public static func answer<Answer, Kept: Clock.Nonsending<Swift.Duration>>(
             within limit: Swift.Duration,
             clock: Kept,
@@ -66,9 +47,6 @@
             )
         }
 
-        /// The wait the `answer` forms share: `arm` starts the limit, which calls the function it is given when it
-        /// passes and gives the function that disarms it; `start` begins the operation's task, which ends `ending`
-        /// with its answer. Without `arm`, the limit is a `Timer` on the wall clock.
         static func wait<Answer>(
             within limit: Swift.Duration,
             expired: (@Sendable () -> Void)?,
@@ -99,8 +77,6 @@
             }
         }
 
-        /// Waits `limit` of wall time, or until the waiting task is cancelled. A limit of no time or less returns
-        /// without suspending.
         public static func pause(_ limit: Swift.Duration) async {
             guard limit > .zero else { return }
             let ending = Ending<Never>()

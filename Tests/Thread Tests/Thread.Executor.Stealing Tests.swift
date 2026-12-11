@@ -66,7 +66,6 @@ extension Thread.Executor.Stealing.Test.Unit {
             backlog.started.store(true, ordering: .releasing)
             while !backlog.released.load(ordering: .acquiring) {}
         }
-        // The blocker runs on the pool's own thread, so this spin ends without a suspension.
         while !backlog.started.load(ordering: .acquiring) {}
 
         let tasks = (0..<2048).map { _ in
@@ -115,8 +114,6 @@ extension Thread.Executor.Stealing.Test.Unit {
     import Dispatch
 
     extension Thread.Executor.Stealing.Test.Unit {
-        /// Leaves a token on each of a pool's `count` threads: `count` tasks that each wait until all have
-        /// arrived, so each holds a thread of its own while it plants.
         static func plant(on pool: Thread.Executor.Stealing, count: Int, _ ended: DispatchSemaphore) async -> Int {
             let arrived = DispatchSemaphore(value: 0)
             let gate = DispatchSemaphore(value: 0)

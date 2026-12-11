@@ -140,8 +140,6 @@ extension Thread.Executor.Test.Integration {
     import Dispatch
 
     extension Thread.Executor.Test {
-        /// A token a thread holds from when it is planted until the thread ends: the thread's own exit releases
-        /// it, through a thread-specific value's destructor, and its release signals `ended`.
         final class Ending: Sendable {
             let ended: DispatchSemaphore
 
@@ -156,7 +154,6 @@ extension Thread.Executor.Test.Integration {
     }
 
     extension Thread.Executor.Test.Ending {
-        /// The key whose destructor releases a thread's token as the thread ends.
         static let key: pthread_key_t = {
             var key = pthread_key_t()
             #if canImport(Darwin)
@@ -172,20 +169,16 @@ extension Thread.Executor.Test.Integration {
             return key
         }()
 
-        /// Leaves a token on the calling thread, signalling `ended` when the thread ends; false when the thread
-        /// holds one already.
         static func plant(_ ended: DispatchSemaphore) -> Bool {
             guard unsafe pthread_getspecific(key) == nil else { return false }
             _ = unsafe pthread_setspecific(key, Unmanaged.passRetained(Self(ended)).toOpaque())
             return true
         }
 
-        /// A token left on the thread a task on `executor` runs on.
         static func plant(on executor: any TaskExecutor, _ ended: DispatchSemaphore) async -> Bool {
             await Task(executorPreference: executor) { plant(ended) }.value
         }
 
-        /// How many of `count` threads ended within `seconds`, all told.
         static func count(_ ended: DispatchSemaphore, _ count: Int, within seconds: Double) -> Int {
             let deadline = DispatchTime.now() + seconds
             var seen = 0
@@ -209,7 +202,6 @@ extension Thread.Executor.Test.Integration {
     }
 #endif
 
-/// An actor whose executor is a thread of its own, as a database worker is.
 private actor Owner {
     nonisolated let executor = Thread.Executor()
     nonisolated var unownedExecutor: UnownedSerialExecutor { unsafe executor.asUnownedSerialExecutor() }
@@ -217,8 +209,6 @@ private actor Owner {
 }
 
 extension Thread.Executor.Test.`Edge Case` {
-    /// The job a caller enqueues may be the last thing that holds the actor: the thread runs it, the actor and its
-    /// executor go, and the caller is still inside `enqueue`.
     @Test
     func `an executor that its own job frees outlives the enqueue that sent the job`() async {
         await withTaskGroup(of: Void.self) { group in
@@ -234,7 +224,6 @@ extension Thread.Executor.Test.`Edge Case` {
     }
 }
 
-/// An actor on a thread of its own, whose executor counts the hops onto it.
 private actor Counted {
     nonisolated let executor = Thread.Executor()
     nonisolated var unownedExecutor: UnownedSerialExecutor { unsafe executor.asUnownedSerialExecutor() }

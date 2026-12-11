@@ -1,6 +1,6 @@
 extension Thread.Executor {
 
-    public enum Mode {
+    @frozen public enum Mode {
 
         case serial
 

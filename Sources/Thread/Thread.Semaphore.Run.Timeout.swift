@@ -1,6 +1,6 @@
 extension Thread.Semaphore.Run {
 
-    public struct Timeout: Sendable {
+    @frozen public struct Timeout: Sendable {
         @usableFromInline
         let semaphore: Thread.Semaphore
 

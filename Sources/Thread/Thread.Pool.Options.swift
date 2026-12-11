@@ -3,7 +3,7 @@ public import Clock_Concurrency
 
 extension Thread.Pool {
 
-    public struct Options: Sendable {
+    @frozen public struct Options: Sendable {
 
         public var workers: Kernel.Thread.Count?
 
@@ -11,7 +11,6 @@ extension Thread.Pool {
 
         public let queued: Cardinal
 
-        /// The clock a timeout of `run(timeout:_:)` is measured and waited on.
         public let clock: Clock.`Any`<Swift.Duration>
 
         public init(

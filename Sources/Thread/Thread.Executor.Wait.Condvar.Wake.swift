@@ -3,7 +3,7 @@ internal import Synchronizer
 
 extension Thread.Executor.Wait.Condvar {
 
-    public enum Wake {}
+    @frozen public enum Wake {}
 }
 
 extension Thread.Executor.Wait.Condvar {
