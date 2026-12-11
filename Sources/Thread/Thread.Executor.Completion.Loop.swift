@@ -16,14 +16,14 @@ import Queue
 
             var exited: Bool
             let maxCompletionsPerPoll: Int
-            private let tick: (Result<Span<Kernel.Completion.Event>, Kernel.Completion.Error>) -> Outcome
+            private let tick: (((Span<Kernel.Completion.Event>) -> Void) throws(Kernel.Completion.Error) -> Void) -> Outcome
 
             unowned var executor: Thread.Executor.Completion?
 
             init(
                 kernel: consuming Kernel.Completion,
                 maxCompletionsPerPoll: Int,
-                tick: @escaping (Result<Span<Kernel.Completion.Event>, Kernel.Completion.Error>) -> Outcome
+                tick: @escaping (((Span<Kernel.Completion.Event>) -> Void) throws(Kernel.Completion.Error) -> Void) -> Outcome
             ) {
                 self.jobs = .init(minimumCapacity: Index<UnownedJob>.Count(64))
                 self.drainBuffer = .init(minimumCapacity: Index<UnownedJob>.Count(64))
@@ -85,12 +85,10 @@ import Queue
 
                 if shutdown.isSet { break }
 
-                let outcome =
-                    if let waitError {
-                        tick(.failure(waitError))
-                    } else {
-                        tick(.success(eventBuffer.span))
-                    }
+                let outcome = tick { (body: (Span<Kernel.Completion.Event>) -> Void) throws(Kernel.Completion.Error) in
+                    if let waitError { throw waitError }
+                    body(eventBuffer.span)
+                }
                 if case .halt = outcome {
                     shutdown.set()
                     break

@@ -16,7 +16,7 @@ import Queue
             var exited: Bool
             let maxEventsPerPoll: Int
             let priorityTracking: Bool
-            private let tick: (Result<Span<Kernel.Event>, Kernel.Event.Driver.Error>) -> Outcome
+            private let tick: (((Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) -> Void) -> Outcome
 
             unowned var executor: Thread.Executor.Polling?
 
@@ -24,7 +24,7 @@ import Queue
                 source: consuming Kernel.Event.Source,
                 maxEventsPerPoll: Int,
                 priorityTracking: Bool,
-                tick: @escaping (Result<Span<Kernel.Event>, Kernel.Event.Driver.Error>) -> Outcome
+                tick: @escaping (((Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) -> Void) -> Outcome
             ) {
                 self.jobs = .init(minimumCapacity: Index<UnownedJob>.Count(64))
                 self.drainBuffer = .init(minimumCapacity: Index<UnownedJob>.Count(64))
@@ -64,12 +64,10 @@ import Queue
                 }
                 if shutdown.isSet { break }
 
-                let outcome =
-                    if let waitError {
-                        tick(.failure(waitError))
-                    } else {
-                        tick(.success(eventBuffer.span.extracting(first: Int(clamping: count))))
-                    }
+                let outcome = tick { (body: (Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) in
+                    if let waitError { throw waitError }
+                    body(eventBuffer.span.extracting(first: Int(clamping: count)))
+                }
                 if case .halt = outcome {
                     shutdown.set()
                     break

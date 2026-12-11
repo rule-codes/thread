@@ -14,7 +14,7 @@
             public init(
                 kernel: consuming Kernel.Completion,
                 maxCompletionsPerPoll: Cardinal = 256,
-                tick: sending @escaping (Result<Span<Kernel.Completion.Event>, Kernel.Completion.Error>) -> Outcome
+                tick: sending @escaping (((Span<Kernel.Completion.Event>) -> Void) throws(Kernel.Completion.Error) -> Void) -> Outcome
             ) {
                 let loop = Loop(
                     kernel: consume kernel,

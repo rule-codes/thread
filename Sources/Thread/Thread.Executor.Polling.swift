@@ -15,7 +15,7 @@
                 source: consuming Kernel.Event.Source,
                 maxEventsPerPoll: Cardinal = 256,
                 priority: Thread.Executor.Priority = .ignored,
-                tick: sending @escaping (Result<Span<Kernel.Event>, Kernel.Event.Driver.Error>) -> Outcome
+                tick: sending @escaping (((Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) -> Void) -> Outcome
             ) {
                 let loop = Loop(
                     source: consume source,
