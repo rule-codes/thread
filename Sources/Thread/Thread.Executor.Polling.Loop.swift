@@ -16,10 +16,7 @@ import Queue
             var exited: Bool
             let maxEventsPerPoll: Int
             let priorityTracking: Bool
-            let tick:
-                (
-                    () throws(Kernel.Event.Driver.Error) -> UnsafeBufferPointer<Kernel.Event>
-                ) -> Outcome
+            private let tick: (Result<Span<Kernel.Event>, Kernel.Event.Driver.Error>) -> Outcome
 
             unowned var executor: Thread.Executor.Polling?
 
@@ -27,10 +24,7 @@ import Queue
                 source: consuming Kernel.Event.Source,
                 maxEventsPerPoll: Int,
                 priorityTracking: Bool,
-                tick:
-                    @escaping (
-                        () throws(Kernel.Event.Driver.Error) -> UnsafeBufferPointer<Kernel.Event>
-                    ) -> Outcome
+                tick: @escaping (Result<Span<Kernel.Event>, Kernel.Event.Driver.Error>) -> Outcome
             ) {
                 self.jobs = .init(minimumCapacity: Index<UnownedJob>.Count(64))
                 self.drainBuffer = .init(minimumCapacity: Index<UnownedJob>.Count(64))
@@ -40,7 +34,7 @@ import Queue
                 self.exited = false
                 self.maxEventsPerPoll = maxEventsPerPoll
                 self.priorityTracking = priorityTracking
-                unsafe self.tick = tick
+                self.tick = tick
                 self.executor = nil
             }
         }
@@ -70,16 +64,12 @@ import Queue
                 }
                 if shutdown.isSet { break }
 
-                let outcome = eventBuffer.withUnsafeBufferPointer { base in
-                    unsafe tick {
-                        () throws(Kernel.Event.Driver.Error) -> UnsafeBufferPointer<Kernel.Event> in
-                        if let waitError { throw waitError }
-                        return unsafe UnsafeBufferPointer<Kernel.Event>(
-                            start: base.baseAddress,
-                            count: Int(clamping: count)
-                        )
+                let outcome =
+                    if let waitError {
+                        tick(.failure(waitError))
+                    } else {
+                        tick(.success(eventBuffer.span.extracting(first: Int(clamping: count))))
                     }
-                }
                 if case .halt = outcome {
                     shutdown.set()
                     break

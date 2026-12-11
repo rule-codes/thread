@@ -16,24 +16,14 @@ import Queue
 
             var exited: Bool
             let maxCompletionsPerPoll: Int
-            let tick:
-                (
-                    () throws(Kernel.Completion.Error) -> UnsafeBufferPointer<
-                        Kernel.Completion.Event
-                    >
-                ) -> Outcome
+            private let tick: (Result<Span<Kernel.Completion.Event>, Kernel.Completion.Error>) -> Outcome
 
             unowned var executor: Thread.Executor.Completion?
 
             init(
                 kernel: consuming Kernel.Completion,
                 maxCompletionsPerPoll: Int,
-                tick:
-                    @escaping (
-                        () throws(Kernel.Completion.Error) -> UnsafeBufferPointer<
-                            Kernel.Completion.Event
-                        >
-                    ) -> Outcome
+                tick: @escaping (Result<Span<Kernel.Completion.Event>, Kernel.Completion.Error>) -> Outcome
             ) {
                 self.jobs = .init(minimumCapacity: Index<UnownedJob>.Count(64))
                 self.drainBuffer = .init(minimumCapacity: Index<UnownedJob>.Count(64))
@@ -43,7 +33,7 @@ import Queue
                 self.shutdown = .init()
                 self.exited = false
                 self.maxCompletionsPerPoll = maxCompletionsPerPoll
-                unsafe self.tick = tick
+                self.tick = tick
                 self.executor = nil
             }
 
@@ -95,18 +85,12 @@ import Queue
 
                 if shutdown.isSet { break }
 
-                let outcome = eventBuffer.withUnsafeBufferPointer { base in
-                    unsafe tick {
-                        () throws(Kernel.Completion.Error) -> UnsafeBufferPointer<
-                            Kernel.Completion.Event
-                        > in
-                        if let waitError { throw waitError }
-                        return unsafe UnsafeBufferPointer<Kernel.Completion.Event>(
-                            start: base.baseAddress,
-                            count: base.count
-                        )
+                let outcome =
+                    if let waitError {
+                        tick(.failure(waitError))
+                    } else {
+                        tick(.success(eventBuffer.span))
                     }
-                }
                 if case .halt = outcome {
                     shutdown.set()
                     break

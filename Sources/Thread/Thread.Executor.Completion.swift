@@ -14,14 +14,9 @@
             public init(
                 kernel: consuming Kernel.Completion,
                 maxCompletionsPerPoll: Cardinal = 256,
-                tick:
-                    sending @escaping (
-                        () throws(Kernel.Completion.Error) -> UnsafeBufferPointer<
-                            Kernel.Completion.Event
-                        >
-                    ) -> Outcome
+                tick: sending @escaping (Result<Span<Kernel.Completion.Event>, Kernel.Completion.Error>) -> Outcome
             ) {
-                let loop = unsafe Loop(
+                let loop = Loop(
                     kernel: consume kernel,
                     maxCompletionsPerPoll: Int(clamping: maxCompletionsPerPoll),
                     tick: tick

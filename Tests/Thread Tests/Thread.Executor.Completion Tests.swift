@@ -42,7 +42,7 @@ import Testing
     extension Thread.Executor.Completion.Test.Unit {
         @Test
         func `construct and shutdown with synthetic kernel completes`() {
-            let executor = unsafe Thread.Executor.Completion(
+            let executor = Thread.Executor.Completion(
                 kernel: Thread.Executor.Completion.Test.syntheticKernel()
             ) { _ in .continue }
             executor.shutdown()
@@ -59,7 +59,7 @@ import Testing
                 var releaseJob1 = false
             }
             let harness = Kernel.Thread.Test.Harness(State())
-            let executor = unsafe Thread.Executor.Completion(
+            let executor = Thread.Executor.Completion(
                 kernel: Thread.Executor.Completion.Test.syntheticKernel()
             ) { _ in .continue }
             let activeJobs = Kernel.Thread.Test.Box<Int>(0)
@@ -109,7 +109,7 @@ import Testing
         func `each completion executor's thread lives while it is held and ends when its last reference goes, without shutdown`() async {
             let ended = DispatchSemaphore(value: 0)
             var held = (0..<50).map { _ in
-                unsafe Thread.Executor.Completion(kernel: Thread.Executor.Completion.Test.syntheticKernel()) { _ in .continue }
+                Thread.Executor.Completion(kernel: Thread.Executor.Completion.Test.syntheticKernel()) { _ in .continue }
             }
             for executor in held {
                 #expect(await Thread.Executor.Test.Ending.plant(on: executor, ended))

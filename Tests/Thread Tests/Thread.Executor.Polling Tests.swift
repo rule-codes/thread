@@ -48,7 +48,7 @@ import Testing
 
         @Test
         func `construct and shutdown with synthetic source completes`() {
-            let executor = unsafe Thread.Executor.Polling(
+            let executor = Thread.Executor.Polling(
                 source: Thread.Executor.Polling.Test.syntheticSource()
             ) { _ in .continue }
             executor.shutdown()
@@ -59,14 +59,14 @@ import Testing
     extension Thread.Executor.Polling.Test.Unit {
         @Test
         func `construct and shutdown with the platform source completes`() throws {
-            let executor = unsafe Thread.Executor.Polling(source: try Kernel.Event.Source.platform()) { _ in .continue }
+            let executor = Thread.Executor.Polling(source: try Kernel.Event.Source.platform()) { _ in .continue }
             executor.shutdown()
             executor.shutdown()
         }
 
         @Test
         func `a task on the platform source runs and gives its value`() async throws {
-            let executor = unsafe Thread.Executor.Polling(source: try Kernel.Event.Source.platform()) { _ in .continue }
+            let executor = Thread.Executor.Polling(source: try Kernel.Event.Source.platform()) { _ in .continue }
             let value = await Task(executorPreference: executor) { 42 }.value
             #expect(value == 42)
             executor.shutdown()
@@ -82,7 +82,7 @@ import Testing
                 var releaseJob1 = false
             }
             let harness = Kernel.Thread.Test.Harness(State())
-            let executor = unsafe Thread.Executor.Polling(
+            let executor = Thread.Executor.Polling(
                 source: Thread.Executor.Polling.Test.syntheticSource()
             ) { _ in .continue }
             let activeJobs = Kernel.Thread.Test.Box<Int>(0)
@@ -132,7 +132,7 @@ import Testing
         func `each polling executor's thread lives while it is held and ends when its last reference goes, without shutdown`() async {
             let ended = DispatchSemaphore(value: 0)
             var held = (0..<50).map { _ in
-                unsafe Thread.Executor.Polling(source: Thread.Executor.Polling.Test.syntheticSource()) { _ in .continue }
+                Thread.Executor.Polling(source: Thread.Executor.Polling.Test.syntheticSource()) { _ in .continue }
             }
             for executor in held {
                 #expect(await Thread.Executor.Test.Ending.plant(on: executor, ended))

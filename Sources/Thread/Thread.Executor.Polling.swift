@@ -15,12 +15,9 @@
                 source: consuming Kernel.Event.Source,
                 maxEventsPerPoll: Cardinal = 256,
                 priority: Thread.Executor.Priority = .ignored,
-                tick:
-                    sending @escaping (
-                        () throws(Kernel.Event.Driver.Error) -> UnsafeBufferPointer<Kernel.Event>
-                    ) -> Outcome
+                tick: sending @escaping (Result<Span<Kernel.Event>, Kernel.Event.Driver.Error>) -> Outcome
             ) {
-                let loop = unsafe Loop(
+                let loop = Loop(
                     source: consume source,
                     maxEventsPerPoll: Int(clamping: maxEventsPerPoll),
                     priorityTracking: priority == .tracked,
