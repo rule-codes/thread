@@ -142,4 +142,130 @@ import Testing
             #expect(Thread.Executor.Test.Ending.count(ended, 50, within: 10) == 50)
         }
     }
+    extension Thread.Executor.Polling.Test {
+
+        fileprivate static func scriptedSource() -> Kernel.Event.Source {
+            let wakes = Kernel.Thread.Test.Harness(0)
+            let consumed = Kernel.Thread.Test.Box<Int>(0)
+            let polls = Kernel.Thread.Test.Box<Int>(0)
+            let driver = Kernel.Event.Driver(
+                add: { _, _, _ in },
+                modify: { _, _, _, _ in },
+                remove: { _, _, _ in },
+                arm: { _, _, _ in },
+                poll: { (_, _) throws(Kernel.Event.Driver.Error) -> Int in
+                    let poll = polls.withLock {
+                        $0 += 1
+                        return $0
+                    }
+                    if poll == 1 { throw .notRegistered }
+                    if poll == 2 { return 0 }
+                    let target = consumed.withLock { $0 } + 1
+                    do { try wakes.wait(until: { $0 >= target }, timeout: .seconds(1)) } catch {}
+                    consumed.withLock { $0 = target }
+                    return 0
+                },
+                close: {}
+            )
+            return Kernel.Event.Source(
+                driver: driver,
+                wakeup: Kernel.Wakeup.Channel(signal: { wakes.update { $0 += 1 } })
+            )
+        }
+
+        fileprivate static func touch(_ source: inout Kernel.Event.Source) -> Kernel.Wakeup.Channel {
+            source.wakeup
+        }
+    }
+
+    extension Thread.Executor.Polling.Test.Unit {
+        @Test
+        func `isolation holds on the executor's thread only, and is unknown after shutdown`() async {
+            let executor = Thread.Executor.Polling(
+                source: Thread.Executor.Polling.Test.syntheticSource()
+            ) { _ in .continue }
+            #expect(executor.isIsolatingCurrentContext() == false)
+            let inside = await Task(executorPreference: executor) { () -> Bool? in
+                executor.checkIsolated()
+                return executor.isIsolatingCurrentContext()
+            }.value
+            #expect(inside == true)
+            executor.shutdown()
+            #expect(executor.isIsolatingCurrentContext() == nil)
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `checkIsolated off the executor's thread traps`() async {
+            await #expect(processExitsWith: .failure) {
+                let executor = Thread.Executor.Polling(
+                    source: Thread.Executor.Polling.Test.syntheticSource()
+                ) { _ in .continue }
+                executor.checkIsolated()
+            }
+        }
+
+        @Test
+        func `a job on the executor reads and modifies its source`() async {
+            let executor = Thread.Executor.Polling(
+                source: Thread.Executor.Polling.Test.syntheticSource()
+            ) { _ in .continue }
+            await Task(executorPreference: executor) {
+                _ = executor.source.wakeup
+                _ = Thread.Executor.Polling.Test.touch(&executor.source)
+            }.value
+            executor.shutdown()
+        }
+
+        @Test
+        func `a job enqueued after shutdown runs inline and gives its value`() async {
+            let executor = Thread.Executor.Polling(
+                source: Thread.Executor.Polling.Test.syntheticSource()
+            ) { _ in .continue }
+            executor.shutdown()
+            let value = await Task(executorPreference: executor) { 42 }.value
+            #expect(value == 42)
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `tick receives the poll error from its events, then the events of later polls`() throws {
+            struct Seen {
+                var failure: Kernel.Event.Driver.Error?
+                var counts: [Int] = []
+            }
+            let seen = Kernel.Thread.Test.Harness(Seen())
+            let executor = Thread.Executor.Polling(
+                source: Thread.Executor.Polling.Test.scriptedSource()
+            ) { events in
+                do throws(Kernel.Event.Driver.Error) {
+                    try events { span in
+                        let count = span.count
+                        seen.update { $0.counts.append(count) }
+                    }
+                } catch {
+                    seen.update { $0.failure = error }
+                }
+                return .continue
+            }
+            try seen.wait(until: { $0.failure != nil && !$0.counts.isEmpty }, timeout: .seconds(10))
+            executor.shutdown()
+            let result = seen.withLock { $0 }
+            #expect(result.failure == .notRegistered)
+            #expect(result.counts.allSatisfy { $0 == 0 })
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `halt from tick ends the loop and later jobs run inline`() async throws {
+            let ticked = Kernel.Thread.Test.Harness(false)
+            let executor = Thread.Executor.Polling(
+                source: Thread.Executor.Polling.Test.scriptedSource()
+            ) { _ in
+                ticked.update { $0 = true }
+                return .halt
+            }
+            try ticked.wait(until: { $0 }, timeout: .seconds(10))
+            executor.shutdown()
+            let value = await Task(executorPreference: executor) { 42 }.value
+            #expect(value == 42)
+        }
+    }
 #endif

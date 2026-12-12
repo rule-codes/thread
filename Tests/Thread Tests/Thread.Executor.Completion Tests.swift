@@ -119,4 +119,142 @@ import Testing
             #expect(Thread.Executor.Test.Ending.count(ended, 50, within: 10) == 50)
         }
     }
+    extension Thread.Executor.Completion.Test {
+
+        fileprivate static func scriptedKernel(failFirstFlush: Bool) -> Kernel.Completion {
+            let wakes = Kernel.Thread.Test.Harness(0)
+            let consumed = Kernel.Thread.Test.Box<Int>(0)
+            let flushes = Kernel.Thread.Test.Box<Int>(0)
+            let drains = Kernel.Thread.Test.Box<Int>(0)
+            let driver = Kernel.Completion.Driver(
+                submit: { _, _ in },
+                flush: { () throws(Kernel.Completion.Error) -> Kernel.Completion.Submission.Count in
+                    let flush = flushes.withLock {
+                        $0 += 1
+                        return $0
+                    }
+                    if failFirstFlush && flush == 1 { throw .submissionQueueFull }
+                    if drains.withLock({ $0 }) < 3 { return .zero }
+                    let target = consumed.withLock { $0 } + 1
+                    do { try wakes.wait(until: { $0 >= target }, timeout: .seconds(1)) } catch {}
+                    consumed.withLock { $0 = target }
+                    return .zero
+                },
+                drain: { visitor in
+                    let drain = drains.withLock {
+                        $0 += 1
+                        return $0
+                    }
+                    switch drain {
+                    case 2: visitor(Kernel.Completion.Event(token: 2, result: .init(rawValue: 0)))
+                    case 3: visitor(Kernel.Completion.Event(token: 3, result: .init(rawValue: 0)))
+                    default: return .zero
+                    }
+                    return 1
+                },
+                close: {}
+            )
+            return Kernel.Completion(
+                driver: driver,
+                wakeup: Kernel.Wakeup.Channel(signal: { wakes.update { $0 += 1 } }),
+                notification: nil,
+                capabilities: .init()
+            )
+        }
+
+        fileprivate static func touch(_ kernel: inout Kernel.Completion) -> Kernel.Completion.Event.Count {
+            kernel.overflowCount
+        }
+    }
+
+    extension Thread.Executor.Completion.Test.Unit {
+        @Test
+        func `isolation holds on the executor's thread only, and is unknown after shutdown`() async {
+            let executor = Thread.Executor.Completion(
+                kernel: Thread.Executor.Completion.Test.syntheticKernel()
+            ) { _ in .continue }
+            #expect(executor.isIsolatingCurrentContext() == false)
+            let inside = await Task(executorPreference: executor) { () -> Bool? in
+                executor.checkIsolated()
+                return executor.isIsolatingCurrentContext()
+            }.value
+            #expect(inside == true)
+            executor.shutdown()
+            #expect(executor.isIsolatingCurrentContext() == nil)
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `checkIsolated off the executor's thread traps`() async {
+            await #expect(processExitsWith: .failure) {
+                let executor = Thread.Executor.Completion(
+                    kernel: Thread.Executor.Completion.Test.syntheticKernel()
+                ) { _ in .continue }
+                executor.checkIsolated()
+            }
+        }
+
+        @Test
+        func `a job on the executor reads and modifies its kernel`() async {
+            let executor = Thread.Executor.Completion(
+                kernel: Thread.Executor.Completion.Test.syntheticKernel()
+            ) { _ in .continue }
+            let counts = await Task(executorPreference: executor) {
+                (executor.kernel.overflowCount, Thread.Executor.Completion.Test.touch(&executor.kernel))
+            }.value
+            #expect(counts.0 == .zero)
+            #expect(counts.1 == .zero)
+            executor.shutdown()
+        }
+
+        @Test
+        func `a job enqueued after shutdown runs inline and gives its value`() async {
+            let executor = Thread.Executor.Completion(
+                kernel: Thread.Executor.Completion.Test.syntheticKernel()
+            ) { _ in .continue }
+            executor.shutdown()
+            let value = await Task(executorPreference: executor) { 42 }.value
+            #expect(value == 42)
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `tick hands the drained events to its body, from before and after the notification wait`() throws {
+            let seen = Kernel.Thread.Test.Harness([Kernel.Completion.Token]())
+            let executor = Thread.Executor.Completion(
+                kernel: Thread.Executor.Completion.Test.scriptedKernel(failFirstFlush: false)
+            ) { events in
+                var tokens: [Kernel.Completion.Token] = []
+                do {
+                    try events { span in
+                        for index in span.indices { tokens.append(span[index].token) }
+                    }
+                } catch {}
+                seen.update { $0 += tokens }
+                return .continue
+            }
+            try seen.wait(until: { $0.count >= 2 }, timeout: .seconds(10))
+            executor.shutdown()
+            #expect(seen.withLock { $0 } == [2, 3])
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `tick receives the flush error from its events, and halt ends the loop`() async throws {
+            let failure = Kernel.Thread.Test.Harness<Kernel.Completion.Error?>(nil)
+            let executor = Thread.Executor.Completion(
+                kernel: Thread.Executor.Completion.Test.scriptedKernel(failFirstFlush: true)
+            ) { events in
+                do throws(Kernel.Completion.Error) {
+                    try events { _ in }
+                    return .continue
+                } catch {
+                    failure.update { $0 = error }
+                    return .halt
+                }
+            }
+            try failure.wait(until: { $0 != nil }, timeout: .seconds(10))
+            executor.shutdown()
+            #expect(failure.withLock { $0 } == .submissionQueueFull)
+            let value = await Task(executorPreference: executor) { 42 }.value
+            #expect(value == 42)
+        }
+    }
 #endif
