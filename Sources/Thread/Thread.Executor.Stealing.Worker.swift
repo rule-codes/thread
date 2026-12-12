@@ -62,10 +62,14 @@ extension Thread.Executor.Stealing.Worker {
     }
 
     func detach() {
-        do throws(Kernel.Thread.Error) {
-            try handle.take()?.detach()
-        } catch {
-        }
+        #if os(Windows)
+            handle.take()?.detach()
+        #else
+            do throws(Kernel.Thread.Error) {
+                try handle.take()?.detach()
+            } catch {
+            }
+        #endif
     }
 }
 

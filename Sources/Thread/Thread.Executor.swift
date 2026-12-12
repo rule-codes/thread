@@ -24,10 +24,14 @@ extension Thread {
             guard let handle = threadHandle.take() else { return }
             loop.end()
 
-            do throws(Kernel.Thread.Error) {
-                try handle.detach()
-            } catch {
-            }
+            #if os(Windows)
+                handle.detach()
+            #else
+                do throws(Kernel.Thread.Error) {
+                    try handle.detach()
+                } catch {
+                }
+            #endif
         }
     }
 }
@@ -106,10 +110,14 @@ extension Thread.Executor {
 
         if handle.isCurrent {
 
-            do throws(Kernel.Thread.Error) {
-                try handle.detach()
-            } catch {
-            }
+            #if os(Windows)
+                handle.detach()
+            #else
+                do throws(Kernel.Thread.Error) {
+                    try handle.detach()
+                } catch {
+                }
+            #endif
         } else {
 
             do throws(Kernel.Thread.Error) {
