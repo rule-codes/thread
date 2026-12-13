@@ -1,3 +1,4 @@
+import CPU
 import Index
 import Queue
 #if !os(Windows)
@@ -12,7 +13,7 @@ import Queue
             let queueLock: Kernel.Thread.Mutex
             var kernel: Kernel.Completion?
             let kernelWakeup: Kernel.Wakeup.Channel
-            let shutdown: Executor::Executor.Shutdown.Flag
+            let shutdown: CPU.Atomic.Flag
 
             var exited: Bool
             let maxCompletionsPerPoll: Int

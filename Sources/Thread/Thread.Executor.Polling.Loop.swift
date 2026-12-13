@@ -1,3 +1,4 @@
+import CPU
 import Index
 import Queue
 #if !os(Windows)
@@ -11,7 +12,7 @@ import Queue
             var drainBuffer: Queue::Queue<UnownedJob>
             let queueLock: Kernel.Thread.Mutex
             var waitSource: Thread.Executor.Wait.Event.Source
-            let shutdown: Executor::Executor.Shutdown.Flag
+            let shutdown: CPU.Atomic.Flag
 
             var exited: Bool
             let maxEventsPerPoll: Int

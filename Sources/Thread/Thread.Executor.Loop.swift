@@ -1,3 +1,4 @@
+import CPU
 import Index
 import Queue
 extension Thread.Executor {
@@ -9,7 +10,7 @@ extension Thread.Executor {
 
         let wait: Thread.Executor.Wait.Condvar
         var jobs: Queue::Queue<UnownedJob>
-        let shutdown: Executor::Executor.Shutdown.Flag
+        let shutdown: CPU.Atomic.Flag
 
         var exited: Bool
 

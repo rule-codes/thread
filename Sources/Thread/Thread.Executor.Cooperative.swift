@@ -1,3 +1,4 @@
+import CPU
 import Index
 import Queue
 extension Thread.Executor {
@@ -11,7 +12,7 @@ extension Thread.Executor {
         private var drainBuffer: Queue::Queue<UnownedJob>
 
         private let wait: Thread.Executor.Wait.Condvar
-        private let _shutdown: Executor.Shutdown.Flag
+        private let _shutdown: CPU.Atomic.Flag
 
         private var _stopped: Bool
 

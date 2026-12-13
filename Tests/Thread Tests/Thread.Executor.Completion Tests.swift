@@ -28,6 +28,7 @@ import Testing
                     return .zero
                 },
                 drain: { _ in .zero },
+                wait: { _, _ in [] },
                 close: {}
             )
             return Kernel.Completion(
@@ -152,6 +153,7 @@ import Testing
                     }
                     return 1
                 },
+                wait: { _, _ in [] },
                 close: {}
             )
             return Kernel.Completion(

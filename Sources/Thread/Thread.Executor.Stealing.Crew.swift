@@ -1,8 +1,9 @@
+import CPU
 extension Thread.Executor.Stealing {
 
     final class Crew {
         let workers: [Worker]
-        let shutdown: Executor::Executor.Shutdown.Flag
+        let shutdown: CPU.Atomic.Flag
         let count: Kernel.Thread.Count
         let priorityTracking: Bool
 
