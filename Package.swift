@@ -12,7 +12,13 @@ let package = Package(
         .visionOS(.v27),
     ],
     products: [
-        .library(name: "Thread", targets: ["Thread"])
+        .library(name: "Thread", targets: ["Thread"]),
+        .library(name: "Thread Event", targets: ["Thread Event"]),
+        .library(name: "Thread Completion", targets: ["Thread Completion"]),
+    ],
+    traits: [
+        .trait(name: "Event", description: "Thread Event: Kernel.Event.Actor, the actor of the event loop Thread.Executor.Polling (kqueue, epoll), over IO and Async Channel"),
+        .trait(name: "Completion", description: "Thread Completion: Kernel.Completion.Actor, the actor of the completion loop Thread.Executor.Completion (io_uring), over IO, Buffer and Dictionary"),
     ],
     dependencies: [
         .package(url: "https://github.com/rule-codes/kernel", branch: "main"),
@@ -31,7 +37,7 @@ let package = Package(
         .package(
             url: "https://github.com/rule-codes/async",
             branch: "main",
-            traits: ["Semaphore"]
+            traits: ["Deque", "Semaphore"]
         ),
         .package(
             url: "https://github.com/rule-codes/cardinal",
@@ -45,6 +51,19 @@ let package = Package(
             url: "https://github.com/rule-codes/ownership",
             branch: "main"
         ),
+        .package(url: "https://github.com/rule-codes/io", branch: "main"),
+        .package(url: "https://github.com/rule-codes/buffer", branch: "main", traits: ["Linear"]),
+        .package(url: "https://github.com/rule-codes/memory", branch: "main"),
+        .package(url: "https://github.com/rule-codes/dictionary", branch: "main"),
+        .package(url: "https://github.com/rule-codes/hash-table", branch: "main"),
+        .package(
+            url: "https://github.com/rule-codes/storage",
+            branch: "main",
+            traits: ["Generational", "Memory"]
+        ),
+        .package(url: "https://github.com/rule-codes/linux-kernel", branch: "main"),
+        .package(url: "https://github.com/rule-codes/apple-darwin", branch: "main"),
+        .package(url: "https://github.com/rule-codes/span", branch: "main", traits: ["Byte"]),
     ],
     targets: [
         .target(
@@ -64,6 +83,71 @@ let package = Package(
                 .product(name: "Queue", package: "queue"),
                 .product(name: "Synchronizer", package: "synchronizer"),
                 .product(name: "Tagged", package: "tagged"),
+            ]
+        ),
+        .target(
+            name: "Thread Event",
+            dependencies: [
+                .target(name: "Thread"),
+                .product(name: "Kernel", package: "kernel"),
+                .product(name: "IO", package: "io"),
+                .product(name: "Async Lifecycle", package: "async"),
+                .product(name: "Async Channel", package: "async"),
+                .product(name: "Memory", package: "memory"),
+                .product(name: "Either", package: "either"),
+                .product(
+                    name: "Linux Kernel",
+                    package: "linux-kernel",
+                    condition: .when(platforms: [.linux])
+                ),
+                .product(
+                    name: "Apple Darwin Kernel Event",
+                    package: "apple-darwin",
+                    condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS])
+                ),
+            ]
+        ),
+        .target(
+            name: "Thread Completion",
+            dependencies: [
+                .target(name: "Thread"),
+                .product(name: "Kernel", package: "kernel"),
+                .product(name: "Kernel Completion", package: "kernel"),
+                .product(name: "IO", package: "io"),
+                .product(name: "Buffer", package: "buffer"),
+                .product(name: "Buffer Linear", package: "buffer"),
+                .product(name: "Memory", package: "memory"),
+                .product(name: "Dictionary", package: "dictionary"),
+                .product(name: "Hash Table Indexed", package: "hash-table"),
+                .product(name: "Storage", package: "storage"),
+                .product(
+                    name: "Linux Kernel",
+                    package: "linux-kernel",
+                    condition: .when(platforms: [.linux])
+                ),
+            ]
+        ),
+        .testTarget(
+            name: "Thread Event Tests",
+            dependencies: [
+                .target(name: "Thread"),
+                .target(name: "Thread Event"),
+                .target(name: "Thread Completion"),
+                .product(name: "Kernel", package: "kernel"),
+                .product(name: "Kernel Completion", package: "kernel"),
+                .product(name: "IO Test Support", package: "io"),
+                .product(name: "Async Channel", package: "async"),
+                .product(name: "Synchronizer", package: "synchronizer"),
+                .product(name: "Buffer", package: "buffer"),
+                .product(name: "Buffer Test Support", package: "buffer"),
+                .product(name: "Memory", package: "memory"),
+                .product(name: "Memory Test Support", package: "memory"),
+                .product(name: "Span", package: "span"),
+                .product(
+                    name: "Linux Kernel",
+                    package: "linux-kernel",
+                    condition: .when(platforms: [.linux])
+                ),
             ]
         ),
         .testTarget(
