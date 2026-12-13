@@ -14,7 +14,7 @@ extension Thread.Executor.Stealing {
                 count
                 ?? Kernel.Thread.Count.min(
                     Self.defaultCount,
-                    Kernel.Thread.Count(Int(CPU.Logical.count))
+                    Kernel.Thread.Count(CPU.Logical.count.underlying)
                 )
             self.priority = priority
         }

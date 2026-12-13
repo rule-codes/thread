@@ -29,7 +29,7 @@
             deadline: Clock.Continuous.Deadline?,
             into buffer: inout [Kernel.Event]
         ) throws(Kernel.Event.Driver.Error) -> Cardinal {
-            Cardinal(UInt(clamping: try _source.poll(deadline: deadline, into: &buffer)))
+            try _source.poll(deadline: deadline, into: &buffer)
         }
 
         @inlinable
