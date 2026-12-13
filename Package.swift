@@ -66,6 +66,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/linux-kernel", branch: "main"),
         .package(url: "https://github.com/rule-codes/apple-darwin", branch: "main"),
         .package(url: "https://github.com/rule-codes/span", branch: "main", traits: ["Byte"]),
+        .package(url: "https://github.com/rule-codes/benchmark", branch: "main", traits: ["Clock"]),
     ],
     targets: [
         .target(
@@ -148,6 +149,8 @@ let package = Package(
                 .product(name: "Memory", package: "memory"),
                 .product(name: "Memory Test Support", package: "memory"),
                 .product(name: "Span", package: "span"),
+                .product(name: "Benchmark", package: "benchmark"),
+                .product(name: "Benchmark Clock", package: "benchmark"),
                 .product(
                     name: "Linux Kernel",
                     package: "linux-kernel",
@@ -164,6 +167,8 @@ let package = Package(
                 .product(name: "Either", package: "either"),
                 .product(name: "Kernel", package: "kernel"),
                 .product(name: "Kernel Test Support", package: "kernel"),
+                .product(name: "Benchmark", package: "benchmark"),
+                .product(name: "Benchmark Clock", package: "benchmark"),
             ]
         ),
     ],
