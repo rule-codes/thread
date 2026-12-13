@@ -26,7 +26,8 @@
                         (
                             fd: borrowing Kernel.Descriptor,
                             id: Kernel.Event.ID,
-                            interest: Kernel.Event.Interest
+                            interest: Kernel.Event.Interest,
+                            _: Kernel.Event.Trigger
                         ) throws(Kernel.Event.Driver.Error) in
                         try controller.add(fd: fd, id: id, interest: interest)
                     },
@@ -35,7 +36,8 @@
                             fd: borrowing Kernel.Descriptor,
                             id: Kernel.Event.ID,
                             old: Kernel.Event.Interest,
-                            new: Kernel.Event.Interest
+                            new: Kernel.Event.Interest,
+                            _: Kernel.Event.Trigger
                         ) throws(Kernel.Event.Driver.Error) in
                         try controller.modify(fd: fd, id: id, old: old, new: new)
                     },

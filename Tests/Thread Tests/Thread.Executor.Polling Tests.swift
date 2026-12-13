@@ -19,8 +19,8 @@ import Testing
             let wakes = Kernel.Thread.Test.Harness(0)
             let consumed = Kernel.Thread.Test.Box<Int>(0)
             let driver = Kernel.Event.Driver(
-                add: { _, _, _ in },
-                modify: { _, _, _, _ in },
+                add: { _, _, _, _ in },
+                modify: { _, _, _, _, _ in },
                 remove: { _, _, _ in },
                 arm: { _, _, _ in },
                 poll: { _, _ in
@@ -149,8 +149,8 @@ import Testing
             let consumed = Kernel.Thread.Test.Box<Int>(0)
             let polls = Kernel.Thread.Test.Box<Int>(0)
             let driver = Kernel.Event.Driver(
-                add: { _, _, _ in },
-                modify: { _, _, _, _ in },
+                add: { _, _, _, _ in },
+                modify: { _, _, _, _, _ in },
                 remove: { _, _, _ in },
                 arm: { _, _, _ in },
                 poll: { _, _ throws(Kernel.Event.Driver.Error) -> Int in
