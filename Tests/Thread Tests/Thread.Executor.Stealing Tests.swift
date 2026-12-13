@@ -1,6 +1,7 @@
 import Kernel_Test_Support
 import Synchronization
 import Testing
+
 @testable import Thread
 
 extension Thread.Executor.Stealing {
@@ -157,6 +158,115 @@ extension Thread.Executor.Stealing.Test.Unit {
             await Task(executorPreference: pool) {}.value
         }
         #expect(pool.hops.since(earlier) >= 100)
+        pool.shutdown()
+    }
+}
+
+private final class Rendezvous: Sendable {
+    let arrived = Atomic<Int>(0)
+    let parties: Int
+
+    init(parties: Int) {
+        self.parties = parties
+    }
+
+    func meet() -> Bool {
+        _ = arrived.add(1, ordering: .sequentiallyConsistent)
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(10))
+        while arrived.load(ordering: .sequentiallyConsistent) < parties {
+            if clock.now > deadline { return false }
+        }
+        return true
+    }
+}
+
+extension Thread.Executor.Stealing.Test.Unit {
+    @Test(.timeLimit(.minutes(2)))
+    func `each job runs once under many producers and spawning workers`() async {
+        let pool = Thread.Executor.Stealing(.init(count: 4))
+        let producers = 8
+        let perProducer = 500
+        let runs = Mutex([Int](repeating: 0, count: producers * perProducer * 2))
+        await withTaskGroup(of: Void.self) { group in
+            for producer in 0..<producers {
+                group.addTask {
+                    var tasks: [Task<Void, Never>] = []
+                    for index in 0..<perProducer {
+                        let slot = (producer * perProducer + index) * 2
+                        tasks.append(
+                            Task(executorPreference: pool) {
+                                runs.withLock { $0[slot] += 1 }
+                                await Task(executorPreference: pool) {
+                                    runs.withLock { $0[slot + 1] += 1 }
+                                }.value
+                            }
+                        )
+                    }
+                    for task in tasks { await task.value }
+                }
+            }
+        }
+        let counts = runs.withLock { $0 }
+        #expect(counts.allSatisfy { $0 == 1 })
+        pool.shutdown()
+    }
+
+    @Test(.timeLimit(.minutes(2)))
+    func `a job spawned on a worker runs on that worker when nobody steals it`() async {
+        let pool = Thread.Executor.Stealing(.init(count: 2))
+        let backlog = Backlog()
+        let blocker = Task(executorPreference: pool) {
+            backlog.started.store(true, ordering: .releasing)
+            while !backlog.released.load(ordering: .acquiring) {}
+        }
+        while !backlog.started.load(ordering: .acquiring) {}
+
+        let workers = await Task(executorPreference: pool) { () -> (Int?, Int?) in
+            let parent = pool.crew.local.value.map { Int($0.id.ordinal.rawValue) }
+            let child = await Task(executorPreference: pool) {
+                pool.crew.local.value.map { Int($0.id.ordinal.rawValue) }
+            }.value
+            return (parent, child)
+        }.value
+        backlog.released.store(true, ordering: .releasing)
+        await blocker.value
+
+        #expect(workers.0 != nil)
+        #expect(workers.0 == workers.1)
+        pool.shutdown()
+    }
+
+    @Test(.timeLimit(.minutes(2)))
+    func `no worker sleeps while a job waits`() async {
+        let count = 4
+        let pool = Thread.Executor.Stealing(.init(count: 4))
+        for round in 0..<100 {
+            let rendezvous = Rendezvous(parties: count)
+            let met: Bool =
+                if round.isMultiple(of: 2) {
+                    await withTaskGroup(of: Bool.self) { group in
+                        for _ in 0..<count {
+                            group.addTask(executorPreference: pool) { rendezvous.meet() }
+                        }
+                        var all = true
+                        for await one in group { all = all && one }
+                        return all
+                    }
+                } else {
+                    await Task(executorPreference: pool) {
+                        let children = (1..<count).map { _ in
+                            Task(executorPreference: pool) { rendezvous.meet() }
+                        }
+                        var all = rendezvous.meet()
+                        for child in children { all = await child.value && all }
+                        return all
+                    }.value
+                }
+            #expect(met, "round \(round): not every worker took a waiting job")
+            if !met { break }
+            do { try await Task.sleep(for: .milliseconds(2)) } catch {}
+        }
         pool.shutdown()
     }
 }

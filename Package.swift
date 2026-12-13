@@ -29,7 +29,9 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/ordinal", branch: "main"),
         .package(url: "https://github.com/rule-codes/index", branch: "main"),
         .package(url: "https://github.com/rule-codes/queue", branch: "main"),
+        .package(url: "https://github.com/rule-codes/deque", branch: "main", traits: ["Stealing"]),
         .package(url: "https://github.com/rule-codes/cpu", branch: "main"),
+        .package(url: "https://github.com/rule-codes/stack", branch: "main", traits: ["Atomic"]),
         .package(
             url: "https://github.com/rule-codes/synchronizer",
             branch: "main"
@@ -73,6 +75,8 @@ let package = Package(
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Clock Concurrency", package: "clock"),
                 .product(name: "CPU", package: "cpu"),
+                .product(name: "Deque", package: "deque"),
+                .product(name: "Deque Stealing", package: "deque"),
                 .product(name: "Either", package: "either"),
                 .product(name: "Executor", package: "executor"),
                 .product(name: "Index", package: "index"),
@@ -81,6 +85,7 @@ let package = Package(
                 .product(name: "Ownership", package: "ownership"),
                 .product(name: "Property", package: "property"),
                 .product(name: "Queue", package: "queue"),
+                .product(name: "Stack Atomic", package: "stack"),
                 .product(name: "Synchronizer", package: "synchronizer"),
                 .product(name: "Tagged", package: "tagged"),
             ]

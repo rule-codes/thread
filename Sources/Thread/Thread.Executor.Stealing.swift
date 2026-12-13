@@ -1,22 +1,23 @@
+import CPU
+import Deque_Stealing
+import Executor
 import Index
 import Ordinal
-import Synchronization
+import Stack_Atomic
 import Tagged
 
 extension Thread.Executor {
 
     // swift-linter:disable:next unchecked sendable without reason
-    // REASON: every stored property is let; crew is not Sendable itself, but its workers guard their queues with their own locks and its shutdown flag is atomic.
+    // REASON: every stored property is let; crew is not Sendable itself, but its inbox and its workers' thieves' handles are lock-free, each owner's handle is used only on its worker's thread, and its flags are atomic.
     public final class Stealing: TaskExecutor, @unchecked Sendable {
         public let hops = Executor::Executor.Hop.Count()
 
         let crew: Crew
-        private let cursor: Atomic<Index<Kernel.Thread>>
         public let count: Kernel.Thread.Count
 
         public init(_ options: Options = .init()) {
             self.count = options.count
-            self.cursor = .init(.zero)
             let crew = Crew(
                 workers: Array(count: options.count) { position in Worker(id: position) },
                 count: options.count,
@@ -45,8 +46,17 @@ extension Thread.Executor.Stealing {
 
     public func enqueue(_ job: UnownedJob) {
         hops.record()
-        if crew.workers[cursor.advance(within: count)].enqueue(job) { return }
-        run(job)
+        if let worker = crew.local.value, worker.deque.push(job) == nil {
+            crew.notify()
+            return
+        }
+        switch crew.inbox.push(Executor.Job.Link(job)) {
+        case .added, .wake:
+            crew.notify()
+
+        case .closed:
+            run(job)
+        }
     }
 
     public func asUnownedTaskExecutor() -> UnownedTaskExecutor {
@@ -79,7 +89,7 @@ extension Thread.Executor.Stealing {
 extension Thread.Executor.Stealing {
 
     public var runtime: Executor.Runtime {
-        if crew.workers.allSatisfy({ $0.runtime == .terminated }) { return .terminated }
+        if crew.workers.allSatisfy({ $0.exited.isSet }) { return .terminated }
         return crew.shutdown.isSet ? .draining : .running
     }
 
