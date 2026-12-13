@@ -153,7 +153,7 @@ import Testing
                 modify: { _, _, _, _ in },
                 remove: { _, _, _ in },
                 arm: { _, _, _ in },
-                poll: { (_, _) throws(Kernel.Event.Driver.Error) -> Int in
+                poll: { _, _ throws(Kernel.Event.Driver.Error) -> Int in
                     let poll = polls.withLock {
                         $0 += 1
                         return $0
