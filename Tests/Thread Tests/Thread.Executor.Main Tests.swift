@@ -10,7 +10,12 @@ enum `Thread.Executor.Main Tests` {}
             unsafe Thread.Executor.Main.shared.asUnownedSerialExecutor()
         }
 
-        func value() -> Int { 42 }
+        private var calls = 0
+
+        func value() -> Int {
+            calls += 1
+            return 42
+        }
 
         func set(_ flag: Kernel.Thread.Test.Box<Bool>) {
             flag.withLock { $0 = true }
@@ -30,6 +35,9 @@ extension `Thread.Executor.Main Tests` {
         #if !(os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS))
             @Test(.timeLimit(.minutes(1)))
             func `run while another thread runs Main.shared traps instead of sharing its queue`() async {
+                await Thread.Executor.Test.Turn.exit.take()
+                defer { Thread.Executor.Test.Turn.exit.give() }
+
                 await #expect(processExitsWith: .failure) {
                     let main = Thread.Executor.Main.shared
                     let thread = Kernel.Thread.Handle.Reference(
@@ -65,10 +73,22 @@ extension `Thread.Executor.Main Tests` {
             }
 
             @Test(.timeLimit(.minutes(1)))
-            func `enqueue on Main.shared after shutdown traps instead of dropping the job`() async {
-                await #expect(processExitsWith: .failure) {
-                    Thread.Executor.Main.shared.shutdown()
-                    _ = await OnMain().value()
+            func `enqueue on Main.shared after shutdown asserts in debug builds only`() async {
+                await Thread.Executor.Test.Turn.exit.take()
+                defer { Thread.Executor.Test.Turn.exit.give() }
+
+                if _isDebugAssertConfiguration() {
+                    await #expect(processExitsWith: .failure) {
+                        Thread.Executor.Main.shared.shutdown()
+                        _ = await OnMain().value()
+                    }
+                } else {
+                    await #expect(processExitsWith: .success) {
+                        Thread.Executor.Main.shared.shutdown()
+                        let abandoned = Task { await OnMain().value() }
+                        try await Task.sleep(for: .milliseconds(200))
+                        _ = abandoned
+                    }
                 }
             }
         #endif

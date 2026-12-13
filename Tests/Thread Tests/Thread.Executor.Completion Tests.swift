@@ -23,8 +23,10 @@ import Testing
                 flush: {
                     let target = consumed.withLock { $0 } + 1
 
-                    do { try wakes.wait(until: { $0 >= target }, timeout: .seconds(1)) } catch {}
-                    consumed.withLock { $0 = target }
+                    do {
+                        try wakes.wait(until: { $0 >= target }, timeout: .seconds(1))
+                        consumed.withLock { $0 = target }
+                    } catch {}
                     return .zero
                 },
                 drain: { _ in .zero },
@@ -137,8 +139,10 @@ import Testing
                     if failFirstFlush && flush == 1 { throw .submissionQueueFull }
                     if drains.withLock({ $0 }) < 3 { return .zero }
                     let target = consumed.withLock { $0 } + 1
-                    do { try wakes.wait(until: { $0 >= target }, timeout: .seconds(1)) } catch {}
-                    consumed.withLock { $0 = target }
+                    do {
+                        try wakes.wait(until: { $0 >= target }, timeout: .seconds(1))
+                        consumed.withLock { $0 = target }
+                    } catch {}
                     return .zero
                 },
                 drain: { visitor in
@@ -187,6 +191,9 @@ import Testing
 
         @Test(.timeLimit(.minutes(1)))
         func `checkIsolated off the executor's thread traps`() async {
+            await Thread.Executor.Test.Turn.exit.take()
+            defer { Thread.Executor.Test.Turn.exit.give() }
+
             await #expect(processExitsWith: .failure) {
                 let executor = Thread.Executor.Completion(
                     kernel: Thread.Executor.Completion.Test.syntheticKernel()

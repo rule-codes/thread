@@ -190,6 +190,9 @@
                     drain: { visit in
                         backend.drainCompletions(visit)
                     },
+                    wait: { _, visit in
+                        backend.drainCompletions(visit) == .zero ? [] : .completions
+                    },
                     close: {
                         backend.recordClose()
                     }

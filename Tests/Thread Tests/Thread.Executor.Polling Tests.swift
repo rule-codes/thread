@@ -26,8 +26,10 @@ import Testing
                 poll: { _, _ in
                     let target = consumed.withLock { $0 } + 1
 
-                    do { try wakes.wait(until: { $0 >= target }, timeout: .seconds(1)) } catch {}
-                    consumed.withLock { $0 = target }
+                    do {
+                        try wakes.wait(until: { $0 >= target }, timeout: .seconds(1))
+                        consumed.withLock { $0 = target }
+                    } catch {}
                     return 0
                 },
                 close: {}
@@ -161,8 +163,10 @@ import Testing
                     if poll == 1 { throw .notRegistered }
                     if poll == 2 { return 0 }
                     let target = consumed.withLock { $0 } + 1
-                    do { try wakes.wait(until: { $0 >= target }, timeout: .seconds(1)) } catch {}
-                    consumed.withLock { $0 = target }
+                    do {
+                        try wakes.wait(until: { $0 >= target }, timeout: .seconds(1))
+                        consumed.withLock { $0 = target }
+                    } catch {}
                     return 0
                 },
                 close: {}
@@ -196,6 +200,9 @@ import Testing
 
         @Test(.timeLimit(.minutes(1)))
         func `checkIsolated off the executor's thread traps`() async {
+            await Thread.Executor.Test.Turn.exit.take()
+            defer { Thread.Executor.Test.Turn.exit.give() }
+
             await #expect(processExitsWith: .failure) {
                 let executor = Thread.Executor.Polling(
                     source: Thread.Executor.Polling.Test.syntheticSource()

@@ -75,6 +75,9 @@ extension Thread.Executor.Cooperative.Test.Unit {
 
     @Test
     func `enqueue after shutdown asserts in debug builds only`() async {
+        await Thread.Executor.Test.Turn.exit.take()
+        defer { Thread.Executor.Test.Turn.exit.give() }
+
         if _isDebugAssertConfiguration() {
             await #expect(processExitsWith: .failure) {
                 let executor = Thread.Executor.Cooperative()
@@ -98,6 +101,9 @@ extension Thread.Executor.Cooperative.Test.Unit {
 extension Thread.Executor.Cooperative.Test.Integration {
     @Test(.timeLimit(.minutes(1)))
     func `run while another thread runs the executor traps instead of sharing its queue`() async {
+        await Thread.Executor.Test.Turn.exit.take()
+        defer { Thread.Executor.Test.Turn.exit.give() }
+
         await #expect(processExitsWith: .failure) {
             let executor = Thread.Executor.Cooperative()
             let thread = Kernel.Thread.Handle.Reference(
