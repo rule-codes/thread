@@ -36,7 +36,7 @@
 
                 controller.failNextPoll(with: .invalidDescriptor)
 
-                while await actor.state == .running {
+                while await actor.phase == .running {
                     try await Task.sleep(for: .milliseconds(1))
                 }
 
@@ -53,7 +53,7 @@
                 Sink.retain(actor)
 
                 controller.failNextPoll(with: .invalidDescriptor)
-                while await actor.state == .running {
+                while await actor.phase == .running {
                     try await Task.sleep(for: .milliseconds(1))
                 }
 
@@ -83,7 +83,7 @@
                 await actor.shutdown()
                 await actor.shutdown()
 
-                let state = await actor.state
+                let state = await actor.phase
                 #expect(state == .shuttingDown)
                 let pipe = try Kernel.Pipe.pipe()
                 await #expect(throws: Kernel.Event.Failure.left(.shutdown)) {
@@ -231,7 +231,7 @@
                     let failure = await waiter.value
 
                     #expect(failure == .left(.cancelled) || failure == .left(.shutdown))
-                    let state = await actor.state
+                    let state = await actor.phase
                     #expect(state == .shuttingDown)
                 }
             #endif

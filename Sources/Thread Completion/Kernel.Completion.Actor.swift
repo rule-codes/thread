@@ -17,34 +17,26 @@
 
                 nonisolated private let completion: Thread.Executor.Completion
 
-                private var entries: Registry = Registry()
-
-                private var _nextID: UInt64 = 1
+                private let state: State
 
                 public init(
                     maxCompletionsPerPoll: Kernel.Completion.Event.Count = 256
                 ) throws(Kernel.Completion.Error) {
                     let kernel: Kernel.Completion = try Kernel.Completion.platform()
-                    let handle = Handle()
-                    self.completion = Thread.Executor.Completion(
-                        kernel: consume kernel,
-                        maxCompletionsPerPoll: maxCompletionsPerPoll.underlying,
-                        tick: { poll in .init(actorHandle: handle, poll: poll) }
-                    )
-                    handle.bind(self)
+                    self.init(kernel: consume kernel, maxCompletionsPerPoll: maxCompletionsPerPoll)
                 }
 
                 public init(
                     kernel: consuming Kernel.Completion,
                     maxCompletionsPerPoll: Kernel.Completion.Event.Count = 256
                 ) {
-                    let handle = Handle()
+                    let state = State()
+                    self.state = state
                     self.completion = Thread.Executor.Completion(
                         kernel: consume kernel,
                         maxCompletionsPerPoll: maxCompletionsPerPoll.underlying,
-                        tick: { poll in .init(actorHandle: handle, poll: poll) }
+                        tick: { poll in .init(state: state, poll: poll) }
                     )
-                    handle.bind(self)
                 }
 
                 deinit {
@@ -53,42 +45,17 @@
             }
         }
 
-        extension Kernel.Completion.Actor {
-
-            // swift-format-ignore: UseShorthandTypeNames
-            private typealias Registry = Dictionary::Dictionary<  // swiftlint:disable:this syntactic_sugar
-                Kernel.Completion.Token, Kernel.Completion.Entry
-            >
-        }
-
         extension Thread.Executor.Completion.Outcome {
 
             init(
-                actorHandle: Kernel.Completion.Actor.Handle,
+                state: Kernel.Completion.Actor.State,
                 poll: ((Span<Kernel.Completion.Event>) -> Void) throws(Kernel.Completion.Error) -> Void
             ) {
-                guard let bound = actorHandle.actor else {
-                    self = .continue
-                    return
-                }
-                guard let actor = bound else {
-                    self = .halt
-                    return
-                }
-
                 do throws(Kernel.Completion.Error) {
-                    try poll { events in
-                        // swift-linter:disable:next isolation assumption
-                        // REASON: `tick` runs on the completion thread, which is this actor's executor.
-                        actor.assumeIsolated { isolatedSelf in
-                            isolatedSelf.dispatch(events)
-                        }
-                    }
-                    self = .continue
+                    try poll { events in state.dispatch(events) }
                 } catch {
-
-                    self = .continue
                 }
+                self = .continue
             }
         }
 
@@ -116,43 +83,6 @@
                     return .failure(error)
                 }
             }()
-        }
-
-        extension Kernel.Completion.Actor {
-
-            private func generateID() -> Kernel.Completion.Token {
-                let raw = _nextID
-                _nextID &+= 1
-                return Kernel.Completion.Token(raw)
-            }
-        }
-
-        extension Kernel.Completion.Actor {
-
-            fileprivate func dispatch(_ events: Span<Kernel.Completion.Event>) {
-                for index in events.indices {
-                    let event = events[index]
-                    if let entry = entries.remove(forKey: event.token) {
-                        if entry.flag.isSet && !event.result.isSuccess {
-                            entry.cancel()
-                        } else {
-                            entry.resolve(with: event)
-                        }
-                    }
-                }
-            }
-
-            private func cleanup() {
-                var remainingIDs: [Kernel.Completion.Token] = []
-                entries.forEach { id, _ in
-                    remainingIDs.append(id)
-                }
-                for id in remainingIDs {
-                    if let entry = entries.remove(forKey: id) {
-                        entry.cancel()
-                    }
-                }
-            }
         }
 
         extension Kernel.Completion.Actor {
@@ -188,7 +118,7 @@
                     throw err
                 }
 
-                entries.insert(key: id, value: consume entry)
+                state.entries.insert(key: id, value: consume entry)
             }
         }
 
@@ -199,7 +129,7 @@
                 descriptor: consuming Kernel.Descriptor? = nil,
                 mapEvent: (Kernel.Completion.Event) throws(Kernel.Completion.Failure) -> R
             ) async throws(Kernel.Completion.Failure) -> R {
-                let id = generateID()
+                let id = state.token()
                 let flag = Kernel.Completion.Cancellation()
                 let coord = CancelCoordinator()
                 var cancelSubmitError: Kernel.Completion.Error? = nil
@@ -284,7 +214,7 @@
             private func submitAsyncCancel(
                 targetID: Kernel.Completion.Token
             ) async -> Kernel.Completion.Error? {
-                let cancelID = generateID()
+                let cancelID = state.token()
                 let cancelFlag = Kernel.Completion.Cancellation()
 
                 var submitError: Kernel.Completion.Error? = nil

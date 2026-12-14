@@ -11,9 +11,7 @@
 
                 nonisolated private let polling: Thread.Executor.Polling
 
-                var state: State = .running
-
-                var registrations: [Kernel.Event.ID: Registration] = [:]
+                let state: State
 
                 private var isPollingShutdown = false
 
@@ -24,26 +22,20 @@
                     } catch {
                         throw .right(Kernel.Event.Error(error))
                     }
-                    let handle = Handle()
-                    self.polling = Thread.Executor.Polling(
-                        source: consume source,
-                        maxEventsPerPoll: maxEventsPerPoll.underlying,
-                        tick: { poll in .init(actorHandle: handle, poll: poll) }
-                    )
-                    handle.bind(self)
+                    self.init(source: consume source, maxEventsPerPoll: maxEventsPerPoll)
                 }
 
                 public init(
                     source: consuming Kernel.Event.Source,
                     maxEventsPerPoll: Kernel.Event.Count = 256
                 ) {
-                    let handle = Handle()
+                    let state = State()
+                    self.state = state
                     self.polling = Thread.Executor.Polling(
                         source: consume source,
                         maxEventsPerPoll: maxEventsPerPoll.underlying,
-                        tick: { poll in .init(actorHandle: handle, poll: poll) }
+                        tick: { poll in .init(state: state, poll: poll) }
                     )
-                    handle.bind(self)
                 }
 
                 deinit {
@@ -58,47 +50,28 @@
         extension Thread.Executor.Polling.Outcome {
 
             init(
-                actorHandle: Kernel.Event.Actor.Handle,
+                state: Kernel.Event.Actor.State,
                 poll: ((Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) -> Void
             ) {
-                guard let bound = actorHandle.actor else {
-                    self = .continue
-                    return
-                }
-                guard let actor = bound else {
+                guard state.phase == .running else {
                     self = .halt
                     return
                 }
-
                 do throws(Kernel.Event.Driver.Error) {
-                    var outcome: Self = .continue
-                    try poll { events in
-                        // swift-linter:disable:next isolation assumption
-                        // REASON: `tick` runs on the polling thread, which is this actor's executor.
-                        outcome = actor.assumeIsolated { isolatedSelf in
-                            guard isolatedSelf.state == .running else { return .halt }
-                            isolatedSelf.dispatch(events)
-                            return .continue
-                        }
-                    }
-                    self = outcome
+                    try poll { events in state.dispatch(events) }
+                    self = .continue
                 } catch {
-                    // swift-linter:disable:next isolation assumption
-                    // REASON: `tick` runs on the polling thread, which is this actor's executor.
-                    self = actor.assumeIsolated { isolatedSelf in
-                        guard isolatedSelf.state == .running else { return .halt }
-                        switch Kernel.Event.Actor.Recovery(for: error) {
-                        case .retry:
-                            return .continue
+                    switch Kernel.Event.Actor.Recovery(for: error) {
+                    case .retry:
+                        self = .continue
 
-                        case .yieldAndRetry:
-                            Kernel.Thread.yield()
-                            return .continue
+                    case .yieldAndRetry:
+                        Kernel.Thread.yield()
+                        self = .continue
 
-                        case .halt:
-                            isolatedSelf.cleanup()
-                            return .halt
-                        }
+                    case .halt:
+                        state.cleanup()
+                        self = .halt
                     }
                 }
             }
@@ -132,31 +105,12 @@
 
         extension Kernel.Event.Actor {
 
-            fileprivate func dispatch(_ events: Span<Kernel.Event>) {
-                for index in events.indices {
-                    let event = events[index]
-                    guard var registration = registrations[event.id] else { continue }
-                    registration.senders.drain(event: event, for: .read)
-                    registration.senders.drain(event: event, for: .write)
-                    registration.senders.drain(event: event, for: .priority)
-                    if !Registration.Senders.changes.isEmpty {
-                        registration.senders.drain(event: event, for: Registration.Senders.changes)
-                    }
-                    registrations[event.id] = registration
-                }
-            }
+            var phase: State.Phase { state.phase }
 
-            fileprivate func cleanup() {
-                guard state == .running else { return }
-                state = .shuttingDown
-                for (_, registration) in registrations {
-                    registration.senders.closeAll()
-                }
-                registrations.removeAll()
-            }
+            var registrations: [Kernel.Event.ID: Registration] { state.registrations }
 
             public func shutdown() {
-                cleanup()
+                state.cleanup()
                 guard !isPollingShutdown else { return }
                 isPollingShutdown = true
                 polling.shutdown()
@@ -170,7 +124,7 @@
                 interest: Kernel.Event.Interest = [.read, .write]
             ) throws(Kernel.Event.Failure) -> Kernel.Event.ID {
 
-                guard state == .running else { throw .left(.shutdown) }
+                guard state.phase == .running else { throw .left(.shutdown) }
 
                 let duped: Kernel.Descriptor
                 do throws(Kernel.Descriptor.Duplicate.Error) {
@@ -193,7 +147,7 @@
                     throw .right(Kernel.Event.Error(error))
                 }
 
-                registrations[id] = Registration()
+                state.registrations[id] = Registration()
                 return id
             }
 
@@ -209,9 +163,9 @@
                 from registrationID: Kernel.Event.ID,
                 interest: Kernel.Event.Interest
             ) {
-                guard var registration = registrations[registrationID] else { return }
+                guard var registration = state.registrations[registrationID] else { return }
                 registration.senders.remove(sender, for: interest)
-                registrations[registrationID] = registration
+                state.registrations[registrationID] = registration
             }
 
             public func wait(
@@ -219,10 +173,10 @@
                 interest: Kernel.Event.Interest
             ) async throws(Kernel.Event.Failure) {
 
-                guard state == .running else { throw .left(.shutdown) }
+                guard state.phase == .running else { throw .left(.shutdown) }
                 let channel = Async.Channel<Kernel.Event>.Unbounded()
                 let sender = channel.sender
-                registrations[registrationID]?.senders.append(sender, for: interest)
+                state.registrations[registrationID]?.senders.append(sender, for: interest)
 
                 do throws(Kernel.Event.Driver.Error) {
                     try arm(id: registrationID, interest: interest)
@@ -241,7 +195,7 @@
                 }
 
                 guard received != nil else {
-                    throw state == .running
+                    throw state.phase == .running
                         ? Kernel.Event.Failure.right(.deregistered) : Kernel.Event.Failure.left(.shutdown)
                 }
             }
@@ -256,7 +210,7 @@
             }
 
             public func deregister(_ registrationID: Kernel.Event.ID) {
-                guard let registration = registrations.removeValue(forKey: registrationID) else {
+                guard let registration = state.registrations.removeValue(forKey: registrationID) else {
                     return
                 }
                 registration.senders.closeAll()
