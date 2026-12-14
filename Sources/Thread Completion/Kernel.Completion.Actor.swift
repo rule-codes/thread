@@ -276,6 +276,29 @@
                 return Cardinal(UInt(count))
             }
 
+            public func write(
+                from lease: borrowing Kernel.Lease,
+                to descriptor: consuming Kernel.Descriptor,
+                offset: Kernel.File.Offset? = nil
+            ) async throws(Kernel.Completion.Failure) -> Cardinal {
+                let length = Memory.Address.Count(UInt(lease.count))
+                let opcode: Kernel.Completion.Submission.Opcode =
+                    if let slot = lease.slot {
+                        .registered(.write(slot: slot, length: length, offset: offset))
+                    } else {
+                        unsafe .write(address: Memory.Address(lease.base), length: length, offset: offset)
+                    }
+                let count = try await submit(opcode, descriptor: consume descriptor) {
+                    event throws(Kernel.Completion.Failure) in
+                    if let error = event.result.failure { throw Kernel.Completion.Failure(error) }
+                    guard let value = event.result.value else {
+                        preconditionFailure("a completion without a failure carries a value")
+                    }
+                    return Int(value)
+                }
+                return Cardinal(UInt(count))
+            }
+
             #if os(Linux)
                 public func receive(
                     from descriptor: consuming Kernel.Descriptor

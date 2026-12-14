@@ -77,6 +77,35 @@
             }
 
             @Test(.timeLimit(.minutes(1)))
+            func `the kernel writes from a lease of the pool and of a registered slot`() async throws {
+                let actor = try Kernel.Completion.Actor()
+                await actor.pool(count: 1, size: 4096)
+                try await actor.register(slots: 1, size: 4096)
+
+                for registered in [false, true] {
+                    let pipe = try Kernel.Pipe.pipe()
+                    var lease = registered ? try await actor.lease(slot: 16) : try await actor.lease(minimum: 16)
+                    lease.fill { output in
+                        for byte in Self.message { output.append(byte) }
+                    }
+                    let count = try await actor.write(
+                        from: lease,
+                        to: try Kernel.Descriptor.Duplicate.duplicate(pipe.write)
+                    )
+                    lease.release()
+                    #expect(count == Cardinal(UInt(Self.message.count)))
+
+                    var back = [Byte](repeating: Byte(0), count: Self.message.count)
+                    let read = try back.withUnsafeMutableBytes { raw in
+                        unsafe try Kernel.IO.Read.read(pipe.read, into: raw)
+                    }
+                    #expect(read == Cardinal(UInt(Self.message.count)))
+                    #expect(back == Self.message)
+                }
+                await actor.shutdown()
+            }
+
+            @Test(.timeLimit(.minutes(1)))
             func `a lease larger than the pool's buffers, or with no pool, is refused`() async throws {
                 let actor = try Kernel.Completion.Actor()
                 await #expect(throws: Kernel.Lease.Error.absent) {
