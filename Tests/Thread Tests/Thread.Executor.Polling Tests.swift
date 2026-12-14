@@ -309,4 +309,23 @@ import Testing
             executor.shutdown()
         }
     }
+    extension Thread.Executor.Polling.Test.Unit {
+
+        @Test(.timeLimit(.minutes(1)))
+        func `high jobs run before an earlier low job, which runs within the fairness bound`() async {
+            let executor = Thread.Executor.Polling(
+                source: Thread.Executor.Polling.Test.syntheticSource()
+            ) { _ in .continue }
+            let order = Thread.Executor.Test.Order()
+            let hold = await order.hold(executor)
+            let tasks = await order.enqueue(high: 40, on: executor) { Int(clamping: executor.hops.capture()) }
+            order.release()
+            await Thread.Executor.Test.Order.until { order.ran.count == 41 }
+            #expect(order.isFair)
+            await hold.value
+            for task in tasks { await task.value }
+            executor.shutdown()
+        }
+    }
+
 #endif

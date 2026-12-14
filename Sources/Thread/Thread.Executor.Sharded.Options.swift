@@ -4,11 +4,11 @@ extension Thread.Executor.Sharded {
 
         public var count: Kernel.Thread.Count
 
-        public var priority: Thread.Executor.Priority
+        public var override: Thread.Executor.Override
 
         public init(
             count: Kernel.Thread.Count? = nil,
-            priority: Thread.Executor.Priority = .ignored
+            override: Thread.Executor.Override = .ignored
         ) {
             self.count =
                 count
@@ -16,7 +16,7 @@ extension Thread.Executor.Sharded {
                     Self.defaultCount,
                     Kernel.Thread.Count(CPU.Logical.count.underlying)
                 )
-            self.priority = priority
+            self.override = override
         }
     }
 }

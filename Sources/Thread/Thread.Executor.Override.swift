@@ -1,6 +1,6 @@
 extension Thread.Executor {
 
-    @frozen public enum Priority: Sendable, Equatable {
+    @frozen public enum Override: Sendable, Equatable {
         case tracked
         case ignored
     }

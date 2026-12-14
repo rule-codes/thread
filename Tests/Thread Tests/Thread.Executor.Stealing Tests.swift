@@ -97,13 +97,13 @@ extension Thread.Executor.Stealing.Test.Unit {
     @Test
     func `priority defaults to ignored`() {
         let options = Thread.Executor.Stealing.Options(count: 2)
-        #expect(options.priority == .ignored)
+        #expect(options.override == .ignored)
     }
 
     @Test
     func `tracked priority runs jobs correctly`() async {
         let pool = Thread.Executor.Stealing(
-            .init(count: 2, priority: .tracked)
+            .init(count: 2, override: .tracked)
         )
         let result = await Task(executorPreference: pool) { 42 }.value
         #expect(result == 42)
@@ -267,6 +267,50 @@ extension Thread.Executor.Stealing.Test.Unit {
             if !met { break }
             do { try await Task.sleep(for: .milliseconds(2)) } catch {}
         }
+        pool.shutdown()
+    }
+}
+
+extension Thread.Executor.Stealing.Test.Unit {
+
+    @Test(.timeLimit(.minutes(1)))
+    func `high jobs run before an earlier low job, which runs within the fairness bound`() async {
+        let pool = Thread.Executor.Stealing(.init(count: 1))
+        let order = Thread.Executor.Test.Order()
+        let hold = await order.hold { Task(executorPreference: pool) { order.hold() } }
+        let tasks = await order.enqueue(
+            high: 40,
+            hops: { Int(clamping: pool.hops.capture()) },
+            start: { id, priority in Task(executorPreference: pool, priority: priority) { order.mark(id) } }
+        )
+        order.release()
+        await Thread.Executor.Test.Order.until { order.ran.count == 41 }
+        #expect(order.isFair)
+        await hold.value
+        for task in tasks { await task.value }
+        pool.shutdown()
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a thief takes from its victim's highest band first`() async {
+        let pool = Thread.Executor.Stealing(.init(count: 2))
+        let order = Thread.Executor.Test.Order()
+        let thief = Thread.Executor.Test.Order()
+        let victim = Task(executorPreference: pool) {
+            let deadline = ContinuousClock.now + .seconds(10)
+            while !thief.isHeld && ContinuousClock.now < deadline {}
+            for id in 0..<3 {
+                _ = Task(executorPreference: pool, priority: .background) { order.mark(id) }
+            }
+            _ = Task(executorPreference: pool, priority: .high) { order.mark(3) }
+            thief.release()
+            while order.ran.isEmpty && ContinuousClock.now < deadline {}
+        }
+        let held = Task(executorPreference: pool) { thief.hold() }
+        await Thread.Executor.Test.Order.until { order.ran.count == 4 }
+        #expect(order.ran.first == 3)
+        await victim.value
+        await held.value
         pool.shutdown()
     }
 }

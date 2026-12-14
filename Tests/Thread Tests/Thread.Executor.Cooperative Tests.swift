@@ -261,3 +261,18 @@ extension Thread.Executor.Cooperative.Test.Integration {
         }
     }
 }
+
+extension Thread.Executor.Cooperative.Test.Unit {
+
+    @Test(.timeLimit(.minutes(1)))
+    func `high jobs run before an earlier low job, which runs within the fairness bound`() async throws {
+        let cooperative = Thread.Executor.Cooperative()
+        let order = Thread.Executor.Test.Order()
+        let tasks = await order.enqueue(high: 40, on: cooperative) { Int(clamping: cooperative.hops.capture()) }
+        let running = try Kernel.Thread.spawn { cooperative.run(until: { order.ran.count == 41 }) }
+        try running.join()
+        #expect(order.isFair)
+        for task in tasks { await task.value }
+        cooperative.shutdown()
+    }
+}

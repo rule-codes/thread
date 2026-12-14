@@ -15,9 +15,9 @@ extension Thread.Executor {
 
         public init(_ options: Options = .init()) {
             self.count = options.count
-            let priority = options.priority
+            let override = options.override
             self.executors = Array(count: options.count) { _ in
-                Thread.Executor(priority: priority)
+                Thread.Executor(override: override)
             }
             self.cursor = .init(Atomic<Index<Kernel.Thread>>(.zero))
         }

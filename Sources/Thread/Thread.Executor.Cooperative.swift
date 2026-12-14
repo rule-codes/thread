@@ -12,12 +12,16 @@ extension Thread.Executor {
         private let _shutdown: CPU.Atomic.Flag
         private let _stopped: Atomic<Bool>
         private let _isRunning: Atomic<Bool>
+        // swift-linter:disable:next lock without reason
+        // REASON: the queue outlives one run(until:); only the one thread that runs it and shutdown() take the lock, never around a job, so it is not contended.
+        private let queue: Mutex<Executor.Job.Priority>
 
         public init() {
             self.inbox = .init()
             self._shutdown = .init()
             self._stopped = .init(false)
             self._isRunning = .init(false)
+            self.queue = .init(.init())
         }
     }
 }
@@ -60,16 +64,21 @@ extension Thread.Executor.Cooperative {
         while !isHalted {
             if condition() { return }
 
-            var jobs = inbox.jobs.take()
-            while jobs.isEmpty {
+            guard let job = next() else {
                 inbox.sleep(unless: { isHalted })
-                if isHalted { return }
-                jobs = inbox.jobs.take()
+                continue
             }
+            unsafe job.runSynchronously(on: asUnownedSerialExecutor())
+        }
+    }
 
+    private func next() -> UnownedJob? {
+        queue.withLock { queue in
+            var jobs = inbox.jobs.take()
             while let link = jobs.next() {
-                unsafe link.job.runSynchronously(on: asUnownedSerialExecutor())
+                queue.push(link.job)
             }
+            return queue.pop()
         }
     }
 
@@ -82,6 +91,9 @@ extension Thread.Executor.Cooperative {
         _shutdown.set()
         while !inbox.jobs.close() {
             _ = inbox.jobs.take()
+        }
+        queue.withLock { queue in
+            while queue.pop() != nil {}
         }
         inbox.wake()
     }

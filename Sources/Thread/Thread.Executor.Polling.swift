@@ -17,13 +17,13 @@
             public init(
                 source: consuming Kernel.Event.Source,
                 maxEventsPerPoll: Cardinal = 256,
-                priority: Thread.Executor.Priority = .ignored,
+                override: Thread.Executor.Override = .ignored,
                 tick: sending @escaping (((Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) -> Void) -> Outcome
             ) {
                 let loop = Loop(
                     source: consume source,
                     maxEventsPerPoll: Int(clamping: maxEventsPerPoll),
-                    priorityTracking: priority == .tracked,
+                    followsOverride: override == .tracked,
                     tick: tick
                 )
                 self.loop = loop
@@ -70,7 +70,7 @@
             unsafe Thread.Executor.runJob(
                 job,
                 onSerial: asUnownedSerialExecutor(),
-                priorityTracking: loop.priorityTracking
+                followsOverride: loop.followsOverride
             )
         }
     }

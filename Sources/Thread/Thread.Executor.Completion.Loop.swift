@@ -13,6 +13,8 @@ import Stack_Atomic
             let kernelWakeup: Kernel.Wakeup.Channel
             let shutdown: CPU.Atomic.Flag
 
+            var queue: Executor.Job.Priority
+
             let maxCompletionsPerPoll: Int
             private let tick: (((Span<Kernel.Completion.Event>) -> Void) throws(Kernel.Completion.Error) -> Void) -> Outcome
 
@@ -27,6 +29,7 @@ import Stack_Atomic
                 self.kernelWakeup = kernel.wakeup
                 self.kernel = consume kernel
                 self.shutdown = .init()
+                self.queue = .init()
                 self.maxCompletionsPerPoll = maxCompletionsPerPoll
                 self.tick = tick
                 self.executor = nil
@@ -109,13 +112,14 @@ import Stack_Atomic
         }
 
         private func runJobs() {
-            var jobs = inbox.take()
-            while !jobs.isEmpty {
+            while true {
+                var jobs = inbox.take()
                 while let link = jobs.next() {
-                    guard let executor else { return }
-                    unsafe link.job.runSynchronously(on: executor.asUnownedSerialExecutor())
+                    queue.push(link.job)
                 }
-                jobs = inbox.take()
+                guard let job = queue.pop() else { return }
+                guard let executor else { return }
+                unsafe job.runSynchronously(on: executor.asUnownedSerialExecutor())
             }
         }
     }

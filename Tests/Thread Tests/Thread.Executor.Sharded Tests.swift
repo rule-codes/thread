@@ -75,13 +75,13 @@ extension Thread.Executor.Sharded.Test.Unit {
     @Test
     func `priority defaults to ignored`() {
         let options = Thread.Executor.Sharded.Options(count: 2)
-        #expect(options.priority == .ignored)
+        #expect(options.override == .ignored)
     }
 
     @Test
     func `tracked priority runs jobs correctly`() async {
         let pool = Thread.Executor.Sharded(
-            .init(count: 2, priority: .tracked)
+            .init(count: 2, override: .tracked)
         )
         let result = await Task(executorPreference: pool.next()) { 42 }.value
         #expect(result == 42)

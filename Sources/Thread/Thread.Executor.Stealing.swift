@@ -21,7 +21,7 @@ extension Thread.Executor {
             let crew = Crew(
                 workers: Array(count: options.count) { position in Worker(id: position) },
                 count: options.count,
-                priorityTracking: options.priority == .tracked
+                followsOverride: options.override == .tracked
             )
             self.crew = crew
             crew.pool = self
@@ -46,7 +46,7 @@ extension Thread.Executor.Stealing {
 
     public func enqueue(_ job: UnownedJob) {
         hops.record()
-        if let worker = crew.local.value, worker.deque.push(job) == nil {
+        if let worker = crew.local.value, worker.push(job) == nil {
             crew.notify()
             return
         }
@@ -67,7 +67,7 @@ extension Thread.Executor.Stealing {
         unsafe Thread.Executor.runJob(
             job,
             onTask: asUnownedTaskExecutor(),
-            priorityTracking: crew.priorityTracking
+            followsOverride: crew.followsOverride
         )
     }
 }

@@ -12,8 +12,10 @@ import Stack_Atomic
             var waitSource: Thread.Executor.Wait.Event.Source
             let shutdown: CPU.Atomic.Flag
 
+            var queue: Executor.Job.Priority
+
             let maxEventsPerPoll: Int
-            let priorityTracking: Bool
+            let followsOverride: Bool
             private let tick: (((Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) -> Void) -> Outcome
 
             unowned var executor: Thread.Executor.Polling?
@@ -21,14 +23,15 @@ import Stack_Atomic
             init(
                 source: consuming Kernel.Event.Source,
                 maxEventsPerPoll: Int,
-                priorityTracking: Bool,
+                followsOverride: Bool,
                 tick: @escaping (((Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) -> Void) -> Outcome
             ) {
                 self.inbox = Executor.Job.Inbox()
                 self.waitSource = .init(source: consume source)
                 self.shutdown = .init()
+                self.queue = .init()
                 self.maxEventsPerPoll = maxEventsPerPoll
-                self.priorityTracking = priorityTracking
+                self.followsOverride = followsOverride
                 self.tick = tick
                 self.executor = nil
             }
@@ -90,13 +93,14 @@ import Stack_Atomic
         }
 
         private func runJobs() {
-            var jobs = inbox.take()
-            while !jobs.isEmpty {
+            while true {
+                var jobs = inbox.take()
                 while let link = jobs.next() {
-                    guard let executor else { return }
-                    executor.run(link.job)
+                    queue.push(link.job)
                 }
-                jobs = inbox.take()
+                guard let job = queue.pop() else { return }
+                guard let executor else { return }
+                executor.run(job)
             }
         }
     }

@@ -8,8 +8,8 @@ extension Thread {
         let loop: Loop
         private var threadHandle: Kernel.Thread.Handle?
 
-        public init(mode: Mode = .serial, priority: Priority = .ignored) {
-            let loop = Loop(mode: mode, priorityTracking: priority == .tracked)
+        public init(mode: Mode = .serial, override: Override = .ignored) {
+            let loop = Loop(mode: mode, followsOverride: override == .tracked)
             self.loop = loop
             self.threadHandle = nil
             loop.executor = self
@@ -56,14 +56,14 @@ extension Thread.Executor {
             unsafe Self.runJob(
                 job,
                 onSerial: asUnownedSerialExecutor(),
-                priorityTracking: loop.priorityTracking
+                followsOverride: loop.followsOverride
             )
 
         case .task:
             unsafe Self.runJob(
                 job,
                 onTask: asUnownedTaskExecutor(),
-                priorityTracking: loop.priorityTracking
+                followsOverride: loop.followsOverride
             )
         }
     }
@@ -126,10 +126,10 @@ extension Thread.Executor {
     internal static func runJob(
         _ job: UnownedJob,
         onSerial executor: UnownedSerialExecutor,
-        priorityTracking: Bool
+        followsOverride: Bool
     ) {
         #if os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
-            if priorityTracking,
+            if followsOverride,
                 // swift-linter:disable:next raw value access
                 // REASON: JobPriority is the standard library's and has no typed conversion; its raw value is
                 // the priority that Darwin's QoS initializer maps.
@@ -149,10 +149,10 @@ extension Thread.Executor {
     internal static func runJob(
         _ job: UnownedJob,
         onTask executor: UnownedTaskExecutor,
-        priorityTracking: Bool
+        followsOverride: Bool
     ) {
         #if os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
-            if priorityTracking,
+            if followsOverride,
                 // swift-linter:disable:next raw value access
                 // REASON: JobPriority is the standard library's and has no typed conversion; its raw value is
                 // the priority that Darwin's QoS initializer maps.

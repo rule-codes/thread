@@ -11,7 +11,7 @@ extension Thread.Executor.Stealing {
         let local: Kernel.Thread.Local<Worker>
         let shutdown: CPU.Atomic.Flag
         let count: Kernel.Thread.Count
-        let priorityTracking: Bool
+        let followsOverride: Bool
 
         private let sleepers: CPU.Cache.Padded<Atomic<Int>>
         // swift-linter:disable:next lock without reason
@@ -22,7 +22,7 @@ extension Thread.Executor.Stealing {
 
         unowned var pool: Thread.Executor.Stealing?
 
-        init(workers: [Worker], count: Kernel.Thread.Count, priorityTracking: Bool) {
+        init(workers: [Worker], count: Kernel.Thread.Count, followsOverride: Bool) {
             self.workers = workers
             self.inbox = Executor.Job.Inbox()
             do throws(Kernel.Thread.Error) {
@@ -32,7 +32,7 @@ extension Thread.Executor.Stealing {
             }
             self.shutdown = .init()
             self.count = count
-            self.priorityTracking = priorityTracking
+            self.followsOverride = followsOverride
             self.sleepers = .init(Atomic<Int>(0))
             self.idle = .init()
             self.asleep = 0

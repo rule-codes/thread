@@ -10,21 +10,25 @@ import Stack_Atomic
 extension Thread.Executor.Stealing {
 
     // swift-linter:disable:next unchecked sendable without reason
-    // REASON: deque, the owner's handle, and rngState are used only on the worker's own thread; thief is lock-free and Sendable; handle is written by start(crew:) and taken once at the end; exited is atomic.
+    // REASON: the deques, the owner's handles, served and rngState are used only on the worker's own thread; the thieves are lock-free and Sendable; handle is written by start(crew:) and taken once at the end; exited is atomic.
     package final class Worker: @unchecked Sendable {
         let id: Index<Kernel.Thread>
-        let deque: Queue::Queue<UnownedJob>.DoubleEnded.Stealing
-        let thief: Queue::Queue<UnownedJob>.DoubleEnded.Stealing.Thief
+        let deques: InlineArray<5, Queue::Queue<UnownedJob>.DoubleEnded.Stealing>
+        let thieves: InlineArray<5, Queue::Queue<UnownedJob>.DoubleEnded.Stealing.Thief>
         let exited: CPU.Atomic.Flag
 
         private var handle: Kernel.Thread.Handle?
+        private var served: InlineArray<5, Int>
         private var rngState: UInt32
 
         init(id: Index<Kernel.Thread>) {
             self.id = id
-            let deque = Queue::Queue<UnownedJob>.DoubleEnded.Stealing(capacity: Index<UnownedJob>.Count(1024))
-            self.thief = deque.thief
-            self.deque = deque
+            let deques = InlineArray<5, Queue::Queue<UnownedJob>.DoubleEnded.Stealing> { _ in
+                Queue::Queue<UnownedJob>.DoubleEnded.Stealing(capacity: Index<UnownedJob>.Count(1024))
+            }
+            self.thieves = InlineArray { band in deques[band].thief }
+            self.deques = deques
+            self.served = InlineArray(repeating: 0)
             self.exited = .init()
 
             self.rngState = UInt32(truncatingIfNeeded: id.ordinal.rawValue) &+ 0x9E37_79B9
@@ -40,6 +44,59 @@ extension Thread.Executor.Stealing.Worker {
         rngState ^= rngState &>> 17
         rngState ^= rngState &<< 5
         return rngState
+    }
+}
+
+extension Thread.Executor.Stealing.Worker {
+
+    static let fairness = 16
+
+    func push(_ job: UnownedJob) -> UnownedJob? {
+        deques[Self.slot(Executor.Job.Band(job.priority))].push(job)
+    }
+
+    private static func slot(_ band: Executor.Job.Band) -> Int {
+        switch band {
+        case .background: 0
+        case .utility: 1
+        case .default: 2
+        case .initiated: 3
+        case .interactive: 4
+        }
+    }
+
+    private var isEmpty: Bool {
+        highest(below: deques.count) == nil
+    }
+
+    private func highest(below band: Int) -> Int? {
+        var candidate = band - 1
+        while candidate >= 0 {
+            if !deques[candidate].isEmpty { return candidate }
+            candidate -= 1
+        }
+        return nil
+    }
+
+    private func take() -> UnownedJob? {
+        while var band = highest(below: deques.count) {
+            while let lower = highest(below: band) {
+                if served[band] < Self.fairness {
+                    served[band] += 1
+                    break
+                }
+                served[band] = 0
+                band = lower
+            }
+            if highest(below: band) == nil { served[band] = 0 }
+            var higher = band + 1
+            while higher < served.count {
+                served[higher] = 0
+                higher += 1
+            }
+            if let job = deques[band].take() { return job }
+        }
+        return nil
     }
 }
 
@@ -76,7 +133,7 @@ extension Thread.Executor.Stealing.Worker {
         var jobs = crew.inbox.take()
         if jobs.isEmpty { return false }
         while let link = jobs.next() {
-            if deque.push(link.job) != nil, crew.inbox.push(link) == .closed {
+            if push(link.job) != nil, crew.inbox.push(link) == .closed {
                 crew.run(link.job)
             }
         }
@@ -92,17 +149,8 @@ extension Thread.Executor.Stealing.Worker {
             var victim = Index<Kernel.Thread>(Ordinal(UInt(nextRandom()))) % count
             var visited = Index<Kernel.Thread>.zero
             while visited < count {
-                if victim != id {
-                    switch crew.workers[victim].thief.steal() {
-                    case .stolen(let job):
-                        return job
-
-                    case .lost:
-                        contended = true
-
-                    case .empty:
-                        break
-                    }
+                if victim != id, let job = crew.workers[victim].steal(contended: &contended) {
+                    return job
                 }
                 victim = (victim + .one) % count
                 visited += .one
@@ -111,10 +159,29 @@ extension Thread.Executor.Stealing.Worker {
         return nil
     }
 
+    private func steal(contended: inout Bool) -> UnownedJob? {
+        var band = thieves.count
+        while band > 0 {
+            band -= 1
+            switch thieves[band].steal() {
+            case .stolen(let job):
+                return job
+
+            case .lost:
+                contended = true
+                return nil
+
+            case .empty:
+                continue
+            }
+        }
+        return nil
+    }
+
     private func next(crew: Thread.Executor.Stealing.Crew) -> UnownedJob? {
-        if let job = deque.take() { return job }
-        if admit(crew: crew), let job = deque.take() {
-            if !deque.isEmpty { crew.notify() }
+        let admitted = admit(crew: crew)
+        if let job = take() {
+            if admitted, !isEmpty { crew.notify() }
             return job
         }
         if let job = steal(crew: crew) {

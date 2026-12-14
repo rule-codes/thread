@@ -82,6 +82,21 @@ extension `Thread.Executor.Main Tests` {
                 main.run(until: { false })
             }
 
+            @Test(.timeLimit(.minutes(1)))
+            func `high jobs on Main.shared run before an earlier low job, which runs within the fairness bound`() async {
+                await Thread.Executor.Test.Turn.exit.take()
+                defer { Thread.Executor.Test.Turn.exit.give() }
+
+                await #expect(processExitsWith: .success) {
+                    let main = Thread.Executor.Main.shared
+                    let order = Thread.Executor.Test.Order()
+                    _ = await order.enqueue(high: 40, on: main) { Int(clamping: main.hops.capture()) }
+                    let running = try Kernel.Thread.spawn { main.run(until: { order.ran.count == 41 }) }
+                    try running.join()
+                    precondition(order.isFair, "Main.shared ran \(order.ran)")
+                }
+            }
+
             @Test(.timeLimit(.minutes(2)))
             func `each job runs once on Main.shared under many producers`() async {
                 await Thread.Executor.Test.Turn.exit.take()
