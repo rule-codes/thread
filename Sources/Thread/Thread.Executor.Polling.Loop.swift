@@ -17,6 +17,9 @@ import Stack_Atomic
             let idle: Thread.Executor.Wait.Condvar
 
             var queue: Executor.Job.Priority
+            let timed: Thread.Executor.Timed.Inbox
+            var schedules: Thread.Executor.Timed.Schedules
+            let count: Thread.Executor.Timed.Count
 
             let maxEventsPerPoll: Int
             let followsOverride: Bool
@@ -36,6 +39,10 @@ import Stack_Atomic
                 self.exited = .init()
                 self.idle = .init()
                 self.queue = .init()
+                self.timed = .init()
+                let count = Thread.Executor.Timed.Count()
+                self.count = count
+                self.schedules = .init(count: count)
                 self.maxEventsPerPoll = maxEventsPerPoll
                 self.followsOverride = followsOverride
                 self.tick = tick
@@ -60,6 +67,27 @@ import Stack_Atomic
             }
         }
 
+        func schedule(_ job: UnownedJob, at instant: Thread.Executor.Timed.Instant, tolerance: Swift.Duration) -> Bool {
+            if Thread.Executor.Current.slot.value === self {
+                schedules.schedule(job, at: instant, tolerance: tolerance)
+                return true
+            }
+            let link = Thread.Executor.Timed.Link(
+                Thread.Executor.Timed.Node(job: job, instant: instant, tolerance: tolerance)
+            )
+            switch timed.push(link) {
+            case .added:
+                return true
+
+            case .wake:
+                wake()
+                return true
+
+            case .closed:
+                return push(link.take().job)
+            }
+        }
+
         func end() {
             shutdown.set()
             wake()
@@ -75,12 +103,19 @@ import Stack_Atomic
             Thread.Executor.Current.slot.value = self
             defer { Thread.Executor.Current.slot.value = nil }
             var eventBuffer = [Kernel.Event](repeating: Kernel.Event.empty, count: maxEventsPerPoll)
+            var alarm = Thread.Executor.Polling.Alarm(source: waitSource.source)
+            defer { alarm.remove(from: waitSource.source) }
             while !shutdown.isSet {
                 runJobs()
                 if shutdown.isSet { break }
 
-                let deadline: Clock.Continuous.Deadline? = inbox.park() ? nil : .at(Clock.Continuous.now)
-                let count: Cardinal
+                let deadline: Clock.Continuous.Deadline? =
+                    if inbox.park() && timed.park() {
+                        alarm.deadline(for: schedules, on: waitSource.source)
+                    } else {
+                        .at(Clock.Continuous.now)
+                    }
+                var count: Cardinal
                 let waitError: Kernel.Event.Driver.Error?
                 do throws(Kernel.Event.Driver.Error) {
                     count = try waitSource.wait(deadline: deadline, into: &eventBuffer)
@@ -90,6 +125,7 @@ import Stack_Atomic
                     waitError = error
                 }
                 if shutdown.isSet { break }
+                count = alarm.remove(from: &eventBuffer, count: count)
 
                 let outcome = tick { (body: (Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) in
                     if let waitError { throw waitError }
@@ -109,16 +145,20 @@ import Stack_Atomic
 
             repeat {
                 runJobs()
-            } while !inbox.close()
+                schedules.admit(timed)
+                schedules.flush { queue.push($0) }
+                runJobs()
+            } while !(timed.close() && inbox.close())
             exited.set()
         }
 
         private func rest() {
             while !shutdown.isSet {
                 runJobs()
+                let deadline = schedules.wake
                 idle.withLock {
-                    while !shutdown.isSet && inbox.park() {
-                        idle.wait()
+                    while !shutdown.isSet && inbox.park() && timed.park() {
+                        guard idle.wait(until: deadline) else { return }
                     }
                 }
             }
@@ -130,6 +170,8 @@ import Stack_Atomic
                 while let link = jobs.next() {
                     queue.push(link.job)
                 }
+                schedules.admit(timed)
+                schedules.fire { queue.push($0) }
                 guard let job = queue.pop() else { return }
                 guard let executor else { return }
                 executor.run(job)

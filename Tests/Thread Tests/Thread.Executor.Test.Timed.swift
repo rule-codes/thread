@@ -1,0 +1,58 @@
+import Synchronization
+
+@testable import Thread
+
+extension Thread.Executor.Test {
+
+    final class Hand: TaskExecutor, Sendable {
+        let send: @Sendable (UnownedJob) -> Void
+        let then: (any _Concurrency.Executor)?
+        let started: Atomic<Bool>
+
+        init(then: (any _Concurrency.Executor)? = nil, _ send: @escaping @Sendable (UnownedJob) -> Void) {
+            self.send = send
+            self.then = then
+            self.started = .init(false)
+        }
+
+        func enqueue(_ job: consuming ExecutorJob) {
+            guard started.exchange(true, ordering: .acquiringAndReleasing), let then else {
+                send(UnownedJob(job))
+                return
+            }
+            then.enqueue(job)
+        }
+    }
+
+    enum Timed {
+        static let delays: [Duration] = [.milliseconds(100), .milliseconds(130)]
+        static let tolerance: Duration = .milliseconds(60)
+
+        static func run(
+            on target: any _Concurrency.Executor,
+            _ schedule: @escaping @Sendable (UnownedJob, Duration, Duration) -> Void
+        ) async -> [Duration] {
+            let start = ContinuousClock.now
+            let ran = Mutex<[Duration]>(Array(repeating: .zero, count: delays.count))
+            await withTaskGroup(of: Void.self) { group in
+                for (index, delay) in delays.enumerated() {
+                    group.addTask {
+                        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+                            let hand = Hand(then: target) { job in schedule(job, delay, tolerance) }
+                            Task(executorPreference: hand) {
+                                let elapsed = ContinuousClock.now - start
+                                ran.withLock { $0[index] = elapsed }
+                                done.resume()
+                            }
+                        }
+                    }
+                }
+            }
+            return ran.withLock { $0 }
+        }
+
+        static func onTime(_ ran: [Duration]) -> Bool {
+            zip(ran, delays).allSatisfy { ran, delay in ran >= delay }
+        }
+    }
+}

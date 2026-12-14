@@ -18,9 +18,11 @@ extension Thread.Executor {
 
         public init(_ options: Options = .init()) {
             self.count = options.count
+            let timed = Thread.Executor.Timed.Count()
             let crew = Crew(
-                workers: Array(count: options.count) { position in Worker(id: position) },
+                workers: Array(count: options.count) { position in Worker(id: position, count: timed) },
                 count: options.count,
+                timed: timed,
                 followsOverride: options.override == .tracked
             )
             self.crew = crew
@@ -61,6 +63,45 @@ extension Thread.Executor.Stealing {
                 )
             }
             run(job)
+        }
+    }
+
+    public var timed: Thread.Executor.Timed.Count { crew.tally }
+
+    public func enqueue<Kept: _Concurrency.Clock>(
+        _ job: consuming ExecutorJob,
+        after delay: Kept.Duration,
+        tolerance: Kept.Duration? = nil,
+        clock: Kept
+    ) {
+        schedule(UnownedJob(job), at: .init(after: delay, clock: clock), tolerance: Thread.Executor.Timed.Instant.tolerance(tolerance))
+    }
+
+    public func enqueue<Kept: _Concurrency.Clock>(
+        _ job: consuming ExecutorJob,
+        at instant: Kept.Instant,
+        tolerance: Kept.Duration? = nil,
+        clock: Kept
+    ) {
+        schedule(UnownedJob(job), at: .init(at: instant, clock: clock), tolerance: Thread.Executor.Timed.Instant.tolerance(tolerance))
+    }
+
+    func schedule(_ job: UnownedJob, at instant: Thread.Executor.Timed.Instant, tolerance: Swift.Duration) {
+        if let worker = crew.local.value {
+            hops.record()
+            worker.schedule(job, at: instant, tolerance: tolerance)
+            return
+        }
+        let link = Thread.Executor.Timed.Link(
+            Thread.Executor.Timed.Node(job: job, instant: instant, tolerance: tolerance)
+        )
+        switch crew.timed.push(link) {
+        case .added, .wake:
+            hops.record()
+            crew.notify()
+
+        case .closed:
+            enqueue(link.take().job)
         }
     }
 

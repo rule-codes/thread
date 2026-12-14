@@ -8,6 +8,8 @@ extension Thread.Executor.Stealing {
     final class Crew {
         let workers: [Worker]
         let inbox: Executor.Job.Inbox
+        let timed: Thread.Executor.Timed.Inbox
+        let tally: Thread.Executor.Timed.Count
         let local: Kernel.Thread.Local<Worker>
         let shutdown: CPU.Atomic.Flag
         let count: Kernel.Thread.Count
@@ -22,9 +24,11 @@ extension Thread.Executor.Stealing {
 
         unowned var pool: Thread.Executor.Stealing?
 
-        init(workers: [Worker], count: Kernel.Thread.Count, followsOverride: Bool) {
+        init(workers: [Worker], count: Kernel.Thread.Count, timed: Thread.Executor.Timed.Count, followsOverride: Bool) {
             self.workers = workers
             self.inbox = Executor.Job.Inbox()
+            self.timed = .init()
+            self.tally = timed
             do throws(Kernel.Thread.Error) {
                 self.local = try Kernel.Thread.Local<Worker>()
             } catch {
@@ -67,7 +71,7 @@ extension Thread.Executor.Stealing.Crew {
         if signal { idle.wake() }
     }
 
-    func sleep(unless found: () -> Bool) -> Bool {
+    func sleep(until deadline: Clock.Continuous.Deadline, unless found: () -> Bool) -> Bool {
         sleepers.value.add(1, ordering: .sequentiallyConsistent)
         atomicMemoryFence(ordering: .sequentiallyConsistent)
         defer { sleepers.value.subtract(1, ordering: .sequentiallyConsistent) }
@@ -75,7 +79,7 @@ extension Thread.Executor.Stealing.Crew {
         idle.withLock {
             asleep += 1
             while permits == 0 && !shutdown.isSet {
-                idle.wait()
+                guard idle.wait(until: deadline) else { break }
             }
             if permits > 0 { permits -= 1 }
             asleep -= 1

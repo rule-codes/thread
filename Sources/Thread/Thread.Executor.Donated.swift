@@ -16,6 +16,10 @@ extension Thread.Executor {
         // swift-linter:disable:next lock without reason
         // REASON: the queue outlives one run(until:); only the one thread that runs it takes the lock, never around a job, so it is not contended.
         private let queue: Mutex<Executor.Job.Priority>
+        // swift-linter:disable:next lock without reason
+        // REASON: the schedules outlive one run(until:) as the queue does; the thread that runs the executor takes the lock, and a timed enqueue on that thread, never around a job.
+        private let schedules: Mutex<Thread.Executor.Timed.Schedules>
+        let timed: Thread.Executor.Timed.Count
 
         init(name: StaticString) {
             self.name = name
@@ -25,6 +29,9 @@ extension Thread.Executor {
             self.stopped = .init(false)
             self.running = .init(false)
             self.queue = .init(.init())
+            let timed = Thread.Executor.Timed.Count()
+            self.timed = timed
+            self.schedules = .init(.init(count: timed))
         }
     }
 }
@@ -35,6 +42,22 @@ extension Thread.Executor.Donated {
         if inbox.push(job) { return }
         preconditionFailure(
             "\(name).enqueue(_:) after shutdown() closed its inbox: the job cannot run on the executor's thread"
+        )
+    }
+
+    func schedule(
+        _ job: UnownedJob,
+        at instant: Thread.Executor.Timed.Instant,
+        tolerance: Swift.Duration,
+        as owner: some SerialExecutor
+    ) {
+        if isIsolating(owner) {
+            schedules.withLock { $0.schedule(job, at: instant, tolerance: tolerance) }
+            return
+        }
+        if inbox.push(Thread.Executor.Timed.Node(job: job, instant: instant, tolerance: tolerance)) { return }
+        preconditionFailure(
+            "\(name).enqueue(_:at:tolerance:clock:) after shutdown() closed its inbox: the job cannot run on the executor's thread"
         )
     }
 
@@ -66,10 +89,11 @@ extension Thread.Executor.Donated {
                 continue
             }
             if isDraining {
-                if inbox.jobs.close() { closed.store(true, ordering: .sequentiallyConsistent) }
+                if flush() { continue }
+                if inbox.close() { closed.store(true, ordering: .sequentiallyConsistent) }
                 continue
             }
-            inbox.sleep(unless: { isHalted })
+            inbox.sleep(until: schedules.withLock { $0.wake }, unless: { isHalted })
         }
     }
 
@@ -79,7 +103,22 @@ extension Thread.Executor.Donated {
             while let link = jobs.next() {
                 queue.push(link.job)
             }
+            schedules.withLock { schedules in
+                schedules.admit(inbox.timed)
+                schedules.fire { queue.push($0) }
+            }
             return queue.pop()
+        }
+    }
+
+    private func flush() -> Bool {
+        queue.withLock { queue in
+            schedules.withLock { schedules in
+                schedules.admit(inbox.timed)
+                guard !schedules.isEmpty else { return false }
+                schedules.flush { queue.push($0) }
+                return true
+            }
         }
     }
 

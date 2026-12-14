@@ -10,7 +10,7 @@ import Stack_Atomic
 extension Thread.Executor.Stealing {
 
     // swift-linter:disable:next unchecked sendable without reason
-    // REASON: the deques, the owner's handles, served and rngState are used only on the worker's own thread; the thieves are lock-free and Sendable; handle is written by start(crew:) and taken once at the end; exited is atomic.
+    // REASON: the deques, the owner's handles, served, schedules and rngState are used only on the worker's own thread; the thieves are lock-free and Sendable; handle is written by start(crew:) and taken once at the end; exited is atomic.
     package final class Worker: @unchecked Sendable {
         let id: Index<Kernel.Thread>
         let deques: InlineArray<5, Queue::Queue<UnownedJob>.DoubleEnded.Stealing>
@@ -20,8 +20,9 @@ extension Thread.Executor.Stealing {
         private var handle: Kernel.Thread.Handle?
         private var served: InlineArray<5, Int>
         private var rngState: UInt32
+        private var schedules: Thread.Executor.Timed.Schedules
 
-        init(id: Index<Kernel.Thread>) {
+        init(id: Index<Kernel.Thread>, count: Thread.Executor.Timed.Count) {
             self.id = id
             let deques = InlineArray<5, Queue::Queue<UnownedJob>.DoubleEnded.Stealing> { _ in
                 Queue::Queue<UnownedJob>.DoubleEnded.Stealing(capacity: Index<UnownedJob>.Count(1024))
@@ -30,6 +31,7 @@ extension Thread.Executor.Stealing {
             self.deques = deques
             self.served = InlineArray(repeating: 0)
             self.exited = .init()
+            self.schedules = .init(count: count)
 
             self.rngState = UInt32(truncatingIfNeeded: id.ordinal.rawValue) &+ 0x9E37_79B9
             if self.rngState == 0 { self.rngState = 1 }
@@ -140,6 +142,22 @@ extension Thread.Executor.Stealing.Worker {
         return true
     }
 
+    func schedule(_ job: UnownedJob, at instant: Thread.Executor.Timed.Instant, tolerance: Swift.Duration) {
+        schedules.schedule(job, at: instant, tolerance: tolerance)
+    }
+
+    private func ripen(crew: Thread.Executor.Stealing.Crew) -> Bool {
+        schedules.admit(crew.timed)
+        var ripe = false
+        schedules.fire { job in
+            ripe = true
+            if push(job) != nil, crew.inbox.push(Executor.Job.Link(job)) == .closed {
+                crew.run(job)
+            }
+        }
+        return ripe
+    }
+
     private func steal(crew: Thread.Executor.Stealing.Crew) -> UnownedJob? {
         let count = crew.count
         guard count > .one else { return nil }
@@ -179,7 +197,7 @@ extension Thread.Executor.Stealing.Worker {
     }
 
     private func next(crew: Thread.Executor.Stealing.Crew) -> UnownedJob? {
-        let admitted = admit(crew: crew)
+        let admitted = admit(crew: crew) || ripen(crew: crew)
         if let job = take() {
             if admitted, !isEmpty { crew.notify() }
             return job
@@ -204,10 +222,13 @@ extension Thread.Executor.Stealing.Worker {
                 continue
             }
             var found: UnownedJob? = nil
-            if !crew.sleep(unless: {
-                found = next(crew: crew)
-                return found != nil
-            }) {
+            if !crew.sleep(
+                until: schedules.wake,
+                unless: {
+                    found = next(crew: crew)
+                    return found != nil
+                }
+            ) {
                 if let job = found { crew.run(job) }
             }
         }
@@ -217,7 +238,12 @@ extension Thread.Executor.Stealing.Worker {
                 crew.run(job)
                 continue
             }
-            if crew.inbox.close() { return }
+            schedules.admit(crew.timed)
+            if !schedules.isEmpty {
+                schedules.flush { crew.run($0) }
+                continue
+            }
+            if crew.timed.close() && crew.inbox.close() { return }
         }
     }
 }

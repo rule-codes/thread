@@ -42,6 +42,37 @@ import Testing
         }
     }
 
+    extension Thread.Executor.Completion.Test {
+
+        static func timedKernel() -> Kernel.Completion {
+            let wakes = Kernel.Thread.Test.Harness(0)
+            let consumed = Kernel.Thread.Test.Box<Int>(0)
+            let driver = Kernel.Completion.Driver(
+                submit: { _, _ in },
+                flush: { .zero },
+                drain: { _ in .zero },
+                wait: { deadline, _ in
+                    let target = consumed.withLock { $0 } + 1
+                    let left = deadline.remaining(at: Clock.Continuous.now) ?? .seconds(1)
+                    do {
+                        try wakes.wait(until: { $0 >= target }, timeout: left)
+                        consumed.withLock { $0 = target }
+                        return .wakeup
+                    } catch {
+                        return .deadline
+                    }
+                },
+                close: {}
+            )
+            return Kernel.Completion(
+                driver: driver,
+                wakeup: Kernel.Wakeup.Channel(signal: { wakes.update { $0 += 1 } }),
+                notification: nil,
+                capabilities: .init()
+            )
+        }
+    }
+
     extension Thread.Executor.Completion.Test.Unit {
         @Test
         func `construct and shutdown with synthetic kernel completes`() {

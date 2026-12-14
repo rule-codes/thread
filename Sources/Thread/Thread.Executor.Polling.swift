@@ -68,6 +68,35 @@
             unsafe UnownedSerialExecutor(ordinary: self)
         }
 
+        public var timed: Thread.Executor.Timed.Count { loop.count }
+
+        public func enqueue<Kept: _Concurrency.Clock>(
+            _ job: consuming ExecutorJob,
+            after delay: Kept.Duration,
+            tolerance: Kept.Duration? = nil,
+            clock: Kept
+        ) {
+            schedule(UnownedJob(job), at: .init(after: delay, clock: clock), tolerance: Thread.Executor.Timed.Instant.tolerance(tolerance))
+        }
+
+        public func enqueue<Kept: _Concurrency.Clock>(
+            _ job: consuming ExecutorJob,
+            at instant: Kept.Instant,
+            tolerance: Kept.Duration? = nil,
+            clock: Kept
+        ) {
+            schedule(UnownedJob(job), at: .init(at: instant, clock: clock), tolerance: Thread.Executor.Timed.Instant.tolerance(tolerance))
+        }
+
+        func schedule(_ job: UnownedJob, at instant: Thread.Executor.Timed.Instant, tolerance: Swift.Duration) {
+            hops.record()
+            guard loop.schedule(job, at: instant, tolerance: tolerance) else {
+                preconditionFailure(
+                    "Thread.Executor.Polling.enqueue(_:at:tolerance:clock:) after shutdown() closed its inbox: the job cannot run on the executor's thread"
+                )
+            }
+        }
+
         func run(_ job: UnownedJob) {
             unsafe Thread.Executor.runJob(
                 job,

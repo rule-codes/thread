@@ -23,6 +23,28 @@ extension Thread.Executor.Cooperative {
         donated.push(job)
     }
 
+    public var timed: Thread.Executor.Timed.Count { donated.timed }
+
+    public func enqueue<Kept: _Concurrency.Clock>(
+        _ job: consuming ExecutorJob,
+        after delay: Kept.Duration,
+        tolerance: Kept.Duration? = nil,
+        clock: Kept
+    ) {
+        hops.record()
+        donated.schedule(UnownedJob(job), at: .init(after: delay, clock: clock), tolerance: Thread.Executor.Timed.Instant.tolerance(tolerance), as: self)
+    }
+
+    public func enqueue<Kept: _Concurrency.Clock>(
+        _ job: consuming ExecutorJob,
+        at instant: Kept.Instant,
+        tolerance: Kept.Duration? = nil,
+        clock: Kept
+    ) {
+        hops.record()
+        donated.schedule(UnownedJob(job), at: .init(at: instant, clock: clock), tolerance: Thread.Executor.Timed.Instant.tolerance(tolerance), as: self)
+    }
+
     public func asUnownedSerialExecutor() -> UnownedSerialExecutor {
         unsafe UnownedSerialExecutor(ordinary: self)
     }

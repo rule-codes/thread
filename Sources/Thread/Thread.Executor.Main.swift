@@ -45,6 +45,48 @@ extension Thread.Executor.Main {
     }
 }
 
+extension Thread.Executor.Main {
+
+    public func enqueue<Kept: _Concurrency.Clock>(
+        _ job: consuming ExecutorJob,
+        after delay: Kept.Duration,
+        tolerance: Kept.Duration? = nil,
+        clock: Kept
+    ) {
+        schedule(UnownedJob(job), at: .init(after: delay, clock: clock), tolerance: Thread.Executor.Timed.Instant.tolerance(tolerance))
+    }
+
+    public func enqueue<Kept: _Concurrency.Clock>(
+        _ job: consuming ExecutorJob,
+        at instant: Kept.Instant,
+        tolerance: Kept.Duration? = nil,
+        clock: Kept
+    ) {
+        schedule(UnownedJob(job), at: .init(at: instant, clock: clock), tolerance: Thread.Executor.Timed.Instant.tolerance(tolerance))
+    }
+
+    private func schedule(_ job: UnownedJob, at instant: Thread.Executor.Timed.Instant, tolerance: Swift.Duration) {
+        hops.record()
+        #if os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
+            let run: @Sendable () -> Void = {
+                unsafe job.runSynchronously(on: self.asUnownedSerialExecutor())
+            }
+            let delay = instant.delay
+            let (seconds, attoseconds) = delay.components
+            let nanoseconds = Int(clamping: seconds) &* 1_000_000_000 &+ Int(attoseconds / 1_000_000_000)
+            switch instant {
+            case .suspending:
+                DispatchQueue.main.asyncAfter(deadline: .now() + .nanoseconds(nanoseconds), execute: run)
+
+            case .continuous:
+                DispatchQueue.main.asyncAfter(wallDeadline: .now() + .nanoseconds(nanoseconds), execute: run)
+            }
+        #else
+            donated.schedule(job, at: instant, tolerance: tolerance, as: self)
+        #endif
+    }
+}
+
 #if !(os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS))
     extension Thread.Executor.Main {
 
@@ -66,6 +108,10 @@ extension Thread.Executor.Main {
 
         public var runtime: Executor.Runtime {
             donated.runtime
+        }
+
+        public var timed: Thread.Executor.Timed.Count {
+            donated.timed
         }
     }
 

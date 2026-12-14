@@ -15,6 +15,9 @@ import Stack_Atomic
             let exited: CPU.Atomic.Flag
 
             var queue: Executor.Job.Priority
+            let timed: Thread.Executor.Timed.Inbox
+            var schedules: Thread.Executor.Timed.Schedules
+            let count: Thread.Executor.Timed.Count
 
             let maxCompletionsPerPoll: Int
             private let tick: (((Span<Kernel.Completion.Event>) -> Void) throws(Kernel.Completion.Error) -> Void) -> Outcome
@@ -32,6 +35,10 @@ import Stack_Atomic
                 self.shutdown = .init()
                 self.exited = .init()
                 self.queue = .init()
+                self.timed = .init()
+                let count = Thread.Executor.Timed.Count()
+                self.count = count
+                self.schedules = .init(count: count)
                 self.maxCompletionsPerPoll = maxCompletionsPerPoll
                 self.tick = tick
                 self.executor = nil
@@ -61,6 +68,27 @@ import Stack_Atomic
             }
         }
 
+        func schedule(_ job: UnownedJob, at instant: Thread.Executor.Timed.Instant, tolerance: Swift.Duration) -> Bool {
+            if Thread.Executor.Current.slot.value === self {
+                schedules.schedule(job, at: instant, tolerance: tolerance)
+                return true
+            }
+            let link = Thread.Executor.Timed.Link(
+                Thread.Executor.Timed.Node(job: job, instant: instant, tolerance: tolerance)
+            )
+            switch timed.push(link) {
+            case .added:
+                return true
+
+            case .wake:
+                kernelWakeup.wake()
+                return true
+
+            case .closed:
+                return push(link.take().job)
+            }
+        }
+
         func end() {
             shutdown.set()
             kernelWakeup.wake()
@@ -82,8 +110,8 @@ import Stack_Atomic
                 eventBuffer.removeAll(keepingCapacity: true)
                 let waitError: Kernel.Completion.Error?
                 do throws(Kernel.Completion.Error) {
-                    if inbox.park() {
-                        _ = try k.wait { event in
+                    if inbox.park() && timed.park() {
+                        _ = try k.wait(until: schedules.wake) { event in
                             eventBuffer.append(event)
                         }
                     } else {
@@ -112,7 +140,10 @@ import Stack_Atomic
 
             repeat {
                 runJobs()
-            } while !inbox.close()
+                schedules.admit(timed)
+                schedules.flush { queue.push($0) }
+                runJobs()
+            } while !(timed.close() && inbox.close())
             exited.set()
         }
 
@@ -122,6 +153,8 @@ import Stack_Atomic
                 while let link = jobs.next() {
                     queue.push(link.job)
                 }
+                schedules.admit(timed)
+                schedules.fire { queue.push($0) }
                 guard let job = queue.pop() else { return }
                 guard let executor else { return }
                 unsafe job.runSynchronously(on: executor.asUnownedSerialExecutor())
