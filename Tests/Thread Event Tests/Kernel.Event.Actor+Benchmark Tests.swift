@@ -3,6 +3,9 @@
         import Benchmark
         import Kernel
         import Testing
+        #if os(Linux)
+            import Linux_Kernel
+        #endif
 
         @testable import Thread_Event
         @testable import Thread_Completion
@@ -69,7 +72,7 @@
 
         #if os(Linux)
             extension Kernel.Completion.Actor.Test {
-                @Suite(.serialized)
+                @Suite(.serialized, .enabled(if: Linux.Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"))
                 struct Performance {}
             }
 
