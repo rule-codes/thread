@@ -107,7 +107,7 @@
 
             var phase: State.Phase { state.phase }
 
-            var registrations: [Kernel.Event.ID: Registration] { state.registrations }
+            var registrations: [Kernel.Event.ID: Pending] { state.registrations }
 
             public func shutdown() {
                 state.cleanup()
@@ -147,7 +147,7 @@
                     throw .right(Kernel.Event.Error(error))
                 }
 
-                state.registrations[id] = Registration()
+                state.registrations[id] = Pending()
                 return id
             }
 
@@ -204,9 +204,22 @@
                 on fd: borrowing Kernel.Descriptor,
                 interest: Kernel.Event.Interest
             ) async throws(Kernel.Event.Failure) {
-                let registrationID = try register(fd, interest: interest)
-                defer { deregister(registrationID) }
-                try await wait(for: registrationID, interest: interest)
+                guard Edge.Direction(interest) != nil else {
+                    let registrationID = try register(fd, interest: interest)
+                    defer { deregister(registrationID) }
+                    try await wait(for: registrationID, interest: interest)
+                    return
+                }
+                let registration = try register(lent: fd)
+                let result: Result<Void, Kernel.Event.Failure>
+                do throws(Kernel.Event.Failure) {
+                    try await wait(registration, for: interest)
+                    result = .success(())
+                } catch {
+                    result = .failure(error)
+                }
+                deregister(registration, lent: fd)
+                try result.get()
             }
 
             public func deregister(_ registrationID: Kernel.Event.ID) {
@@ -219,6 +232,84 @@
                 } catch {
 
                 }
+            }
+        }
+
+        extension Kernel.Event.Actor {
+
+            public func register(
+                lent fd: borrowing Kernel.Descriptor
+            ) throws(Kernel.Event.Failure) -> Registration {
+                guard state.phase == .running else { throw .left(.shutdown) }
+                let id: Kernel.Event.ID
+                do throws(Kernel.Event.Driver.Error) {
+                    id = try polling.source.register(lent: fd, interest: [.read, .write])
+                } catch {
+                    throw .right(Kernel.Event.Error(error))
+                }
+                state.edges[id] = Edge()
+                return Registration(id: id)
+            }
+
+            public func wait(
+                _ registration: borrowing Registration,
+                for interest: Kernel.Event.Interest
+            ) async throws(Kernel.Event.Failure) {
+                guard state.phase == .running else { throw .left(.shutdown) }
+                guard let direction = Edge.Direction(interest) else {
+                    throw .right(.platform(.EINVAL))
+                }
+                let id = registration.id
+                guard let slot = state.edges[id]?[direction] else { throw .right(.notRegistered) }
+                if slot.latched {
+                    _ = state.modify(id) { $0[direction].latched = false }
+                    return
+                }
+                guard !slot.isWaiting else { throw .right(.alreadyRegistered) }
+                guard !Task.isCancelled else { throw .left(.cancelled) }
+
+                state.tokens &+= 1
+                let token = state.tokens
+                let state = self.state
+                let outcome = await withTaskCancellationHandler {
+                    await unsafe withUnsafeContinuation { (waiter: UnsafeContinuation<Edge.Outcome, Never>) in
+                        _ = state.modify(id) { edge in
+                            unsafe edge[direction].waiter = waiter
+                            edge[direction].token = token
+                        }
+                    }
+                } onCancel: {
+                    Task { await self.cancel(id, direction, token: token) }
+                }
+
+                switch outcome {
+                case .ready:
+                    return
+
+                case .cancelled:
+                    throw .left(.cancelled)
+
+                case .ended:
+                    throw state.phase == .running ? .right(.deregistered) : .left(.shutdown)
+                }
+            }
+
+            public func deregister(
+                _ registration: consuming Registration,
+                lent fd: borrowing Kernel.Descriptor
+            ) {
+                let id = registration.id
+                guard let edge = state.edges.removeValue(forKey: id) else { return }
+                edge.end()
+                do throws(Kernel.Event.Driver.Error) {
+                    try polling.source.deregister(id: id, lent: fd)
+                } catch {
+
+                }
+            }
+
+            private func cancel(_ id: Kernel.Event.ID, _ direction: Edge.Direction, token: UInt64) {
+                _ = state.modify(id) { $0[direction].cancel(token: token) }
             }
         }
 
@@ -235,8 +326,19 @@
                         case .interrupted: throw .left(.cancelled)
                         }
                     }
-                    let descriptor = Kernel.Descriptor(consume process)
-                    try await wait(on: descriptor, interest: .read)
+                    guard state.phase == .running else { throw .left(.shutdown) }
+                    let registrationID: Kernel.Event.ID
+                    do throws(Kernel.Event.Driver.Error) {
+                        registrationID = try polling.source.register(
+                            descriptor: Kernel.Descriptor(consume process),
+                            interest: .read
+                        )
+                    } catch {
+                        throw .right(Kernel.Event.Error(error))
+                    }
+                    state.registrations[registrationID] = Pending()
+                    defer { deregister(registrationID) }
+                    try await wait(for: registrationID, interest: .read)
                 }
             }
         #endif

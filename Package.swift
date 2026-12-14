@@ -156,6 +156,11 @@ let package = Package(
                     package: "linux-kernel",
                     condition: .when(platforms: [.linux])
                 ),
+                .product(
+                    name: "Linux Kernel Memory Standard",
+                    package: "linux-kernel",
+                    condition: .when(platforms: [.linux])
+                ),
             ]
         ),
         .testTarget(

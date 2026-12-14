@@ -33,6 +33,7 @@
                 try await actor.wait(on: pipe.read, interest: .read)
 
                 #expect(await actor.registrations.isEmpty)
+                #expect(await actor.state.edges.isEmpty)
                 await actor.shutdown()
             }
 

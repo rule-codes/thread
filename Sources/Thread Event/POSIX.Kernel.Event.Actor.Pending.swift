@@ -3,7 +3,7 @@
 
         extension POSIX.Kernel.Event.Actor {
 
-            struct Registration {
+            struct Pending {
                 var senders: Senders = Senders()
             }
         }

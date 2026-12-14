@@ -48,7 +48,7 @@
             @Test
             func `a fatal poll error shuts the state down and halts`() {
                 let state = Kernel.Event.Actor.State()
-                state.registrations[Kernel.Event.ID(UInt(7))] = Kernel.Event.Actor.Registration()
+                state.registrations[Kernel.Event.ID(UInt(7))] = Kernel.Event.Actor.Pending()
                 let outcome = Thread.Executor.Polling.Outcome(
                     state: state,
                     poll: { (_: (Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) in

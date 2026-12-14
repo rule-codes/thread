@@ -7,7 +7,9 @@
             // REASON: only the polling thread touches it: the loop's tick runs there, and so does every method of the actor, whose executor is that loop.
             final class State: @unchecked Sendable {
                 var phase: Phase = .running
-                var registrations: [POSIX.Kernel.Event.ID: Registration] = [:]
+                var registrations: [POSIX.Kernel.Event.ID: Pending] = [:]
+                var edges: [POSIX.Kernel.Event.ID: Edge] = [:]
+                var tokens: UInt64 = 0
 
                 init() {}
             }
@@ -18,18 +20,30 @@
             func dispatch(_ events: Span<POSIX.Kernel.Event>) {
                 for index in events.indices {
                     let event = events[index]
+                    if let edge = edges.index(forKey: event.id) {
+                        edges.values[edge].signal(event)
+                        continue
+                    }
                     guard var registration = registrations[event.id] else { continue }
                     registration.senders.drain(event: event, for: .read)
                     registration.senders.drain(event: event, for: .write)
                     registration.senders.drain(event: event, for: .priority)
-                    if !POSIX.Kernel.Event.Actor.Registration.Senders.changes.isEmpty {
+                    if !POSIX.Kernel.Event.Actor.Pending.Senders.changes.isEmpty {
                         registration.senders.drain(
                             event: event,
-                            for: POSIX.Kernel.Event.Actor.Registration.Senders.changes
+                            for: POSIX.Kernel.Event.Actor.Pending.Senders.changes
                         )
                     }
                     registrations[event.id] = registration
                 }
+            }
+
+            func modify<R>(
+                _ id: POSIX.Kernel.Event.ID,
+                _ body: (inout POSIX.Kernel.Event.Actor.Edge) -> R
+            ) -> R? {
+                guard let edge = edges.index(forKey: id) else { return nil }
+                return body(&edges.values[edge])
             }
 
             func cleanup() {
@@ -39,6 +53,10 @@
                     registration.senders.closeAll()
                 }
                 registrations.removeAll()
+                for (_, edge) in edges {
+                    edge.end()
+                }
+                edges.removeAll()
             }
         }
 

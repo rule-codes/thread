@@ -2,7 +2,7 @@
     #if !os(Windows)
         import Async_Channel
 
-        extension POSIX.Kernel.Event.Actor.Registration {
+        extension POSIX.Kernel.Event.Actor.Pending {
 
             struct Senders {
                 var read: [Async.Channel<POSIX.Kernel.Event>.Unbounded.Sender] = []
@@ -12,7 +12,7 @@
             }
         }
 
-        extension POSIX.Kernel.Event.Actor.Registration.Senders {
+        extension POSIX.Kernel.Event.Actor.Pending.Senders {
 
             static var changes: POSIX.Kernel.Event.Interest {
                 #if os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
@@ -23,7 +23,7 @@
             }
         }
 
-        extension POSIX.Kernel.Event.Actor.Registration.Senders {
+        extension POSIX.Kernel.Event.Actor.Pending.Senders {
 
             mutating func append(
                 _ sender: Async.Channel<POSIX.Kernel.Event>.Unbounded.Sender,
@@ -41,7 +41,7 @@
             }
         }
 
-        extension POSIX.Kernel.Event.Actor.Registration.Senders {
+        extension POSIX.Kernel.Event.Actor.Pending.Senders {
 
             mutating func remove(
                 _ sender: Async.Channel<POSIX.Kernel.Event>.Unbounded.Sender,
@@ -67,7 +67,7 @@
             }
         }
 
-        extension POSIX.Kernel.Event.Actor.Registration.Senders {
+        extension POSIX.Kernel.Event.Actor.Pending.Senders {
 
             mutating func drain(
                 event: POSIX.Kernel.Event,
@@ -104,7 +104,7 @@
             }
         }
 
-        extension POSIX.Kernel.Event.Actor.Registration.Senders {
+        extension POSIX.Kernel.Event.Actor.Pending.Senders {
 
             func closeAll() {
                 for sender in read { sender.close() }

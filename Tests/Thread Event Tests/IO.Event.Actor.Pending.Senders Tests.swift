@@ -11,7 +11,7 @@
         @_spi(Syscall) @testable import Thread_Event
         @_spi(Syscall) @testable import Thread_Completion
 
-        extension Kernel.Event.Actor.Registration.Senders {
+        extension Kernel.Event.Actor.Pending.Senders {
             @Suite
             struct `Test` {
                 @Suite struct `Unit` {}
@@ -20,7 +20,7 @@
             }
         }
 
-        extension Kernel.Event.Actor.Registration.Senders.Test.Unit {
+        extension Kernel.Event.Actor.Pending.Senders.Test.Unit {
             @Test
             func `remove closes only the exact sender and preserves ordered survivors`() async throws(Async
                 .Channel<Kernel.Event>.Error)
@@ -31,7 +31,7 @@
                 let secondChannel = Async.Channel<Kernel.Event>.Unbounded()
                 let secondSender = secondChannel.sender
                 let secondEnds = (consume secondChannel).take().ends()
-                var senders = Kernel.Event.Actor.Registration.Senders()
+                var senders = Kernel.Event.Actor.Pending.Senders()
 
                 senders.append(firstSender, for: .read)
                 senders.append(secondSender, for: .read)

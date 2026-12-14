@@ -102,6 +102,8 @@
                 var nextArmError: Kernel.Event.Driver.Error?
 
                 var armCount: Int = 0
+
+                var driverCalls: Int = 0
             }
 
             struct Registration: Sendable, Equatable {
@@ -145,6 +147,10 @@
                 state.withLock { $0.armCount }
             }
 
+            func driverCalls() -> Int {
+                state.withLock { $0.driverCalls }
+            }
+
             func add(
                 fd: borrowing Kernel.Descriptor,
                 id: Kernel.Event.ID,
@@ -153,6 +159,7 @@
                 let rawFd = fd._rawValue
                 var error: Kernel.Event.Driver.Error?
                 state.withLock { state in
+                    state.driverCalls += 1
                     guard !state.isShutdown else {
                         error = .invalidDescriptor
                         return
@@ -170,6 +177,7 @@
             ) throws(Kernel.Event.Driver.Error) {
                 var error: Kernel.Event.Driver.Error?
                 state.withLock { state in
+                    state.driverCalls += 1
                     guard !state.isShutdown else {
                         error = .invalidDescriptor
                         return
@@ -189,6 +197,7 @@
             ) throws(Kernel.Event.Driver.Error) {
                 var error: Kernel.Event.Driver.Error?
                 state.withLock { state in
+                    state.driverCalls += 1
                     guard !state.isShutdown else {
                         error = .invalidDescriptor
                         return
@@ -205,6 +214,7 @@
             ) throws(Kernel.Event.Driver.Error) {
                 var error: Kernel.Event.Driver.Error?
                 state.withLock { state in
+                    state.driverCalls += 1
                     state.armCount += 1
                     guard !state.isShutdown else {
                         error = .invalidDescriptor
