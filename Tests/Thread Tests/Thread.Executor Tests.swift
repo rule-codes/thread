@@ -300,3 +300,19 @@ extension Thread.Executor.Test.Unit {
         executor.shutdown()
     }
 }
+
+extension Thread.Executor.Test.Unit {
+
+    @Test
+    func `isolation holds on the executor's thread only, and is unknown after shutdown`() async {
+        let executor = Thread.Executor()
+        #expect(executor.isIsolatingCurrentContext() == false)
+        let inside = await Task(executorPreference: executor) { () -> Bool? in
+            executor.checkIsolated()
+            return executor.isIsolatingCurrentContext()
+        }.value
+        #expect(inside == true)
+        executor.shutdown()
+        #expect(executor.isIsolatingCurrentContext() == nil)
+    }
+}

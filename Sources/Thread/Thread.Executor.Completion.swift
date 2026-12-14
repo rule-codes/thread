@@ -4,14 +4,14 @@
 
         @safe
         // swift-linter:disable:next unchecked sendable without reason
-        // REASON: loop is let and its inbox is lock-free; threadHandle is written in init before the executor is shared, then read and taken only while handleLock is held, or in deinit, when no other reference is left.
+        // REASON: loop is let and its inbox is lock-free; threadHandle is written in init before the executor is shared, then taken only while handleLock is held, or in deinit, when no other reference is left.
         public final class Completion: SerialExecutor, TaskExecutor, @unchecked Sendable {
             public let hops = Executor::Executor.Hop.Count()
 
             let loop: Loop
             private var threadHandle: Kernel.Thread.Handle?
             // swift-linter:disable:next lock without reason
-            // REASON: guards only threadHandle, which shutdown takes and isIsolatingCurrentContext reads from other threads; no enqueue takes it.
+            // REASON: guards only threadHandle, which shutdown takes from any thread; no enqueue takes it.
             private let handleLock: Kernel.Thread.Mutex
 
             public init(
@@ -55,8 +55,10 @@
         public func enqueue(_ job: UnownedJob) {
             hops.record()
 
-            if !loop.push(job) {
-                unsafe job.runSynchronously(on: asUnownedSerialExecutor())
+            guard loop.push(job) else {
+                preconditionFailure(
+                    "Thread.Executor.Completion.enqueue(_:) after shutdown() closed its inbox: the job cannot run on the executor's thread"
+                )
             }
         }
 
@@ -68,7 +70,8 @@
     extension Thread.Executor.Completion {
 
         public func isIsolatingCurrentContext() -> Bool? {
-            handleLock.withLock { threadHandle?.isCurrent }
+            if loop.exited.isSet { return nil }
+            return Thread.Executor.Current.slot.value === loop
         }
 
         // swift-linter:disable:next compound identifier
@@ -94,6 +97,14 @@
         public var kernel: Kernel.Completion {
             _read { yield loop.kernel! }
             _modify { yield &loop.kernel! }
+        }
+    }
+
+    extension Thread.Executor.Completion {
+
+        public var runtime: Executor.Runtime {
+            if loop.exited.isSet { return .terminated }
+            return loop.shutdown.isSet ? .draining : .running
         }
     }
 

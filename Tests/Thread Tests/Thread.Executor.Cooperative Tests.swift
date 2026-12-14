@@ -1,3 +1,4 @@
+import Kernel_Test_Support
 import Synchronization
 import Testing
 
@@ -25,6 +26,13 @@ extension Cooperator {
     }
 
     func increment() { value += 1 }
+
+    func check() -> Bool? { cooperative.isIsolatingCurrentContext() }
+
+    func block(started: Kernel.Thread.Test.Harness<Bool>, released: Kernel.Thread.Test.Harness<Bool>) {
+        started.update { $0 = true }
+        do { try released.wait(until: { $0 }, timeout: .seconds(10)) } catch {}
+    }
 }
 
 private actor Tally {
@@ -89,27 +97,21 @@ extension Thread.Executor.Cooperative.Test.Unit {
         executor.shutdown()
     }
 
-    @Test
-    func `enqueue after shutdown asserts in debug builds only`() async {
+    @Test(.timeLimit(.minutes(1)))
+    func `enqueue after shutdown traps and names the executor`() async {
         await Thread.Executor.Test.Turn.exit.take()
         defer { Thread.Executor.Test.Turn.exit.give() }
 
+        let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let executor = Thread.Executor.Cooperative()
+            executor.shutdown()
+            let helper = Cooperator(executor)
+
+            _ = await withDeadline(.seconds(5)) { await helper.increment() }
+        }
         if _isDebugAssertConfiguration() {
-            await #expect(processExitsWith: .failure) {
-                let executor = Thread.Executor.Cooperative()
-                executor.shutdown()
-                let helper = Cooperator(executor)
-
-                _ = await withDeadline(.seconds(5)) { await helper.increment() }
-            }
-        } else {
-            await #expect(processExitsWith: .success) {
-                let executor = Thread.Executor.Cooperative()
-                executor.shutdown()
-                let helper = Cooperator(executor)
-
-                _ = await withDeadline(.seconds(2)) { await helper.increment() }
-            }
+            let message = result.map { Swift.String(decoding: $0.standardErrorContent, as: UTF8.self) } ?? ""
+            #expect(message.contains("Thread.Executor.Cooperative.enqueue(_:) after shutdown() closed its inbox"))
         }
     }
 }
@@ -274,5 +276,64 @@ extension Thread.Executor.Cooperative.Test.Unit {
         #expect(order.isFair)
         for task in tasks { await task.value }
         cooperative.shutdown()
+    }
+}
+
+extension Thread.Executor.Cooperative.Test.Integration {
+
+    @Test(.timeLimit(.minutes(1)))
+    func `shutdown while another thread runs it drains every accepted job and a job enqueued while draining there`() async throws {
+        let executor = Thread.Executor.Cooperative()
+        let helper = Cooperator(executor)
+        let started = Kernel.Thread.Test.Harness(false)
+        let released = Kernel.Thread.Test.Harness(false)
+        let runner = try Kernel.Thread.spawn { executor.run() }
+
+        let blocker = Task { await helper.block(started: started, released: released) }
+        try started.wait(until: { $0 }, timeout: .seconds(10))
+        let before = executor.hops.capture()
+        let accepted = (0..<8).map { _ in Task { await helper.check() } }
+        await Thread.Executor.Test.Order.until { Int(clamping: executor.hops.since(before)) >= 8 }
+
+        executor.shutdown()
+        let draining = executor.runtime
+        let late = Task { await helper.check() }
+        await Thread.Executor.Test.Order.until { Int(clamping: executor.hops.since(before)) >= 9 }
+        released.update { $0 = true }
+        try runner.join()
+        await blocker.value
+
+        var results: [Bool?] = []
+        for task in accepted { results.append(await task.value) }
+        #expect(results == [Bool?](repeating: true, count: 8))
+        #expect(await late.value == true)
+        #expect(draining == .draining)
+        #expect(executor.runtime == .terminated)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `shutdown with no thread running it drains the accepted jobs on the calling thread`() async {
+        let executor = Thread.Executor.Cooperative()
+        let helper = Cooperator(executor)
+        #expect(executor.runtime == .running)
+        let accepted = (0..<4).map { _ in Task { await helper.check() } }
+        await Thread.Executor.Test.Order.until { Int(clamping: executor.hops.capture()) >= 4 }
+
+        executor.shutdown()
+        #expect(executor.runtime == .terminated)
+        var results: [Bool?] = []
+        for task in accepted { results.append(await task.value) }
+        #expect(results == [Bool?](repeating: true, count: 4))
+        #expect(executor.isIsolatingCurrentContext() == false)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `checkIsolated off the thread that runs it traps`() async {
+        await Thread.Executor.Test.Turn.exit.take()
+        defer { Thread.Executor.Test.Turn.exit.give() }
+
+        await #expect(processExitsWith: .failure) {
+            Thread.Executor.Cooperative().checkIsolated()
+        }
     }
 }

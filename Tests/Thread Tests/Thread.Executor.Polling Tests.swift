@@ -16,7 +16,7 @@ import Testing
 
     extension Thread.Executor.Polling.Test {
 
-        fileprivate static func syntheticSource() -> Kernel.Event.Source {
+        static func syntheticSource() -> Kernel.Event.Source {
             let wakes = Kernel.Thread.Test.Harness(0)
             let consumed = Kernel.Thread.Test.Box<Int>(0)
             let driver = Kernel.Event.Driver(
@@ -226,14 +226,22 @@ import Testing
             executor.shutdown()
         }
 
-        @Test
-        func `a job enqueued after shutdown runs inline and gives its value`() async {
-            let executor = Thread.Executor.Polling(
-                source: Thread.Executor.Polling.Test.syntheticSource()
-            ) { _ in .continue }
-            executor.shutdown()
-            let value = await Task(executorPreference: executor) { 42 }.value
-            #expect(value == 42)
+        @Test(.timeLimit(.minutes(1)))
+        func `a job enqueued after shutdown traps and names the executor`() async {
+            await Thread.Executor.Test.Turn.exit.take()
+            defer { Thread.Executor.Test.Turn.exit.give() }
+
+            let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+                let executor = Thread.Executor.Polling(
+                    source: Thread.Executor.Polling.Test.syntheticSource()
+                ) { _ in .continue }
+                executor.shutdown()
+                _ = await Task(executorPreference: executor) { 42 }.value
+            }
+            if _isDebugAssertConfiguration() {
+                let message = result.map { Swift.String(decoding: $0.standardErrorContent, as: UTF8.self) } ?? ""
+                #expect(message.contains("Thread.Executor.Polling.enqueue(_:) after shutdown() closed its inbox"))
+            }
         }
 
         @Test(.timeLimit(.minutes(1)))
@@ -264,7 +272,7 @@ import Testing
         }
 
         @Test(.timeLimit(.minutes(1)))
-        func `halt from tick ends the loop and later jobs run inline`() async throws {
+        func `halt from tick ends the loop, and shutdown then finds it terminated`() async throws {
             let ticked = Kernel.Thread.Test.Harness(false)
             let executor = Thread.Executor.Polling(
                 source: Thread.Executor.Polling.Test.scriptedSource()
@@ -274,8 +282,7 @@ import Testing
             }
             try ticked.wait(until: { $0 }, timeout: .seconds(10))
             executor.shutdown()
-            let value = await Task(executorPreference: executor) { 42 }.value
-            #expect(value == 42)
+            #expect(executor.runtime == .terminated)
         }
     }
 

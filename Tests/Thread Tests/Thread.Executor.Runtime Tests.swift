@@ -7,6 +7,7 @@ extension Executor.Runtime {
     enum Test {
         @Suite struct Unit {}
         @Suite struct `Edge Case` {}
+        @Suite struct Integration {}
     }
 }
 
@@ -79,5 +80,154 @@ extension Executor.Runtime.Test.`Edge Case` {
         executor.shutdown()
         #expect(executor.runtime == .terminated)
         #expect(executor.runtime == .terminated)
+    }
+}
+
+extension Executor.Runtime.Test {
+
+    struct Drained {
+        var accepted: [Bool?]
+        var late: Bool?
+        var draining: Executor.Runtime
+        var ended: Executor.Runtime
+    }
+
+    fileprivate struct Gate {
+        var started = false
+        var released = false
+    }
+
+    static func drain(
+        _ executor: some TaskExecutor,
+        isolated: @escaping @Sendable () -> Bool?,
+        runtime: @escaping @Sendable () -> Executor.Runtime,
+        shutdown: @escaping @Sendable () -> Void
+    ) async throws -> Drained {
+        let gate = Kernel.Thread.Test.Harness(Gate())
+        let blocker = Task(executorPreference: executor) {
+            gate.update { $0.started = true }
+            do { try gate.wait(until: { $0.released }, timeout: .seconds(10)) } catch {}
+        }
+        try gate.wait(until: { $0.started }, timeout: .seconds(10))
+
+        let accepted = (0..<8).map { _ in Task(executorPreference: executor) { isolated() } }
+        let ending = try Kernel.Thread.spawn { shutdown() }
+        var waited = 0
+        while runtime() == .running && waited < 1_000 {
+            try await Task.sleep(for: .milliseconds(10))
+            waited += 1
+        }
+        let draining = runtime()
+        let late = Task(executorPreference: executor) { isolated() }
+
+        gate.update { $0.released = true }
+        try ending.join()
+        await blocker.value
+        var results: [Bool?] = []
+        for task in accepted { results.append(await task.value) }
+        return Drained(accepted: results, late: await late.value, draining: draining, ended: runtime())
+    }
+}
+
+extension Executor.Runtime.Test.Integration {
+
+    @Test(.timeLimit(.minutes(1)))
+    func `Thread.Executor runs every accepted job and a job enqueued while draining on its thread, then terminates`() async throws {
+        let executor = Thread.Executor()
+        let drained = try await Executor.Runtime.Test.drain(
+            executor,
+            isolated: { executor.isIsolatingCurrentContext() },
+            runtime: { executor.runtime },
+            shutdown: { executor.shutdown() }
+        )
+        #expect(drained.accepted == [Bool?](repeating: true, count: 8))
+        #expect(drained.late == true)
+        #expect(drained.draining == .draining)
+        #expect(drained.ended == .terminated)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `Stealing runs every accepted job and a job enqueued while draining on a worker, then terminates`() async throws {
+        let pool = Thread.Executor.Stealing(.init(count: 1))
+        let drained = try await Executor.Runtime.Test.drain(
+            pool,
+            isolated: { pool.isIsolatingCurrentContext() },
+            runtime: { pool.runtime },
+            shutdown: { pool.shutdown() }
+        )
+        #expect(drained.accepted == [Bool?](repeating: true, count: 8))
+        #expect(drained.late == true)
+        #expect(drained.draining == .draining)
+        #expect(drained.ended == .terminated)
+    }
+
+    #if !os(Windows)
+        @Test(.timeLimit(.minutes(1)))
+        func `Polling runs every accepted job and a job enqueued while draining on its thread, then terminates`() async throws {
+            let executor = Thread.Executor.Polling(
+                source: Thread.Executor.Polling.Test.syntheticSource()
+            ) { _ in .continue }
+            #expect(executor.runtime == .running)
+            let drained = try await Executor.Runtime.Test.drain(
+                executor,
+                isolated: { executor.isIsolatingCurrentContext() },
+                runtime: { executor.runtime },
+                shutdown: { executor.shutdown() }
+            )
+            #expect(drained.accepted == [Bool?](repeating: true, count: 8))
+            #expect(drained.late == true)
+            #expect(drained.draining == .draining)
+            #expect(drained.ended == .terminated)
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `Completion runs every accepted job and a job enqueued while draining on its thread, then terminates`() async throws {
+            let executor = Thread.Executor.Completion(
+                kernel: Thread.Executor.Completion.Test.syntheticKernel()
+            ) { _ in .continue }
+            #expect(executor.runtime == .running)
+            let drained = try await Executor.Runtime.Test.drain(
+                executor,
+                isolated: { executor.isIsolatingCurrentContext() },
+                runtime: { executor.runtime },
+                shutdown: { executor.shutdown() }
+            )
+            #expect(drained.accepted == [Bool?](repeating: true, count: 8))
+            #expect(drained.late == true)
+            #expect(drained.draining == .draining)
+            #expect(drained.ended == .terminated)
+        }
+    #endif
+
+    @Test(.timeLimit(.minutes(1)))
+    func `Thread.Executor traps on an enqueue after shutdown and names itself`() async {
+        await Thread.Executor.Test.Turn.exit.take()
+        defer { Thread.Executor.Test.Turn.exit.give() }
+
+        let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let executor = Thread.Executor()
+            executor.shutdown()
+            _ = await Task(executorPreference: executor) { 42 }.value
+        }
+        if _isDebugAssertConfiguration() {
+            let message = result.map { Swift.String(decoding: $0.standardErrorContent, as: UTF8.self) } ?? ""
+            #expect(message.contains("Thread.Executor.enqueue(_:) after shutdown() closed its inbox"))
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `Stealing traps on an enqueue after shutdown from outside its workers and names itself`() async {
+        await Thread.Executor.Test.Turn.exit.take()
+        defer { Thread.Executor.Test.Turn.exit.give() }
+
+        let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let pool = Thread.Executor.Stealing(.init(count: 2))
+            pool.shutdown()
+            _ = await Task(executorPreference: pool) { 42 }.value
+        }
+        if _isDebugAssertConfiguration() {
+            let message = result.map { Swift.String(decoding: $0.standardErrorContent, as: UTF8.self) } ?? ""
+            #expect(message.contains("Thread.Executor.Stealing.enqueue(_:) after shutdown() closed its inbox"))
+        }
     }
 }

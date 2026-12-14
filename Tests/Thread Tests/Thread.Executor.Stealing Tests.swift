@@ -49,17 +49,6 @@ extension Thread.Executor.Stealing.Test.Unit {
     }
 
     @Test(.timeLimit(.minutes(2)))
-    func `enqueue after every worker has exited runs the job instead of hanging`() async throws {
-        let pool = Thread.Executor.Stealing(.init(count: 2))
-        pool.shutdown()
-
-        let result = await withDeadline {
-            await Task(executorPreference: pool) { 42 }.value
-        }
-        #expect(result == 42)
-    }
-
-    @Test(.timeLimit(.minutes(2)))
     func `more jobs than a worker deque holds all run`() async {
         let pool = Thread.Executor.Stealing(.init(count: 1))
         let backlog = Backlog()
@@ -312,5 +301,30 @@ extension Thread.Executor.Stealing.Test.Unit {
         await victim.value
         await held.value
         pool.shutdown()
+    }
+}
+
+extension Thread.Executor.Stealing.Test.Unit {
+
+    @Test(.timeLimit(.minutes(1)))
+    func `isolation holds on a worker thread only`() async {
+        let pool = Thread.Executor.Stealing(.init(count: 2))
+        #expect(pool.isIsolatingCurrentContext() == false)
+        let inside = await Task(executorPreference: pool) { () -> Bool? in
+            pool.checkIsolated()
+            return pool.isIsolatingCurrentContext()
+        }.value
+        #expect(inside == true)
+        pool.shutdown()
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `checkIsolated off a worker thread traps`() async {
+        await Thread.Executor.Test.Turn.exit.take()
+        defer { Thread.Executor.Test.Turn.exit.give() }
+
+        await #expect(processExitsWith: .failure) {
+            Thread.Executor.Stealing(.init(count: 1)).checkIsolated()
+        }
     }
 }

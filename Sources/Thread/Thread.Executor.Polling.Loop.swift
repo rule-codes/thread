@@ -11,6 +11,7 @@ import Stack_Atomic
             let inbox: Executor.Job.Inbox
             var waitSource: Thread.Executor.Wait.Event.Source
             let shutdown: CPU.Atomic.Flag
+            let exited: CPU.Atomic.Flag
 
             var queue: Executor.Job.Priority
 
@@ -29,6 +30,7 @@ import Stack_Atomic
                 self.inbox = Executor.Job.Inbox()
                 self.waitSource = .init(source: consume source)
                 self.shutdown = .init()
+                self.exited = .init()
                 self.queue = .init()
                 self.maxEventsPerPoll = maxEventsPerPoll
                 self.followsOverride = followsOverride
@@ -60,6 +62,8 @@ import Stack_Atomic
         }
 
         func run() {
+            Thread.Executor.Current.slot.value = self
+            defer { Thread.Executor.Current.slot.value = nil }
             var eventBuffer = [Kernel.Event](repeating: Kernel.Event.empty, count: maxEventsPerPoll)
             while !shutdown.isSet {
                 runJobs()
@@ -90,6 +94,7 @@ import Stack_Atomic
             repeat {
                 runJobs()
             } while !inbox.close()
+            exited.set()
         }
 
         private func runJobs() {

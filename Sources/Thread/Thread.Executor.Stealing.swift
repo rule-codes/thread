@@ -55,6 +55,11 @@ extension Thread.Executor.Stealing {
             crew.notify()
 
         case .closed:
+            guard crew.local.value != nil else {
+                preconditionFailure(
+                    "Thread.Executor.Stealing.enqueue(_:) after shutdown() closed its inbox: the job cannot run on the executor's threads"
+                )
+            }
             run(job)
         }
     }
@@ -69,6 +74,23 @@ extension Thread.Executor.Stealing {
             onTask: asUnownedTaskExecutor(),
             followsOverride: crew.followsOverride
         )
+    }
+}
+
+extension Thread.Executor.Stealing {
+
+    public func isIsolatingCurrentContext() -> Bool? {
+        crew.local.value != nil
+    }
+
+    // swift-linter:disable:next compound identifier
+    // REASON: the same check as SerialExecutor.checkIsolated(), the standard library's name, which the serial executors implement; the pool keeps the name so that it reads as they do.
+    public func checkIsolated() {
+        guard isIsolatingCurrentContext() == true else {
+            preconditionFailure(
+                "Thread.Executor.Stealing: current thread is not a worker thread of the pool"
+            )
+        }
     }
 }
 

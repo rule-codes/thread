@@ -78,6 +78,7 @@ extension `Thread.Executor.Main Tests` {
                 #expect(flag.withLock { $0 })
 
                 main.shutdown()
+                #expect(main.runtime == .terminated)
                 main.run()
                 main.run(until: { false })
             }
@@ -126,22 +127,17 @@ extension `Thread.Executor.Main Tests` {
             }
 
             @Test(.timeLimit(.minutes(1)))
-            func `enqueue on Main.shared after shutdown asserts in debug builds only`() async {
+            func `enqueue on Main.shared after shutdown traps and names the executor`() async {
                 await Thread.Executor.Test.Turn.exit.take()
                 defer { Thread.Executor.Test.Turn.exit.give() }
 
+                let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+                    Thread.Executor.Main.shared.shutdown()
+                    _ = await OnMain().value()
+                }
                 if _isDebugAssertConfiguration() {
-                    await #expect(processExitsWith: .failure) {
-                        Thread.Executor.Main.shared.shutdown()
-                        _ = await OnMain().value()
-                    }
-                } else {
-                    await #expect(processExitsWith: .success) {
-                        Thread.Executor.Main.shared.shutdown()
-                        let abandoned = Task { await OnMain().value() }
-                        try await Task.sleep(for: .milliseconds(200))
-                        _ = abandoned
-                    }
+                    let message = result.map { Swift.String(decoding: $0.standardErrorContent, as: UTF8.self) } ?? ""
+                    #expect(message.contains("Thread.Executor.Main.enqueue(_:) after shutdown() closed its inbox"))
                 }
             }
         #endif

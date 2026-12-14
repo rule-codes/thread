@@ -16,7 +16,7 @@ import Testing
 
     extension Thread.Executor.Completion.Test {
 
-        fileprivate static func syntheticKernel() -> Kernel.Completion {
+        static func syntheticKernel() -> Kernel.Completion {
             let wakes = Kernel.Thread.Test.Harness(0)
             let consumed = Kernel.Thread.Test.Box<Int>(0)
             let driver = Kernel.Completion.Driver(
@@ -217,14 +217,22 @@ import Testing
             executor.shutdown()
         }
 
-        @Test
-        func `a job enqueued after shutdown runs inline and gives its value`() async {
-            let executor = Thread.Executor.Completion(
-                kernel: Thread.Executor.Completion.Test.syntheticKernel()
-            ) { _ in .continue }
-            executor.shutdown()
-            let value = await Task(executorPreference: executor) { 42 }.value
-            #expect(value == 42)
+        @Test(.timeLimit(.minutes(1)))
+        func `a job enqueued after shutdown traps and names the executor`() async {
+            await Thread.Executor.Test.Turn.exit.take()
+            defer { Thread.Executor.Test.Turn.exit.give() }
+
+            let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+                let executor = Thread.Executor.Completion(
+                    kernel: Thread.Executor.Completion.Test.syntheticKernel()
+                ) { _ in .continue }
+                executor.shutdown()
+                _ = await Task(executorPreference: executor) { 42 }.value
+            }
+            if _isDebugAssertConfiguration() {
+                let message = result.map { Swift.String(decoding: $0.standardErrorContent, as: UTF8.self) } ?? ""
+                #expect(message.contains("Thread.Executor.Completion.enqueue(_:) after shutdown() closed its inbox"))
+            }
         }
 
         @Test(.timeLimit(.minutes(1)))
@@ -264,8 +272,7 @@ import Testing
             try failure.wait(until: { $0 != nil }, timeout: .seconds(10))
             executor.shutdown()
             #expect(failure.withLock { $0 } == .submissionQueueFull)
-            let value = await Task(executorPreference: executor) { 42 }.value
-            #expect(value == 42)
+            #expect(executor.runtime == .terminated)
         }
     }
 

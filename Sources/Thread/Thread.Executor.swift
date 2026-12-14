@@ -1,7 +1,9 @@
+import Synchronization
+
 extension Thread {
 
     // swift-linter:disable:next unchecked sendable without reason
-    // REASON: loop is let and its inbox is lock-free; threadHandle is written in init before the executor is shared, then read and taken only while the lock of loop.inbox.wait is held, or in deinit, when no other reference is left.
+    // REASON: loop is let and its inbox is lock-free; threadHandle is written in init before the executor is shared, then taken only while the lock of loop.inbox.wait is held, or in deinit, when no other reference is left.
     public final class Executor: SerialExecutor, TaskExecutor, @unchecked Sendable {
         public let hops = Executor::Executor.Hop.Count()
 
@@ -40,9 +42,10 @@ extension Thread.Executor {
     public func enqueue(_ job: UnownedJob) {
         hops.record()
 
-        let loop = self.loop
-        if !loop.inbox.push(job) {
-            run(job)
+        guard loop.inbox.push(job) else {
+            preconditionFailure(
+                "Thread.Executor.enqueue(_:) after shutdown() closed its inbox: the job cannot run on the executor's thread"
+            )
         }
     }
 
@@ -72,7 +75,8 @@ extension Thread.Executor {
 extension Thread.Executor {
 
     public func isIsolatingCurrentContext() -> Bool? {
-        loop.inbox.wait.withLock { threadHandle?.isCurrent }
+        if loop.exited.isSet { return nil }
+        return Thread.Executor.Current.slot.value === loop
     }
 
     // swift-linter:disable:next compound identifier
@@ -167,6 +171,25 @@ extension Thread.Executor {
         #else
             unsafe job.runSynchronously(on: executor)
         #endif
+    }
+}
+
+extension Thread.Executor {
+
+    func hold() -> Bool {
+        loop.holds.add(1, ordering: .sequentiallyConsistent)
+        atomicMemoryFence(ordering: .sequentiallyConsistent)
+        guard !loop.shutdown.isSet else {
+            release()
+            return false
+        }
+        return true
+    }
+
+    func release() {
+        if loop.holds.subtract(1, ordering: .sequentiallyConsistent).newValue == 0 {
+            loop.inbox.wake()
+        }
     }
 }
 

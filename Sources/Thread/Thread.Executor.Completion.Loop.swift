@@ -12,6 +12,7 @@ import Stack_Atomic
             var kernel: Kernel.Completion?
             let kernelWakeup: Kernel.Wakeup.Channel
             let shutdown: CPU.Atomic.Flag
+            let exited: CPU.Atomic.Flag
 
             var queue: Executor.Job.Priority
 
@@ -29,6 +30,7 @@ import Stack_Atomic
                 self.kernelWakeup = kernel.wakeup
                 self.kernel = consume kernel
                 self.shutdown = .init()
+                self.exited = .init()
                 self.queue = .init()
                 self.maxCompletionsPerPoll = maxCompletionsPerPoll
                 self.tick = tick
@@ -65,6 +67,8 @@ import Stack_Atomic
         }
 
         func run() {
+            Thread.Executor.Current.slot.value = self
+            defer { Thread.Executor.Current.slot.value = nil }
             var eventBuffer: [Kernel.Completion.Event] = []
             eventBuffer.reserveCapacity(maxCompletionsPerPoll)
 
@@ -109,6 +113,7 @@ import Stack_Atomic
             repeat {
                 runJobs()
             } while !inbox.close()
+            exited.set()
         }
 
         private func runJobs() {
