@@ -1,13 +1,10 @@
 extension Thread {
 
-    // swift-linter:disable:next unchecked sendable without reason
-    // REASON: _state is read and written only while sync is locked; sync and capacity are let.
-    public final class Semaphore: @unchecked Sendable {
+    public final class Semaphore: Sendable {
+        // swift-linter:disable:next lock without reason
+        // REASON: an acquire with no permit left, and shutdown.wait(), park the calling thread until a release or the close, and only a blocking synchronizer's condition can park a thread; a Mutex has no condition to wait on. It holds a condition for each: available and shutdown.
         @usableFromInline
-        let sync: Synchronizer.Blocking<2>
-
-        @usableFromInline
-        var _state: State
+        let state: Synchronizer.Owning<2, State>
 
         public let capacity: Int
 
@@ -15,8 +12,7 @@ extension Thread {
             precondition(capacity >= .one, "Semaphore capacity must be at least 1")
             let permits = Int(clamping: capacity)
             self.capacity = permits
-            self.sync = Synchronizer.Blocking<2>()
-            self._state = State(capacity: permits)
+            self.state = Synchronizer.Owning<2, State>(State(capacity: permits))
         }
     }
 }
@@ -24,98 +20,66 @@ extension Thread {
 extension Thread.Semaphore {
     @usableFromInline
     func _acquire() throws(Error) {
-        sync.lock()
-        defer { sync.unlock() }
-
-        while true {
-            if _state.lifecycle != .open {
-                _state.metrics.rejected += 1
-                throw .shutdown
+        var waiting = false
+        try state.wait(condition: Condition.available.ordinal) { (state: inout State) throws(Error) -> Void? in
+            state.resume(&waiting)
+            try state.admit()
+            if state.take() {
+                return ()
             }
-            if _state.available > 0 {
-                _state.available -= 1
-                _state.outstanding += 1
-                _state.metrics.acquisitions += 1
-                _state.metrics.outstanding = _state.outstanding
-                _state.metrics.available = _state.available
-                if _state.outstanding > _state.metrics.peak {
-                    _state.metrics.peak = _state.outstanding
-                }
-                return
-            }
-            _state.waiters += 1
-            sync.wait(condition: Ordinal(UInt(Condition.available.rawValue)))
-            _state.waiters -= 1
-            precondition(_state.waiters >= 0, "Waiter count underflow")
+            state.suspend(&waiting)
+            return nil
         }
     }
 
     @usableFromInline
     func _acquire(timeout duration: Swift.Duration) throws(Error) -> Bool {
-        sync.lock()
-        defer { sync.unlock() }
-
-        let deadline = Clock.Continuous.now.offset + duration
-
-        while true {
-            if _state.lifecycle != .open {
-                _state.metrics.rejected += 1
-                throw .shutdown
-            }
-            if _state.available > 0 {
-                _state.available -= 1
-                _state.outstanding += 1
-                _state.metrics.acquisitions += 1
-                _state.metrics.outstanding = _state.outstanding
-                _state.metrics.available = _state.available
-                if _state.outstanding > _state.metrics.peak {
-                    _state.metrics.peak = _state.outstanding
-                }
+        var waiting = false
+        let acquired = try state.wait(
+            condition: Condition.available.ordinal,
+            until: .after(duration, from: Clock.Continuous.now)
+        ) { (state: inout State) throws(Error) -> Bool? in
+            state.resume(&waiting)
+            try state.admit()
+            if state.take() {
                 return true
             }
-            let remaining = deadline - Clock.Continuous.now.offset
-            if remaining <= .zero {
-                _state.metrics.timeouts += 1
-                return false
-            }
-
-            _state.waiters += 1
-            _ = sync.wait(condition: Ordinal(UInt(Condition.available.rawValue)), timeout: remaining)
-            _state.waiters -= 1
-            precondition(_state.waiters >= 0, "Waiter count underflow")
+            state.suspend(&waiting)
+            return nil
         }
+        if let acquired {
+            return acquired
+        }
+        state.synchronize { state in
+            state.resume(&waiting)
+            state.metrics.timeouts += 1
+        }
+        return false
     }
 
     @usableFromInline
     func _acquire(cancellation token: Cancellation, poll interval: Swift.Duration) throws(Error) {
-        sync.lock()
-        defer { sync.unlock() }
-
+        var waiting = false
         while true {
-            if _state.lifecycle != .open {
-                _state.metrics.rejected += 1
-                throw .shutdown
-            }
-            if token.isCancelled {
-                _state.metrics.cancellations += 1
-                throw .cancelled
-            }
-            if _state.available > 0 {
-                _state.available -= 1
-                _state.outstanding += 1
-                _state.metrics.acquisitions += 1
-                _state.metrics.outstanding = _state.outstanding
-                _state.metrics.available = _state.available
-                if _state.outstanding > _state.metrics.peak {
-                    _state.metrics.peak = _state.outstanding
+            let acquired: Void? = try state.wait(
+                condition: Condition.available.ordinal,
+                until: .after(interval, from: Clock.Continuous.now)
+            ) { (state: inout State) throws(Error) -> Void? in
+                state.resume(&waiting)
+                try state.admit()
+                if token.isCancelled {
+                    state.metrics.cancellations += 1
+                    throw .cancelled
                 }
+                if state.take() {
+                    return ()
+                }
+                state.suspend(&waiting)
+                return nil
+            }
+            if acquired != nil {
                 return
             }
-
-            _state.waiters += 1
-            _ = sync.wait(condition: Ordinal(UInt(Condition.available.rawValue)), timeout: interval)
-            _state.waiters -= 1
-            precondition(_state.waiters >= 0, "Waiter count underflow")
         }
     }
 }
@@ -123,15 +87,15 @@ extension Thread.Semaphore {
 extension Thread.Semaphore {
     @usableFromInline
     func _release() {
-        let effect: Effect = sync.synchronize {
-            _state.outstanding -= 1
-            _state.available += 1
-            _state.metrics.releases += 1
-            _state.metrics.outstanding = _state.outstanding
-            _state.metrics.available = _state.available
+        let effect: Effect = state.synchronize { state in
+            state.outstanding -= 1
+            state.available += 1
+            state.metrics.releases += 1
+            state.metrics.outstanding = state.outstanding
+            state.metrics.available = state.available
 
-            guard _state.lifecycle == .open else {
-                return _close()
+            guard state.lifecycle == .open else {
+                return state.close()
             }
             return .signal(.available)
         }
@@ -142,16 +106,16 @@ extension Thread.Semaphore {
 extension Thread.Semaphore {
     @usableFromInline
     func _shutdown() {
-        let effect: Effect = sync.synchronize {
-            guard _state.lifecycle == .open else {
+        let effect: Effect = state.synchronize { state in
+            guard state.lifecycle == .open else {
                 return .none
             }
-            _state.lifecycle = .closing
+            state.lifecycle = .closing
 
-            guard _state.outstanding == 0 else {
+            guard state.outstanding == 0 else {
                 return .broadcast(.available)
             }
-            _state.lifecycle = .closed
+            state.lifecycle = .closed
             return .broadcast(.shutdown)
         }
         perform(effect)
@@ -159,31 +123,10 @@ extension Thread.Semaphore {
 
     @usableFromInline
     func _wait() {
-        sync.lock()
-        defer { sync.unlock() }
-
-        if _state.lifecycle == .open {
-            sync.unlock()
-            _shutdown()
-            sync.lock()
+        _shutdown()
+        state.wait(condition: Condition.shutdown.ordinal) { state in
+            state.lifecycle == .closed ? () : nil
         }
-
-        while _state.lifecycle != .closed {
-            sync.wait(condition: Ordinal(UInt(Condition.shutdown.rawValue)))
-        }
-    }
-}
-
-extension Thread.Semaphore {
-    @usableFromInline
-    func _close() -> Effect {
-        guard _state.lifecycle == .closing,
-            _state.outstanding == 0
-        else {
-            return .none
-        }
-        _state.lifecycle = .closed
-        return .broadcast(.shutdown)
     }
 }
 
@@ -195,12 +138,10 @@ extension Thread.Semaphore {
             return
 
         case .signal(let condition):
-
-            sync.signal(condition: Ordinal(UInt(condition.rawValue)))
+            state.signal(condition: condition.ordinal)
 
         case .broadcast(let condition):
-
-            sync.broadcast(condition: Ordinal(UInt(condition.rawValue)))
+            state.broadcast(condition: condition.ordinal)
         }
     }
 }
@@ -208,10 +149,10 @@ extension Thread.Semaphore {
 extension Thread.Semaphore {
 
     public var metrics: Metrics {
-        sync.lock()
-        defer { sync.unlock() }
-        var m = _state.metrics
-        m.waiters = _state.waiters
-        return m
+        state.synchronize { state in
+            var metrics = state.metrics
+            metrics.waiters = state.waiters
+            return metrics
+        }
     }
 }

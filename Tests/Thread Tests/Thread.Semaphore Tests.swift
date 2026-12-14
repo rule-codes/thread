@@ -188,6 +188,7 @@ extension `Thread.Semaphore Tests`.Test {
 
             #expect(result == nil)
             #expect(semaphore.metrics.timeouts == 1)
+            #expect(semaphore.metrics.waiters == 0)
 
             released.open()
             try t1.join()

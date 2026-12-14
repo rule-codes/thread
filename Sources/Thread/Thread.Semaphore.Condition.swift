@@ -5,3 +5,9 @@ extension Thread.Semaphore {
         case shutdown = 1
     }
 }
+
+extension Thread.Semaphore.Condition {
+    var ordinal: Ordinal {
+        Ordinal(UInt(rawValue))
+    }
+}

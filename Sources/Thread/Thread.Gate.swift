@@ -1,10 +1,9 @@
 extension Thread {
 
-    // swift-linter:disable:next unchecked sendable without reason
-    // REASON: _isOpen is read and written only while sync is locked; sync is a let.
-    public final class Gate: @unchecked Sendable {
-        private var _isOpen: Bool = false
-        private let sync = Synchronizer.Blocking<1>()
+    public final class Gate: Sendable {
+        // swift-linter:disable:next lock without reason
+        // REASON: wait() parks the calling thread until open() is called, and only a blocking synchronizer's condition can park a thread; a Mutex has no condition to wait on, and an actor cannot be awaited from a thread that must block.
+        private let state = Synchronizer.Owning<1, Bool>(false)
 
         public init() {}
     }
@@ -13,36 +12,25 @@ extension Thread {
 extension Thread.Gate {
 
     public func open() {
-        let didOpen = sync.synchronize {
-            guard !_isOpen else { return false }
-            _isOpen = true
+        let didOpen = state.synchronize { isOpen in
+            guard !isOpen else { return false }
+            isOpen = true
             return true
         }
         if didOpen {
-            sync.broadcast(condition: Ordinal(UInt(0)))
+            state.broadcast()
         }
     }
 
     public func wait() {
-        sync.lock()
-        defer { sync.unlock() }
-        while !_isOpen {
-            sync.wait(condition: Ordinal(UInt(0)))
-        }
+        state.wait { isOpen in isOpen ? () : nil }
     }
 
     public func wait(timeout: Swift.Duration) -> Bool {
-        sync.lock()
-        defer { sync.unlock() }
-        while !_isOpen {
-            if !sync.wait(condition: .zero, timeout: timeout) {
-                return _isOpen
-            }
-        }
-        return true
+        state.wait(until: .after(timeout, from: Clock.Continuous.now)) { isOpen in isOpen ? true : nil } ?? false
     }
 
     public var isOpen: Bool {
-        sync.synchronize { _isOpen }
+        state.synchronize { $0 }
     }
 }

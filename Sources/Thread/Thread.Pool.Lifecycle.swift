@@ -2,14 +2,11 @@ internal import Synchronizer
 
 extension Thread.Pool {
 
-    // swift-linter:disable:next unchecked sendable without reason
-    // REASON: count, open and deliveries are read and written only between sync.lock() and sync.unlock(); maximum and sync are let.
-    @usableFromInline final class Lifecycle: @unchecked Sendable {
-        private let sync = Synchronizer.Blocking<1>()
+    @usableFromInline final class Lifecycle: Sendable {
+        // swift-linter:disable:next lock without reason
+        // REASON: wait() parks the thread that shuts the pool down until the count of running operations is zero, and only a blocking synchronizer's condition can park a thread; a Mutex has no condition to wait on.
+        private let state = Synchronizer.Owning<1, State>(State())
         private let maximum: Int
-        private var open = true
-        private var count = 0
-        private var deliveries: [ObjectIdentifier: CheckedContinuation<Thread.Pool.Error?, Never>] = [:]
 
         init(maximum: Int) {
             self.maximum = maximum
@@ -20,21 +17,11 @@ extension Thread.Pool {
 extension Thread.Pool.Lifecycle {
 
     func reserve() throws(Thread.Pool.Error) {
-        let failure: Thread.Pool.Error?
-
-        sync.lock()
-        if !open {
-            failure = .shutdown
-        } else if count == maximum {
-            failure = .capacity
-        } else {
-            count += 1
-            failure = nil
-        }
-        sync.unlock()
-
-        if let failure {
-            throw failure
+        let maximum = self.maximum
+        try state.synchronize { (state: inout State) throws(Thread.Pool.Error) in
+            guard state.open else { throw .shutdown }
+            guard state.count < maximum else { throw .capacity }
+            state.count += 1
         }
     }
 
@@ -42,59 +29,45 @@ extension Thread.Pool.Lifecycle {
         _ id: ObjectIdentifier,
         continuation: CheckedContinuation<Thread.Pool.Error?, Never>
     ) -> Bool {
-        sync.lock()
-        guard open else {
-            sync.unlock()
-            return false
+        state.synchronize { state in
+            guard state.open else { return false }
+            precondition(state.deliveries[id] == nil, "Thread-pool delivery identity reused")
+            state.deliveries[id] = continuation
+            return true
         }
-        precondition(deliveries[id] == nil, "Thread-pool delivery identity reused")
-        deliveries[id] = continuation
-        sync.unlock()
-        return true
     }
 
     func admit(_ id: ObjectIdentifier) -> Bool {
-        sync.lock()
-        let admitted = open && deliveries[id] != nil
-        sync.unlock()
-        return admitted
+        state.synchronize { state in state.open && state.deliveries[id] != nil }
     }
 
     func resolve(
         _ id: ObjectIdentifier
     ) -> CheckedContinuation<Thread.Pool.Error?, Never>? {
-        sync.lock()
-        let continuation = deliveries.removeValue(forKey: id)
-        sync.unlock()
-        return continuation
+        state.synchronize { state in state.deliveries.removeValue(forKey: id) }
     }
 
     func release() {
-        sync.lock()
-        count -= 1
-        precondition(count >= 0, "Thread-pool releases outnumber reservations")
-        let idle = count == 0
-        sync.unlock()
-
+        let idle = state.synchronize { state in
+            state.count -= 1
+            precondition(state.count >= 0, "Thread-pool releases outnumber reservations")
+            return state.count == 0
+        }
         if idle {
-            sync.broadcast(condition: Ordinal(UInt(0)))
+            state.broadcast()
         }
     }
 
     func close() -> [CheckedContinuation<Thread.Pool.Error?, Never>] {
-        sync.lock()
-        open = false
-        let continuations = Array(deliveries.values)
-        deliveries.removeAll(keepingCapacity: true)
-        sync.unlock()
-        return continuations
+        state.synchronize { state in
+            state.open = false
+            let continuations = Array(state.deliveries.values)
+            state.deliveries.removeAll(keepingCapacity: true)
+            return continuations
+        }
     }
 
     func wait() {
-        sync.lock()
-        defer { sync.unlock() }
-        while count != 0 {
-            sync.wait(condition: Ordinal(UInt(0)))
-        }
+        state.wait { state in state.count == 0 ? () : nil }
     }
 }
