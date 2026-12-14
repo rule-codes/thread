@@ -12,17 +12,17 @@
 
         extension IO where Capabilities == Basic.Capabilities {
 
-            static func events(on actor: Kernel.Event.Actor) -> IO<Basic.Capabilities> {
+            static func events(on actor: POSIX.Kernel.Event.Actor) -> IO<Basic.Capabilities> {
                 let capabilities = Basic.Capabilities(
                     read: { fd, buf throws(Basic.Error) -> Cardinal in
-                        do throws(Kernel.Event.Failure) {
+                        do throws(POSIX.Kernel.Event.Failure) {
                             return try await actor.read(from: fd, into: &buf)
                         } catch {
                             throw Basic.Error(error)
                         }
                     },
                     write: { fd, buf throws(Basic.Error) -> Cardinal in
-                        do throws(Kernel.Event.Failure) {
+                        do throws(POSIX.Kernel.Event.Failure) {
                             return try await actor.write(to: fd, from: buf)
                         } catch {
                             throw Basic.Error(error)
@@ -32,7 +32,7 @@
                         await actor.close(consume fd)
                     },
                     ready: { fd, interest throws(Basic.Error) in
-                        do throws(Kernel.Event.Failure) {
+                        do throws(POSIX.Kernel.Event.Failure) {
                             try await actor.ready(from: fd, interest: interest)
                         } catch {
                             throw Basic.Error(error)
@@ -48,8 +48,8 @@
                 return IO(capabilities: capabilities, runner: runner)
             }
 
-            static func events() throws(Kernel.Event.Failure) -> IO<Basic.Capabilities> {
-                events(on: try Kernel.Event.Actor.shared())
+            static func events() throws(POSIX.Kernel.Event.Failure) -> IO<Basic.Capabilities> {
+                events(on: try POSIX.Kernel.Event.Actor.shared())
             }
         }
 

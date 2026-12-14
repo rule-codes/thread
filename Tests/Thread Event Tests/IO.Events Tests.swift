@@ -10,7 +10,7 @@
         import Span
         import Testing
 
-        extension Kernel.Event.Actor {
+        extension POSIX.Kernel.Event.Actor {
             @Suite(
 
                 .disabled(
@@ -21,14 +21,14 @@
             struct `Test` {}
         }
 
-        extension Kernel.Event.Actor.Test {
+        extension POSIX.Kernel.Event.Actor.Test {
             @Test
             func `pipe round-trip: write then read returns the bytes written`() async throws {
-                let actor = try Kernel.Event.Actor()
+                let actor = try POSIX.Kernel.Event.Actor()
                 let io = IO.events(on: actor)
 
-                let pipe = try Kernel.Pipe.pipe()
-                try Kernel.File.Control.set(pipe.read, blocking: .disabled)
+                let pipe = try POSIX.Kernel.Pipe.pipe()
+                try POSIX.Kernel.File.Control.set(pipe.read, blocking: .disabled)
 
                 let payload: [UInt8] = [0xDE, 0xAD, 0xBE, 0xEF]
 
@@ -57,27 +57,27 @@
             }
         }
 
-        extension Kernel.Event.Actor.Test {
+        extension POSIX.Kernel.Event.Actor.Test {
             @Test
             func `ready on a pipe write-end returns immediately when writable`() async throws {
-                let actor = try Kernel.Event.Actor()
+                let actor = try POSIX.Kernel.Event.Actor()
                 let io = IO.events(on: actor)
 
-                let pipe = try Kernel.Pipe.pipe()
-                try Kernel.File.Control.set(pipe.read, blocking: .disabled)
-                try Kernel.File.Control.set(pipe.write, blocking: .disabled)
+                let pipe = try POSIX.Kernel.Pipe.pipe()
+                try POSIX.Kernel.File.Control.set(pipe.read, blocking: .disabled)
+                try POSIX.Kernel.File.Control.set(pipe.write, blocking: .disabled)
 
                 try await io.ready(from: pipe.write, interest: .write)
             }
 
             @Test
             func `ready then write+read composes: explicit readiness before syscall`() async throws {
-                let actor = try Kernel.Event.Actor()
+                let actor = try POSIX.Kernel.Event.Actor()
                 let io = IO.events(on: actor)
 
-                let pipe = try Kernel.Pipe.pipe()
-                try Kernel.File.Control.set(pipe.read, blocking: .disabled)
-                try Kernel.File.Control.set(pipe.write, blocking: .disabled)
+                let pipe = try POSIX.Kernel.Pipe.pipe()
+                try POSIX.Kernel.File.Control.set(pipe.read, blocking: .disabled)
+                try POSIX.Kernel.File.Control.set(pipe.write, blocking: .disabled)
 
                 try await io.ready(from: pipe.write, interest: .write)
 
@@ -107,10 +107,10 @@
             }
         }
 
-        extension Kernel.Event.Actor.Test {
+        extension POSIX.Kernel.Event.Actor.Test {
             @Test
             func `IO.events witness carries a non-default unownedExecutor`() async throws {
-                let actor = try Kernel.Event.Actor()
+                let actor = try POSIX.Kernel.Event.Actor()
                 let io = IO.events(on: actor)
 
                 _ = unsafe io.unownedExecutor
@@ -118,7 +118,7 @@
 
             @Test
             func `two IO.events witnesses from the same Events share a reactor thread`() async throws {
-                let actor = try Kernel.Event.Actor()
+                let actor = try POSIX.Kernel.Event.Actor()
                 let ioA = IO.events(on: actor)
                 let ioB = IO.events(on: actor)
 

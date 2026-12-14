@@ -8,14 +8,14 @@ extension Thread {
         public let hops = Executor::Executor.Hop.Count()
 
         let loop: Loop
-        private var threadHandle: Kernel.Thread.Handle?
+        private var threadHandle: POSIX.Kernel.Thread.Handle?
 
         public init(mode: Mode = .serial, override: Override = .ignored) {
             let loop = Loop(mode: mode, followsOverride: override == .tracked)
             self.loop = loop
             self.threadHandle = nil
             loop.executor = self
-            self.threadHandle = unsafe Kernel.Thread.trap(
+            self.threadHandle = unsafe POSIX.Kernel.Thread.trap(
                 Ownership.Retained<Thread.Executor.Loop>(loop)
             ) { retained in
                 retained.consume().run()
@@ -29,7 +29,7 @@ extension Thread {
             #if os(Windows)
                 handle.detach()
             #else
-                do throws(Kernel.Thread.Error) {
+                do throws(POSIX.Kernel.Thread.Error) {
                     try handle.detach()
                 } catch {
                 }
@@ -131,7 +131,7 @@ extension Thread.Executor {
 extension Thread.Executor {
 
     public func shutdown() {
-        var taken: Kernel.Thread.Handle? = nil
+        var taken: POSIX.Kernel.Thread.Handle? = nil
         loop.inbox.wait.withLock { taken = threadHandle.take() }
         guard let handle = taken else { return }
 
@@ -142,14 +142,14 @@ extension Thread.Executor {
             #if os(Windows)
                 handle.detach()
             #else
-                do throws(Kernel.Thread.Error) {
+                do throws(POSIX.Kernel.Thread.Error) {
                     try handle.detach()
                 } catch {
                 }
             #endif
         } else {
 
-            do throws(Kernel.Thread.Error) {
+            do throws(POSIX.Kernel.Thread.Error) {
                 try handle.join()
             } catch {
             }

@@ -12,17 +12,17 @@ extension Thread.Executor.Stealing {
     // swift-linter:disable:next unchecked sendable without reason
     // REASON: the deques, the owner's handles, served, schedules and rngState are used only on the worker's own thread; the thieves are lock-free and Sendable; handle is written by start(crew:) and taken once at the end; exited is atomic.
     package final class Worker: @unchecked Sendable {
-        let id: Index<Kernel.Thread>
+        let id: Index<POSIX.Kernel.Thread>
         let deques: InlineArray<5, Queue::Queue<UnownedJob>.DoubleEnded.Stealing>
         let thieves: InlineArray<5, Queue::Queue<UnownedJob>.DoubleEnded.Stealing.Thief>
         let exited: CPU.Atomic.Flag
 
-        private var handle: Kernel.Thread.Handle?
+        private var handle: POSIX.Kernel.Thread.Handle?
         private var served: InlineArray<5, Int>
         private var rngState: UInt32
         private var schedules: Thread.Executor.Timed.Schedules
 
-        init(id: Index<Kernel.Thread>, count: Thread.Executor.Timed.Count) {
+        init(id: Index<POSIX.Kernel.Thread>, count: Thread.Executor.Timed.Count) {
             self.id = id
             let deques = InlineArray<5, Queue::Queue<UnownedJob>.DoubleEnded.Stealing> { _ in
                 Queue::Queue<UnownedJob>.DoubleEnded.Stealing(capacity: Index<UnownedJob>.Count(1024))
@@ -105,7 +105,7 @@ extension Thread.Executor.Stealing.Worker {
 extension Thread.Executor.Stealing.Worker {
     func start(crew: Thread.Executor.Stealing.Crew) {
         let id = self.id
-        self.handle = unsafe Kernel.Thread.trap(
+        self.handle = unsafe POSIX.Kernel.Thread.trap(
             Ownership.Retained<Thread.Executor.Stealing.Crew>(crew)
         ) { retained in
             let crew = retained.consume()
@@ -113,7 +113,7 @@ extension Thread.Executor.Stealing.Worker {
         }
     }
 
-    func join() throws(Kernel.Thread.Error) {
+    func join() throws(POSIX.Kernel.Thread.Error) {
         try handle.take()?.join()
     }
 
@@ -121,7 +121,7 @@ extension Thread.Executor.Stealing.Worker {
         #if os(Windows)
             handle.take()?.detach()
         #else
-            do throws(Kernel.Thread.Error) {
+            do throws(POSIX.Kernel.Thread.Error) {
                 try handle.take()?.detach()
             } catch {
             }
@@ -164,8 +164,8 @@ extension Thread.Executor.Stealing.Worker {
         var contended = true
         while contended {
             contended = false
-            var victim = Index<Kernel.Thread>(Ordinal(UInt(nextRandom()))) % count
-            var visited = Index<Kernel.Thread>.zero
+            var victim = Index<POSIX.Kernel.Thread>(Ordinal(UInt(nextRandom()))) % count
+            var visited = Index<POSIX.Kernel.Thread>.zero
             while visited < count {
                 if victim != id, let job = crew.workers[victim].steal(contended: &contended) {
                     return job

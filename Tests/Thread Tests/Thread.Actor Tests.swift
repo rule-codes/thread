@@ -73,7 +73,7 @@ extension Thread.Actor.Test {
         let executor = Thread.Executor()
         let actor = Thread.Actor(executor: executor)
         #expect(executor.hold())
-        let ending = try Kernel.Thread.spawn { executor.shutdown() }
+        let ending = try POSIX.Kernel.Thread.spawn { executor.shutdown() }
         await Thread.Executor.Test.Order.until { executor.runtime == .draining }
         #expect(executor.hold() == false)
         let value = await Task(executorPreference: executor) { executor.isIsolatingCurrentContext() }.value

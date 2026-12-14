@@ -2,10 +2,10 @@
     #if !os(Windows)
         public import Kernel
 
-        extension Kernel.Event.Actor {
+        extension POSIX.Kernel.Event.Actor {
 
             public struct Registration: ~Copyable, Sendable {
-                public let id: Kernel.Event.ID
+                public let id: POSIX.Kernel.Event.ID
             }
         }
 

@@ -8,7 +8,7 @@ extension Thread {
         private var released: Bool = false
         private let sync = Synchronizer.Blocking<1>()
 
-        public init(count: Kernel.Thread.Count) {
+        public init(count: POSIX.Kernel.Thread.Count) {
             precondition(count >= .one, "Barrier count must be at least 1")
             self.target = Int(clamping: count.cardinal)
         }

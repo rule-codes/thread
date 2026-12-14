@@ -3,11 +3,11 @@
     extension Thread.Executor.Polling {
 
         struct Alarm {
-            let id: Kernel.Event.ID?
+            let id: POSIX.Kernel.Event.ID?
             var armed: Clock.Continuous.Instant?
 
-            init(source: borrowing Kernel.Event.Source) {
-                do throws(Kernel.Event.Driver.Error) {
+            init(source: borrowing POSIX.Kernel.Event.Source) {
+                do throws(POSIX.Kernel.Event.Driver.Error) {
                     self.id = try source.timer()
                 } catch {
                     self.id = nil
@@ -21,7 +21,7 @@
 
         mutating func deadline(
             for schedules: borrowing Thread.Executor.Timed.Schedules,
-            on source: borrowing Kernel.Event.Source
+            on source: borrowing POSIX.Kernel.Event.Source
         ) -> Clock.Continuous.Deadline? {
             let continuous = schedules.continuousWake
             let suspending = schedules.suspendingWake
@@ -33,7 +33,7 @@
                 }
             }
             if continuous != armed {
-                do throws(Kernel.Event.Driver.Error) {
+                do throws(POSIX.Kernel.Event.Driver.Error) {
                     if let continuous {
                         try source.arm(id: id, at: continuous)
                     } else {
@@ -48,7 +48,7 @@
             return suspending.map { .at($0) }
         }
 
-        mutating func remove(from events: inout [Kernel.Event], count: Cardinal) -> Cardinal {
+        mutating func remove(from events: inout [POSIX.Kernel.Event], count: Cardinal) -> Cardinal {
             guard let id else { return count }
             var kept = 0
             for position in 0..<Int(clamping: count) where events[position].id != id {
@@ -59,9 +59,9 @@
             return Cardinal(UInt(kept))
         }
 
-        func remove(from source: borrowing Kernel.Event.Source) {
+        func remove(from source: borrowing POSIX.Kernel.Event.Source) {
             guard let id else { return }
-            do throws(Kernel.Event.Driver.Error) {
+            do throws(POSIX.Kernel.Event.Driver.Error) {
                 try source.deregister(id: id)
             } catch {
             }

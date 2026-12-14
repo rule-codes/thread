@@ -10,20 +10,20 @@
         @testable import Thread_Event
         @testable import Thread_Completion
 
-        extension Kernel.Event.Actor.State {
+        extension POSIX.Kernel.Event.Actor.State {
             @Suite
             struct `Test` {
                 @Suite struct `Unit` {}
             }
         }
 
-        extension Kernel.Event.Actor.State.Test.Unit {
+        extension POSIX.Kernel.Event.Actor.State.Test.Unit {
 
             @Test
             func `a tick of a running state goes on`() {
                 let outcome = Thread.Executor.Polling.Outcome(
-                    state: Kernel.Event.Actor.State(),
-                    poll: { (body: (Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) in body(Span()) }
+                    state: POSIX.Kernel.Event.Actor.State(),
+                    poll: { (body: (Span<POSIX.Kernel.Event>) -> Void) throws(POSIX.Kernel.Event.Driver.Error) in body(Span()) }
                 )
                 guard case .continue = outcome else {
                     Issue.record("a running state halted its executor")
@@ -33,11 +33,11 @@
 
             @Test
             func `a tick after cleanup puts the executor at rest`() {
-                let state = Kernel.Event.Actor.State()
+                let state = POSIX.Kernel.Event.Actor.State()
                 state.cleanup()
                 let outcome = Thread.Executor.Polling.Outcome(
                     state: state,
-                    poll: { (body: (Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) in body(Span()) }
+                    poll: { (body: (Span<POSIX.Kernel.Event>) -> Void) throws(POSIX.Kernel.Event.Driver.Error) in body(Span()) }
                 )
                 guard case .rest = outcome else {
                     Issue.record("a state that shut down kept its executor polling or ended it")
@@ -47,11 +47,11 @@
 
             @Test
             func `a fatal poll error shuts the state down and puts the executor at rest`() {
-                let state = Kernel.Event.Actor.State()
-                state.registrations[Kernel.Event.ID(UInt(7))] = Kernel.Event.Actor.Pending()
+                let state = POSIX.Kernel.Event.Actor.State()
+                state.registrations[POSIX.Kernel.Event.ID(UInt(7))] = POSIX.Kernel.Event.Actor.Pending()
                 let outcome = Thread.Executor.Polling.Outcome(
                     state: state,
-                    poll: { (_: (Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) in
+                    poll: { (_: (Span<POSIX.Kernel.Event>) -> Void) throws(POSIX.Kernel.Event.Driver.Error) in
                         throw .invalidDescriptor
                     }
                 )

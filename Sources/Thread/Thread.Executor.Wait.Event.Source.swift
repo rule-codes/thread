@@ -6,12 +6,12 @@
 
         @frozen public struct Source: ~Copyable {
             @usableFromInline
-            internal var _source: Kernel.Event.Source
+            internal var _source: POSIX.Kernel.Event.Source
 
-            public let wakeup: Kernel.Wakeup.Channel
+            public let wakeup: POSIX.Kernel.Wakeup.Channel
 
             @inlinable
-            public init(source: consuming Kernel.Event.Source) {
+            public init(source: consuming POSIX.Kernel.Event.Source) {
                 self.wakeup = source.wakeup
                 self._source = consume source
             }
@@ -27,13 +27,13 @@
         @inlinable
         public mutating func wait(
             deadline: Clock.Continuous.Deadline?,
-            into buffer: inout [Kernel.Event]
-        ) throws(Kernel.Event.Driver.Error) -> Cardinal {
+            into buffer: inout [POSIX.Kernel.Event]
+        ) throws(POSIX.Kernel.Event.Driver.Error) -> Cardinal {
             try _source.poll(deadline: deadline, into: &buffer)
         }
 
         @inlinable
-        public var source: Kernel.Event.Source {
+        public var source: POSIX.Kernel.Event.Source {
             _read { yield _source }
             _modify { yield &_source }
         }

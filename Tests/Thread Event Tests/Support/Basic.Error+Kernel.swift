@@ -9,7 +9,7 @@
 
     extension Basic.Error {
 
-        package init(_ error: Kernel.IO.Read.Error) {
+        package init(_ error: POSIX.Kernel.IO.Read.Error) {
             let brokenPipe: Error::Error.Code
             #if os(Windows)
                 brokenPipe = .Windows.ERROR_BROKEN_PIPE
@@ -22,7 +22,7 @@
 
     extension Basic.Error {
 
-        package init(_ error: Kernel.IO.Write.Error) {
+        package init(_ error: POSIX.Kernel.IO.Write.Error) {
             let brokenPipe: Error::Error.Code
             #if os(Windows)
                 brokenPipe = .Windows.ERROR_BROKEN_PIPE

@@ -14,7 +14,7 @@ extension Thread.Executor {
         public let hops = Executor::Executor.Hop.Count()
 
         let crew: Crew
-        public let count: Kernel.Thread.Count
+        public let count: POSIX.Kernel.Thread.Count
 
         public init(_ options: Options = .init()) {
             self.count = options.count
@@ -141,7 +141,7 @@ extension Thread.Executor.Stealing {
         crew.end()
         for worker in crew.workers {
 
-            do throws(Kernel.Thread.Error) {
+            do throws(POSIX.Kernel.Thread.Error) {
                 try worker.join()
             } catch {
             }

@@ -18,15 +18,15 @@ let package = Package(
         .library(name: "Thread Factory", targets: ["Thread Factory"]),
     ],
     traits: [
-        .trait(name: "Lease", description: "Thread Lease: Kernel.Lease, a region of bytes that goes back where it came from, over Pool and Memory"),
+        .trait(name: "Lease", description: "Thread Lease: POSIX.Kernel.Lease, a region of bytes that goes back where it came from, over Pool and Memory"),
         .trait(
             name: "Event",
-            description: "Thread Event: Kernel.Event.Actor, the actor of the event loop Thread.Executor.Polling (kqueue, epoll), over IO and Async Channel",
+            description: "Thread Event: POSIX.Kernel.Event.Actor, the actor of the event loop Thread.Executor.Polling (kqueue, epoll), over IO and Async Channel",
             enabledTraits: ["Lease"]
         ),
         .trait(
             name: "Completion",
-            description: "Thread Completion: Kernel.Completion.Actor, the actor of the completion loop Thread.Executor.Completion (io_uring), over IO, Buffer and Dictionary",
+            description: "Thread Completion: POSIX.Kernel.Completion.Actor, the actor of the completion loop Thread.Executor.Completion (io_uring), over IO, Buffer and Dictionary",
             enabledTraits: ["Lease"]
         ),
     ],

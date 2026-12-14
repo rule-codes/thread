@@ -19,9 +19,9 @@ extension Thread.Pool.Test {
     struct Failure: Swift.Error, Equatable {}
 
     struct Resource: ~Copyable {
-        let census: Kernel.Thread.Test.Harness<Int>
+        let census: POSIX.Kernel.Thread.Test.Harness<Int>
 
-        init(_ census: Kernel.Thread.Test.Harness<Int>) {
+        init(_ census: POSIX.Kernel.Thread.Test.Harness<Int>) {
             self.census = census
         }
 
@@ -131,7 +131,7 @@ extension Thread.Pool.Test.`Edge Case` {
         let started = Thread.Gate()
         let release = Thread.Gate()
         let finished = Thread.Gate()
-        let census = Kernel.Thread.Test.Harness(0)
+        let census = POSIX.Kernel.Thread.Test.Harness(0)
 
         let request = Task { () -> Thread.Pool.Error? in
             defer { finished.open() }
@@ -443,7 +443,7 @@ extension Thread.Pool.Test.Integration {
     @Test
     func `run transfers a move-only result`() async throws(Thread.Pool.Error) {
         let pool = Thread.Pool(.init(workers: .init(1)))
-        let census = Kernel.Thread.Test.Harness(0)
+        let census = POSIX.Kernel.Thread.Test.Harness(0)
 
         do {
             let resource = try await pool.run {
@@ -462,7 +462,7 @@ extension Thread.Pool.Test.Integration {
         Thread.Pool.Error, Thread.Pool.Test.Failure
     >) {
         let pool = Thread.Pool(.init(workers: .init(1)))
-        let census = Kernel.Thread.Test.Harness(0)
+        let census = POSIX.Kernel.Thread.Test.Harness(0)
 
         do {
             let resource = try await pool.run {

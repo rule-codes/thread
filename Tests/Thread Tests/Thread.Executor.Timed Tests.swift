@@ -68,7 +68,7 @@ extension `Thread.Executor.Timed Tests` {
             let executor = Thread.Executor()
             let other = Thread.Executor()
             defer { other.shutdown() }
-            let ran = Kernel.Thread.Test.Box(false)
+            let ran = POSIX.Kernel.Thread.Test.Box(false)
             let hand = Thread.Executor.Test.Hand(then: other) { job in
                 executor.enqueue(ExecutorJob(job), after: .seconds(30), clock: ContinuousClock())
             }
@@ -101,7 +101,7 @@ extension `Thread.Executor.Timed Tests` {
         @Test
         func `Cooperative runs no timed job before its deadline, and two whose tolerances overlap in one wake`() async throws {
             let cooperative = Thread.Executor.Cooperative()
-            let running = try Kernel.Thread.spawn { cooperative.run() }
+            let running = try POSIX.Kernel.Thread.spawn { cooperative.run() }
             let ran = await Thread.Executor.Test.Timed.run(on: cooperative) { job, delay, tolerance in
                 cooperative.enqueue(ExecutorJob(job), after: delay, tolerance: tolerance, clock: ContinuousClock())
             }
@@ -120,7 +120,7 @@ extension `Thread.Executor.Timed Tests` {
 
                 await #expect(processExitsWith: .success) {
                     let main = Thread.Executor.Main.shared
-                    let running = try Kernel.Thread.spawn { main.run() }
+                    let running = try POSIX.Kernel.Thread.spawn { main.run() }
                     let ran = await Thread.Executor.Test.Timed.run(on: main) { job, delay, tolerance in
                         main.enqueue(ExecutorJob(job), after: delay, tolerance: tolerance, clock: ContinuousClock())
                     }
@@ -135,7 +135,7 @@ extension `Thread.Executor.Timed Tests` {
         #if !os(Windows)
             @Test
             func `Polling runs no timed job before its deadline, and two whose tolerances overlap in one wake`() async throws {
-                let executor = Thread.Executor.Polling(source: try Kernel.Event.Source.platform()) { events in
+                let executor = Thread.Executor.Polling(source: try POSIX.Kernel.Event.Source.platform()) { events in
                     do { try events { _ in } } catch {}
                     return .continue
                 }
@@ -156,9 +156,9 @@ extension `Thread.Executor.Timed Tests` {
 
             @Test
             func `Completion runs no timed job before its deadline, and two whose tolerances overlap in one wake`() async {
-                let kernel: Kernel.Completion
+                let kernel: POSIX.Kernel.Completion
                 do {
-                    kernel = try Kernel.Completion.platform()
+                    kernel = try POSIX.Kernel.Completion.platform()
                 } catch {
                     kernel = Thread.Executor.Completion.Test.timedKernel()
                 }

@@ -20,11 +20,11 @@
         @Test
         func `broken pipe kernel errors map to the domain error`() {
             #if os(Windows)
-                let read: Kernel.IO.Read.Error = .platform(.init(code: .Windows.ERROR_BROKEN_PIPE))
-                let write: Kernel.IO.Write.Error = .platform(.init(code: .Windows.ERROR_BROKEN_PIPE))
+                let read: Windows.Kernel.IO.Read.Error = .platform(.init(code: .Windows.ERROR_BROKEN_PIPE))
+                let write: Windows.Kernel.IO.Write.Error = .platform(.init(code: .Windows.ERROR_BROKEN_PIPE))
             #else
-                let read: Kernel.IO.Read.Error = .platform(.init(code: .EPIPE))
-                let write: Kernel.IO.Write.Error = .platform(.init(code: .EPIPE))
+                let read: POSIX.Kernel.IO.Read.Error = .platform(.init(code: .EPIPE))
+                let write: POSIX.Kernel.IO.Write.Error = .platform(.init(code: .EPIPE))
             #endif
 
             #expect(Basic.Error(read) == .brokenPipe)

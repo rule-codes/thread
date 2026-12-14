@@ -27,10 +27,10 @@
         @Test
         func `IO.default() round-trips bytes through a pipe`() async throws {
             let io = IO.default()
-            let pipe = try Kernel.Pipe.pipe()
+            let pipe = try POSIX.Kernel.Pipe.pipe()
 
             #if !os(Windows)
-                try Kernel.File.Control.set(pipe.read, blocking: .disabled)
+                try POSIX.Kernel.File.Control.set(pipe.read, blocking: .disabled)
             #endif
 
             let payload: [UInt8] = [0xDE, 0xAD, 0xBE, 0xEF]

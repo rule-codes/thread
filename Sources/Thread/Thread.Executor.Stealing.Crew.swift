@@ -10,9 +10,9 @@ extension Thread.Executor.Stealing {
         let inbox: Executor.Job.Inbox
         let timed: Thread.Executor.Timed.Inbox
         let tally: Thread.Executor.Timed.Count
-        let local: Kernel.Thread.Local<Worker>
+        let local: POSIX.Kernel.Thread.Local<Worker>
         let shutdown: CPU.Atomic.Flag
-        let count: Kernel.Thread.Count
+        let count: POSIX.Kernel.Thread.Count
         let followsOverride: Bool
 
         private let sleepers: CPU.Cache.Padded<Atomic<Int>>
@@ -24,13 +24,13 @@ extension Thread.Executor.Stealing {
 
         unowned var pool: Thread.Executor.Stealing?
 
-        init(workers: [Worker], count: Kernel.Thread.Count, timed: Thread.Executor.Timed.Count, followsOverride: Bool) {
+        init(workers: [Worker], count: POSIX.Kernel.Thread.Count, timed: Thread.Executor.Timed.Count, followsOverride: Bool) {
             self.workers = workers
             self.inbox = Executor.Job.Inbox()
             self.timed = .init()
             self.tally = timed
-            do throws(Kernel.Thread.Error) {
-                self.local = try Kernel.Thread.Local<Worker>()
+            do throws(POSIX.Kernel.Thread.Error) {
+                self.local = try POSIX.Kernel.Thread.Local<Worker>()
             } catch {
                 preconditionFailure("Thread.Executor.Stealing: no thread-local slot for its workers: \(error)")
             }

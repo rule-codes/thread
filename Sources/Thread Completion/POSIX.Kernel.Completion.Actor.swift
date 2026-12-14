@@ -11,7 +11,7 @@
         import Storage
         import Thread_Lease
 
-        extension Kernel.Completion {
+        extension POSIX.Kernel.Completion {
 
             public actor Actor {
 
@@ -20,15 +20,15 @@
                 let state: State
 
                 public init(
-                    maxCompletionsPerPoll: Kernel.Completion.Event.Count = 256
-                ) throws(Kernel.Completion.Error) {
-                    let kernel: Kernel.Completion = try Kernel.Completion.platform()
+                    maxCompletionsPerPoll: POSIX.Kernel.Completion.Event.Count = 256
+                ) throws(POSIX.Kernel.Completion.Error) {
+                    let kernel: POSIX.Kernel.Completion = try POSIX.Kernel.Completion.platform()
                     self.init(kernel: consume kernel, maxCompletionsPerPoll: maxCompletionsPerPoll)
                 }
 
                 public init(
-                    kernel: consuming Kernel.Completion,
-                    maxCompletionsPerPoll: Kernel.Completion.Event.Count = 256
+                    kernel: consuming POSIX.Kernel.Completion,
+                    maxCompletionsPerPoll: POSIX.Kernel.Completion.Event.Count = 256
                 ) {
                     let state = State()
                     self.state = state
@@ -48,10 +48,10 @@
         extension Thread.Executor.Completion.Outcome {
 
             init(
-                state: Kernel.Completion.Actor.State,
-                poll: ((Span<Kernel.Completion.Event>) -> Void) throws(Kernel.Completion.Error) -> Void
+                state: POSIX.Kernel.Completion.Actor.State,
+                poll: ((Span<POSIX.Kernel.Completion.Event>) -> Void) throws(POSIX.Kernel.Completion.Error) -> Void
             ) {
-                do throws(Kernel.Completion.Error) {
+                do throws(POSIX.Kernel.Completion.Error) {
                     try poll { events in state.dispatch(events) }
                 } catch {
                 }
@@ -59,7 +59,7 @@
             }
         }
 
-        extension Kernel.Completion.Actor {
+        extension POSIX.Kernel.Completion.Actor {
 
             nonisolated public var unownedExecutor: UnownedSerialExecutor {
                 unsafe completion.asUnownedSerialExecutor()
@@ -74,45 +74,45 @@
             }
         }
 
-        extension Kernel.Completion.Actor {
+        extension POSIX.Kernel.Completion.Actor {
 
-            public static func shared() throws(Kernel.Completion.Error) -> Kernel.Completion.Actor {
+            public static func shared() throws(POSIX.Kernel.Completion.Error) -> POSIX.Kernel.Completion.Actor {
                 try _shared.get()
             }
 
-            private static let _shared: Result<Kernel.Completion.Actor, Kernel.Completion.Error> = {
-                do throws(Kernel.Completion.Error) {
-                    return .success(try Kernel.Completion.Actor())
+            private static let _shared: Result<POSIX.Kernel.Completion.Actor, POSIX.Kernel.Completion.Error> = {
+                do throws(POSIX.Kernel.Completion.Error) {
+                    return .success(try POSIX.Kernel.Completion.Actor())
                 } catch {
                     return .failure(error)
                 }
             }()
         }
 
-        extension Kernel.Completion.Actor {
+        extension POSIX.Kernel.Completion.Actor {
 
             private func submit(
-                _ entry: consuming Kernel.Completion.Entry
-            ) throws(Kernel.Completion.Error) {
+                _ entry: consuming POSIX.Kernel.Completion.Entry
+            ) throws(POSIX.Kernel.Completion.Error) {
                 let id = entry.id
-                let submission = Kernel.Completion.Submission(
+                let submission = POSIX.Kernel.Completion.Submission(
                     opcode: entry.opcode,
                     token: id,
                     bufferGroup: entry.group,
                     flags: entry.flags
                 )
 
-                var submitError: Kernel.Completion.Error? = nil
+                var submitError: POSIX.Kernel.Completion.Error? = nil
 
                 if let descriptor = entry.descriptor.take() {
-                    do throws(Kernel.Completion.Error) {
+                    do throws(POSIX.Kernel.Completion.Error) {
                         try completion.kernel.submit(submission, target: descriptor)
                     } catch let e {
                         submitError = e
                     }
                     entry.descriptor = consume descriptor
                 } else {
-                    do throws(Kernel.Completion.Error) {
+                    do throws(POSIX.Kernel.Completion.Error) {
                         try completion.kernel.submit(submission)
                     } catch let e {
                         submitError = e
@@ -128,22 +128,22 @@
             }
         }
 
-        extension Kernel.Completion.Actor {
+        extension POSIX.Kernel.Completion.Actor {
 
             public func submit<R>(
-                _ opcode: Kernel.Completion.Submission.Opcode,
-                descriptor: consuming Kernel.Descriptor? = nil,
-                group: Kernel.Completion.Buffer.Group = .none,
-                flags: Kernel.Completion.Submission.Options = [],
-                mapEvent: (Kernel.Completion.Event) throws(Kernel.Completion.Failure) -> R
-            ) async throws(Kernel.Completion.Failure) -> R {
+                _ opcode: POSIX.Kernel.Completion.Submission.Opcode,
+                descriptor: consuming POSIX.Kernel.Descriptor? = nil,
+                group: POSIX.Kernel.Completion.Buffer.Group = .none,
+                flags: POSIX.Kernel.Completion.Submission.Options = [],
+                mapEvent: (POSIX.Kernel.Completion.Event) throws(POSIX.Kernel.Completion.Failure) -> R
+            ) async throws(POSIX.Kernel.Completion.Failure) -> R {
                 let id = state.token()
-                var submitError: Kernel.Completion.Error? = nil
+                var submitError: POSIX.Kernel.Completion.Error? = nil
 
-                let event: Kernel.Completion.Event? = await withTaskCancellationHandler {
+                let event: POSIX.Kernel.Completion.Event? = await withTaskCancellationHandler {
                     await unsafe withUnsafeContinuation {
-                        (continuation: UnsafeContinuation<Kernel.Completion.Event?, Never>) in
-                        let entry = unsafe Kernel.Completion.Entry(
+                        (continuation: UnsafeContinuation<POSIX.Kernel.Completion.Event?, Never>) in
+                        let entry = unsafe POSIX.Kernel.Completion.Entry(
                             id: id,
                             opcode: opcode,
                             descriptor: descriptor.take(),
@@ -151,7 +151,7 @@
                             continuation: continuation,
                             flags: flags
                         )
-                        do throws(Kernel.Completion.Error) {
+                        do throws(POSIX.Kernel.Completion.Error) {
                             try self.submit(consume entry)
                         } catch {
                             submitError = error
@@ -170,18 +170,18 @@
                 return try mapEvent(event)
             }
 
-            private func cancel(_ target: Kernel.Completion.Token) async {
+            private func cancel(_ target: POSIX.Kernel.Completion.Token) async {
                 guard state.entries.modify(forKey: target, { $0.cancelled = true }) != nil else { return }
                 let id = state.token()
-                let _: Kernel.Completion.Event? = await unsafe withUnsafeContinuation {
-                    (continuation: UnsafeContinuation<Kernel.Completion.Event?, Never>) in
-                    let entry = unsafe Kernel.Completion.Entry(
+                let _: POSIX.Kernel.Completion.Event? = await unsafe withUnsafeContinuation {
+                    (continuation: UnsafeContinuation<POSIX.Kernel.Completion.Event?, Never>) in
+                    let entry = unsafe POSIX.Kernel.Completion.Entry(
                         id: id,
                         opcode: .cancel(target: target),
                         descriptor: nil,
                         continuation: continuation
                     )
-                    do throws(Kernel.Completion.Error) {
+                    do throws(POSIX.Kernel.Completion.Error) {
                         try self.submit(consume entry)
                     } catch {
                     }
@@ -189,10 +189,10 @@
             }
         }
 
-        extension Kernel.Completion.Actor {
+        extension POSIX.Kernel.Completion.Actor {
 
             public func pool(count: Memory.Pool.Count, size: Memory.Address.Count) {
-                state.reserve = Kernel.Lease.Reserve(count: count, size: size)
+                state.reserve = POSIX.Kernel.Lease.Reserve(count: count, size: size)
             }
 
             public func shutdown() async {
@@ -202,10 +202,10 @@
             }
 
             public func provide(
-                group: Kernel.Completion.Buffer.Group,
+                group: POSIX.Kernel.Completion.Buffer.Group,
                 count: Memory.Pool.Count,
                 size: Memory.Address.Count
-            ) throws(Kernel.Completion.Error) {
+            ) throws(POSIX.Kernel.Completion.Error) {
                 let supply = try completion.kernel.provide(group: group, count: count, size: size)
                 state.group = group
                 state.home.hold(supply)
@@ -214,28 +214,28 @@
             public func register(
                 slots count: Memory.Pool.Count,
                 size: Memory.Address.Count
-            ) throws(Kernel.Completion.Error) {
+            ) throws(POSIX.Kernel.Completion.Error) {
                 let slots = try completion.kernel.register(slots: count, size: size)
                 state.home.hold(slots)
             }
         }
 
-        extension Kernel.Completion.Actor {
+        extension POSIX.Kernel.Completion.Actor {
 
             public func lease(
                 minimum: Memory.Address.Count
-            ) async throws(Kernel.Lease.Error) -> Kernel.Lease {
+            ) async throws(POSIX.Kernel.Lease.Error) -> POSIX.Kernel.Lease {
                 guard let reserve = state.reserve else { throw .absent }
                 return try await reserve.lease(minimum: minimum)
             }
 
             public func lease(
                 slot minimum: Memory.Address.Count
-            ) throws(Kernel.Lease.Error) -> Kernel.Lease {
+            ) throws(POSIX.Kernel.Lease.Error) -> POSIX.Kernel.Lease {
                 let home = state.home
                 let (slot, address, capacity) = try home.slot(minimum: minimum)
                 // SAFETY: the address is the slot's own, in memory the home keeps while a lease holds the slot.
-                return unsafe Kernel.Lease(
+                return unsafe POSIX.Kernel.Lease(
                     origin: .registered(slot, home),
                     base: UnsafeMutableRawPointer(mutating: address.pointer),
                     capacity: capacity,
@@ -244,29 +244,29 @@
             }
 
             public func lease(
-                _ event: Kernel.Completion.Event
-            ) throws(Kernel.Lease.Error) -> Kernel.Lease? {
+                _ event: POSIX.Kernel.Completion.Event
+            ) throws(POSIX.Kernel.Lease.Error) -> POSIX.Kernel.Lease? {
                 try state.home.lease(event)
             }
         }
 
-        extension Kernel.Completion.Actor {
+        extension POSIX.Kernel.Completion.Actor {
 
             public func read(
-                into lease: inout Kernel.Lease,
-                from descriptor: consuming Kernel.Descriptor,
-                offset: Kernel.File.Offset? = nil
-            ) async throws(Kernel.Completion.Failure) -> Cardinal {
+                into lease: inout POSIX.Kernel.Lease,
+                from descriptor: consuming POSIX.Kernel.Descriptor,
+                offset: POSIX.Kernel.File.Offset? = nil
+            ) async throws(POSIX.Kernel.Completion.Failure) -> Cardinal {
                 let length = Memory.Address.Count(UInt(lease.capacity))
-                let opcode: Kernel.Completion.Submission.Opcode =
+                let opcode: POSIX.Kernel.Completion.Submission.Opcode =
                     if let slot = lease.slot {
                         .registered(.read(slot: slot, length: length, offset: offset))
                     } else {
                         unsafe .read(address: Memory.Address(lease.base), length: length, offset: offset)
                     }
                 let count = try await submit(opcode, descriptor: consume descriptor) {
-                    event throws(Kernel.Completion.Failure) in
-                    if let error = event.result.failure { throw Kernel.Completion.Failure(error) }
+                    event throws(POSIX.Kernel.Completion.Failure) in
+                    if let error = event.result.failure { throw POSIX.Kernel.Completion.Failure(error) }
                     guard let value = event.result.value else {
                         preconditionFailure("a completion without a failure carries a value")
                     }
@@ -277,20 +277,20 @@
             }
 
             public func write(
-                from lease: borrowing Kernel.Lease,
-                to descriptor: consuming Kernel.Descriptor,
-                offset: Kernel.File.Offset? = nil
-            ) async throws(Kernel.Completion.Failure) -> Cardinal {
+                from lease: borrowing POSIX.Kernel.Lease,
+                to descriptor: consuming POSIX.Kernel.Descriptor,
+                offset: POSIX.Kernel.File.Offset? = nil
+            ) async throws(POSIX.Kernel.Completion.Failure) -> Cardinal {
                 let length = Memory.Address.Count(UInt(lease.count))
-                let opcode: Kernel.Completion.Submission.Opcode =
+                let opcode: POSIX.Kernel.Completion.Submission.Opcode =
                     if let slot = lease.slot {
                         .registered(.write(slot: slot, length: length, offset: offset))
                     } else {
                         unsafe .write(address: Memory.Address(lease.base), length: length, offset: offset)
                     }
                 let count = try await submit(opcode, descriptor: consume descriptor) {
-                    event throws(Kernel.Completion.Failure) in
-                    if let error = event.result.failure { throw Kernel.Completion.Failure(error) }
+                    event throws(POSIX.Kernel.Completion.Failure) in
+                    if let error = event.result.failure { throw POSIX.Kernel.Completion.Failure(error) }
                     guard let value = event.result.value else {
                         preconditionFailure("a completion without a failure carries a value")
                     }
@@ -301,18 +301,18 @@
 
             #if os(Linux)
                 public func receive(
-                    from descriptor: consuming Kernel.Descriptor
-                ) async throws(Kernel.Completion.Failure) -> Kernel.Lease? {
+                    from descriptor: consuming POSIX.Kernel.Descriptor
+                ) async throws(POSIX.Kernel.Completion.Failure) -> POSIX.Kernel.Lease? {
                     let event = try await submit(
                         .receive(address: 0, length: 0),
                         descriptor: consume descriptor,
                         group: state.group,
                         flags: .bufferSelect
-                    ) { event throws(Kernel.Completion.Failure) in
-                        if let error = event.result.failure { throw Kernel.Completion.Failure(error) }
+                    ) { event throws(POSIX.Kernel.Completion.Failure) in
+                        if let error = event.result.failure { throw POSIX.Kernel.Completion.Failure(error) }
                         return event
                     }
-                    do throws(Kernel.Lease.Error) {
+                    do throws(POSIX.Kernel.Lease.Error) {
                         return try lease(event)
                     } catch {
                         switch error {

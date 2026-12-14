@@ -9,7 +9,7 @@
         import Thread_Completion
         import Testing
 
-        extension Kernel.Event {
+        extension POSIX.Kernel.Event {
             @Suite
             struct `Test` {
 

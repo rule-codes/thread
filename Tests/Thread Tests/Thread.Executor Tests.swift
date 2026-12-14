@@ -87,10 +87,10 @@ extension Thread.Executor.Test.`Edge Case` {
             var job1Running = false
             var releaseJob1 = false
         }
-        let harness = Kernel.Thread.Test.Harness(State())
+        let harness = POSIX.Kernel.Thread.Test.Harness(State())
         let executor = Thread.Executor()
-        let activeJobs = Kernel.Thread.Test.Box<Int>(0)
-        let concurrentExecutionDetected = Kernel.Thread.Test.Box<Bool>(false)
+        let activeJobs = POSIX.Kernel.Thread.Test.Box<Int>(0)
+        let concurrentExecutionDetected = POSIX.Kernel.Thread.Test.Box<Bool>(false)
 
         Task(executorPreference: executor) {
             activeJobs.withLock { $0 += 1 }
@@ -101,7 +101,7 @@ extension Thread.Executor.Test.`Edge Case` {
 
         try harness.wait(until: { $0.job1Running }, timeout: .seconds(10))
 
-        let shutdownThread = try Kernel.Thread.spawn {
+        let shutdownThread = try POSIX.Kernel.Thread.spawn {
             executor.shutdown()
         }
 
@@ -122,7 +122,7 @@ extension Thread.Executor.Test.`Edge Case` {
 
         harness.update { $0.releaseJob1 = true }
 
-        do throws(Kernel.Thread.Error) {
+        do throws(POSIX.Kernel.Thread.Error) {
             try shutdownThread.join()
         } catch {
         }

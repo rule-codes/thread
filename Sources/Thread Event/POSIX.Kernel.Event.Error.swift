@@ -2,7 +2,7 @@
     #if !os(Windows)
         public import Kernel
 
-        extension Kernel.Event {
+        extension POSIX.Kernel.Event {
 
             @frozen public enum Error: Swift.Error, Equatable, Hashable {
 
@@ -24,7 +24,7 @@
             }
         }
 
-        extension Kernel.Event.Error: CustomStringConvertible {
+        extension POSIX.Kernel.Event.Error: CustomStringConvertible {
             public var description: Swift.String {
                 switch self {
                 case .platform(let code):
@@ -57,10 +57,10 @@
     #endif
 
     #if !os(Windows)
-        extension Kernel.Event.Error {
+        extension POSIX.Kernel.Event.Error {
 
             @inlinable
-            package init(_ error: Kernel.Event.Driver.Error) {
+            package init(_ error: POSIX.Kernel.Event.Driver.Error) {
                 switch error {
                 case .platform(let code):
                     self = .platform(code)
@@ -77,15 +77,15 @@
             }
         }
 
-        extension Kernel.Event.Error {
+        extension POSIX.Kernel.Event.Error {
 
             @usableFromInline
-            package init(_ error: Kernel.IO.Read.Error) {
+            package init(_ error: POSIX.Kernel.IO.Read.Error) {
                 self = error.code == .EPIPE ? .readClosed : .platform(error.code)
             }
 
             @usableFromInline
-            package init(_ error: Kernel.IO.Write.Error) {
+            package init(_ error: POSIX.Kernel.IO.Write.Error) {
                 self = error.code == .EPIPE ? .writeClosed : .platform(error.code)
             }
         }

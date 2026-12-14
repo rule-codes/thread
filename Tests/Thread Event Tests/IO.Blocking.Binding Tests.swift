@@ -23,7 +23,7 @@
         func `read survives Task.sleep — actor isolation pins to executor`() async throws {
 
             let io = IO.blocking()
-            let pipe = try Kernel.Pipe.pipe()
+            let pipe = try POSIX.Kernel.Pipe.pipe()
 
             let ptr = UnsafeMutableRawBufferPointer.allocate(byteCount: 1, alignment: 1)
             defer { unsafe ptr.deallocate() }
@@ -51,7 +51,7 @@
                 for _ in 0..<count {
                     group.addTask {
                         let io = IO.blocking()
-                        let pipe = try Kernel.Pipe.pipe()
+                        let pipe = try POSIX.Kernel.Pipe.pipe()
 
                         let ptr = UnsafeMutableRawBufferPointer.allocate(
                             byteCount: 1,
@@ -73,12 +73,12 @@
     }
 
     private final class ThreadRecorder: Sendable {
-        private let storage = Mutex<[Kernel.Thread.ID]>([])
+        private let storage = Mutex<[POSIX.Kernel.Thread.ID]>([])
     }
 
     extension ThreadRecorder {
-        func record(_ id: Kernel.Thread.ID) { storage.withLock { $0.append(id) } }
-        func snapshot() -> [Kernel.Thread.ID] { storage.withLock { $0 } }
+        func record(_ id: POSIX.Kernel.Thread.ID) { storage.withLock { $0.append(id) } }
+        func snapshot() -> [POSIX.Kernel.Thread.ID] { storage.withLock { $0 } }
     }
 
     private final class OrderCounter: Sendable {
@@ -130,7 +130,7 @@
             let ioA = makeProbedIO(on: executor, recorder: recorder)
             let ioB = makeProbedIO(on: executor, recorder: recorder)
 
-            let pipe = try Kernel.Pipe.pipe()
+            let pipe = try POSIX.Kernel.Pipe.pipe()
             let ptr = UnsafeMutableRawBufferPointer.allocate(byteCount: 1, alignment: 1)
             defer { unsafe ptr.deallocate() }
             unsafe ptr[0] = 11
@@ -161,8 +161,8 @@
             let ioA = makeProbedIO(on: executorA, recorder: recorder)
             let ioB = makeProbedIO(on: executorB, recorder: recorder)
 
-            let pipeA = try Kernel.Pipe.pipe()
-            let pipeB = try Kernel.Pipe.pipe()
+            let pipeA = try POSIX.Kernel.Pipe.pipe()
+            let pipeB = try POSIX.Kernel.Pipe.pipe()
             let ptr = UnsafeMutableRawBufferPointer.allocate(byteCount: 1, alignment: 1)
             defer { unsafe ptr.deallocate() }
             unsafe ptr[0] = 22
@@ -202,8 +202,8 @@
         }
 
         func roundtrip(
-            writeFd: borrowing Kernel.Descriptor,
-            readFd: borrowing Kernel.Descriptor,
+            writeFd: borrowing POSIX.Kernel.Descriptor,
+            readFd: borrowing POSIX.Kernel.Descriptor,
             value: UInt8
         ) async throws(Basic.Error) -> UInt8 {
             let ptr = UnsafeMutableRawBufferPointer.allocate(byteCount: 1, alignment: 1)
@@ -229,7 +229,7 @@
             let probe = makeProbedIO(on: executor, recorder: recorder)
 
             let app = SharedExecutorApp(executor: executor)
-            let pipe = try Kernel.Pipe.pipe()
+            let pipe = try POSIX.Kernel.Pipe.pipe()
 
             let got = try await app.roundtrip(
                 writeFd: pipe.write,
@@ -238,7 +238,7 @@
             )
             #expect(got == 42)
 
-            let pipe2 = try Kernel.Pipe.pipe()
+            let pipe2 = try POSIX.Kernel.Pipe.pipe()
             let ptr = UnsafeMutableRawBufferPointer.allocate(byteCount: 1, alignment: 1)
             defer { unsafe ptr.deallocate() }
             unsafe ptr[0] = 1
@@ -261,16 +261,16 @@
         func `ops on a single .blocking() IO serialize on the actor`() async throws {
 
             let io = IO.blocking()
-            let pipeA = try Kernel.Pipe.pipe()
-            let pipeB = try Kernel.Pipe.pipe()
+            let pipeA = try POSIX.Kernel.Pipe.pipe()
+            let pipeB = try POSIX.Kernel.Pipe.pipe()
 
             let oneByte = UnsafeMutableRawBufferPointer.allocate(byteCount: 1, alignment: 1)
             defer { unsafe oneByte.deallocate() }
             unsafe oneByte[0] = 99
             let oneByteBuf = unsafe Span<Byte>(_unsafeBytes: UnsafeRawBufferPointer(oneByte))
-            do throws(Kernel.IO.Write.Error) {
-                _ = try Kernel.IO.Write.write(pipeA.write, from: oneByteBuf)
-                _ = try Kernel.IO.Write.write(pipeB.write, from: oneByteBuf)
+            do throws(POSIX.Kernel.IO.Write.Error) {
+                _ = try POSIX.Kernel.IO.Write.write(pipeA.write, from: oneByteBuf)
+                _ = try POSIX.Kernel.IO.Write.write(pipeB.write, from: oneByteBuf)
             } catch {
                 Issue.record("pre-fill write failed: \(error)")
                 return

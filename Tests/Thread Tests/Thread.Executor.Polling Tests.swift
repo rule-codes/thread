@@ -16,10 +16,10 @@ import Testing
 
     extension Thread.Executor.Polling.Test {
 
-        static func syntheticSource() -> Kernel.Event.Source {
-            let wakes = Kernel.Thread.Test.Harness(0)
-            let consumed = Kernel.Thread.Test.Box<Int>(0)
-            let driver = Kernel.Event.Driver(
+        static func syntheticSource() -> POSIX.Kernel.Event.Source {
+            let wakes = POSIX.Kernel.Thread.Test.Harness(0)
+            let consumed = POSIX.Kernel.Thread.Test.Box<Int>(0)
+            let driver = POSIX.Kernel.Event.Driver(
                 add: { _, _, _, _ in },
                 modify: { _, _, _, _, _ in },
                 remove: { _, _, _ in },
@@ -36,9 +36,9 @@ import Testing
                 },
                 close: {}
             )
-            return Kernel.Event.Source(
+            return POSIX.Kernel.Event.Source(
                 driver: driver,
-                wakeup: Kernel.Wakeup.Channel(signal: { wakes.update { $0 += 1 } })
+                wakeup: POSIX.Kernel.Wakeup.Channel(signal: { wakes.update { $0 += 1 } })
             )
         }
     }
@@ -63,14 +63,14 @@ import Testing
     extension Thread.Executor.Polling.Test.Unit {
         @Test
         func `construct and shutdown with the platform source completes`() throws {
-            let executor = Thread.Executor.Polling(source: try Kernel.Event.Source.platform()) { _ in .continue }
+            let executor = Thread.Executor.Polling(source: try POSIX.Kernel.Event.Source.platform()) { _ in .continue }
             executor.shutdown()
             executor.shutdown()
         }
 
         @Test
         func `a task on the platform source runs and gives its value`() async throws {
-            let executor = Thread.Executor.Polling(source: try Kernel.Event.Source.platform()) { _ in .continue }
+            let executor = Thread.Executor.Polling(source: try POSIX.Kernel.Event.Source.platform()) { _ in .continue }
             let value = await Task(executorPreference: executor) { 42 }.value
             #expect(value == 42)
             executor.shutdown()
@@ -85,12 +85,12 @@ import Testing
                 var job1Running = false
                 var releaseJob1 = false
             }
-            let harness = Kernel.Thread.Test.Harness(State())
+            let harness = POSIX.Kernel.Thread.Test.Harness(State())
             let executor = Thread.Executor.Polling(
                 source: Thread.Executor.Polling.Test.syntheticSource()
             ) { _ in .continue }
-            let activeJobs = Kernel.Thread.Test.Box<Int>(0)
-            let concurrentExecutionDetected = Kernel.Thread.Test.Box<Bool>(false)
+            let activeJobs = POSIX.Kernel.Thread.Test.Box<Int>(0)
+            let concurrentExecutionDetected = POSIX.Kernel.Thread.Test.Box<Bool>(false)
 
             Task(executorPreference: executor) {
                 activeJobs.withLock { $0 += 1 }
@@ -101,7 +101,7 @@ import Testing
 
             try harness.wait(until: { $0.job1Running }, timeout: .seconds(10))
 
-            let shutdownThread = try Kernel.Thread.spawn {
+            let shutdownThread = try POSIX.Kernel.Thread.spawn {
                 executor.shutdown()
             }
 
@@ -122,7 +122,7 @@ import Testing
 
             harness.update { $0.releaseJob1 = true }
 
-            do throws(Kernel.Thread.Error) {
+            do throws(POSIX.Kernel.Thread.Error) {
                 try shutdownThread.join()
             } catch {
             }
@@ -149,16 +149,16 @@ import Testing
 
     extension Thread.Executor.Polling.Test {
 
-        fileprivate static func scriptedSource() -> Kernel.Event.Source {
-            let wakes = Kernel.Thread.Test.Harness(0)
-            let consumed = Kernel.Thread.Test.Box<Int>(0)
-            let polls = Kernel.Thread.Test.Box<Int>(0)
-            let driver = Kernel.Event.Driver(
+        fileprivate static func scriptedSource() -> POSIX.Kernel.Event.Source {
+            let wakes = POSIX.Kernel.Thread.Test.Harness(0)
+            let consumed = POSIX.Kernel.Thread.Test.Box<Int>(0)
+            let polls = POSIX.Kernel.Thread.Test.Box<Int>(0)
+            let driver = POSIX.Kernel.Event.Driver(
                 add: { _, _, _, _ in },
                 modify: { _, _, _, _, _ in },
                 remove: { _, _, _ in },
                 arm: { _, _, _ in },
-                poll: { _, _ throws(Kernel.Event.Driver.Error) -> Int in
+                poll: { _, _ throws(POSIX.Kernel.Event.Driver.Error) -> Int in
                     let poll = polls.withLock {
                         $0 += 1
                         return $0
@@ -174,13 +174,13 @@ import Testing
                 },
                 close: {}
             )
-            return Kernel.Event.Source(
+            return POSIX.Kernel.Event.Source(
                 driver: driver,
-                wakeup: Kernel.Wakeup.Channel(signal: { wakes.update { $0 += 1 } })
+                wakeup: POSIX.Kernel.Wakeup.Channel(signal: { wakes.update { $0 += 1 } })
             )
         }
 
-        fileprivate static func touch(_ source: inout Kernel.Event.Source) -> Kernel.Wakeup.Channel {
+        fileprivate static func touch(_ source: inout POSIX.Kernel.Event.Source) -> POSIX.Kernel.Wakeup.Channel {
             source.wakeup
         }
     }
@@ -247,14 +247,14 @@ import Testing
         @Test(.timeLimit(.minutes(1)))
         func `tick receives the poll error from its events, then the events of later polls`() throws {
             struct Seen {
-                var failure: Kernel.Event.Driver.Error?
+                var failure: POSIX.Kernel.Event.Driver.Error?
                 var counts: [Int] = []
             }
-            let seen = Kernel.Thread.Test.Harness(Seen())
+            let seen = POSIX.Kernel.Thread.Test.Harness(Seen())
             let executor = Thread.Executor.Polling(
                 source: Thread.Executor.Polling.Test.scriptedSource()
             ) { events in
-                do throws(Kernel.Event.Driver.Error) {
+                do throws(POSIX.Kernel.Event.Driver.Error) {
                     try events { span in
                         let count = span.count
                         seen.update { $0.counts.append(count) }
@@ -273,7 +273,7 @@ import Testing
 
         @Test(.timeLimit(.minutes(1)))
         func `halt from tick ends the loop, and shutdown then finds it terminated`() async throws {
-            let ticked = Kernel.Thread.Test.Harness(false)
+            let ticked = POSIX.Kernel.Thread.Test.Harness(false)
             let executor = Thread.Executor.Polling(
                 source: Thread.Executor.Polling.Test.scriptedSource()
             ) { _ in
@@ -287,7 +287,7 @@ import Testing
 
         @Test(.timeLimit(.minutes(1)))
         func `rest from tick stops the polling, and jobs still run until shutdown`() async throws {
-            let ticks = Kernel.Thread.Test.Harness(0)
+            let ticks = POSIX.Kernel.Thread.Test.Harness(0)
             let executor = Thread.Executor.Polling(
                 source: Thread.Executor.Polling.Test.scriptedSource()
             ) { _ in

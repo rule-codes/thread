@@ -95,7 +95,7 @@
                     priority.removeAll()
                 }
                 for sender in senders {
-                    do throws(Async.Channel<Kernel.Event>.Error) {
+                    do throws(Async.Channel<POSIX.Kernel.Event>.Error) {
                         try sender.send(directed)
                     } catch {
 

@@ -19,14 +19,14 @@
             static func preferred() throws(Basic.Error) -> IO<Basic.Capabilities> {
                 #if os(Linux)
                     if Linux.Kernel.IO.Uring.isSupported {
-                        do throws(Kernel::Kernel.Completion.Error) {
+                        do throws(POSIX.Kernel.Completion.Error) {
                             return try Self.completions()
                         } catch {
-                            throw Basic.Error(Kernel.Completion.Failure.kernel(error))
+                            throw Basic.Error(POSIX.Kernel.Completion.Failure.kernel(error))
                         }
                     }
                 #endif
-                do throws(Kernel.Event.Failure) {
+                do throws(POSIX.Kernel.Event.Failure) {
                     return try Self.events()
                 } catch {
                     throw Basic.Error(error)
@@ -34,26 +34,26 @@
             }
         }
 
-        extension Kernel::Kernel.Completion {
+        extension POSIX.Kernel.Completion {
 
             final class Fake: @unchecked Sendable {
 
                 private let sync: Synchronizer.Blocking<1> = .init()
 
-                private var _submissions: [Kernel::Kernel.Completion.Submission] = []
-                private var _completions: [Kernel::Kernel.Completion.Event] = []
+                private var _submissions: [POSIX.Kernel.Completion.Submission] = []
+                private var _completions: [POSIX.Kernel.Completion.Event] = []
                 private var _flushes: Int = 0
                 private var _isClosed: Bool = false
-                private var _reply: (@Sendable (Kernel::Kernel.Completion.Submission) -> Kernel::Kernel.Completion.Event?)? = nil
-                private var _response: (@Sendable (Kernel::Kernel.Completion.Submission) -> [Kernel::Kernel.Completion.Event])? = nil
+                private var _reply: (@Sendable (POSIX.Kernel.Completion.Submission) -> POSIX.Kernel.Completion.Event?)? = nil
+                private var _response: (@Sendable (POSIX.Kernel.Completion.Submission) -> [POSIX.Kernel.Completion.Event])? = nil
                 private var _started: Bool = true
-                private var _submitFailure: Kernel::Kernel.Completion.Error? = nil
+                private var _submitFailure: POSIX.Kernel.Completion.Error? = nil
 
                 init() {}
             }
         }
 
-        extension Kernel::Kernel.Completion.Fake {
+        extension POSIX.Kernel.Completion.Fake {
 
             func hold() {
                 sync.synchronize { _started = false }
@@ -64,23 +64,23 @@
                 sync.broadcast()
             }
 
-            var reply: (@Sendable (Kernel::Kernel.Completion.Submission) -> Kernel::Kernel.Completion.Event?)?
+            var reply: (@Sendable (POSIX.Kernel.Completion.Submission) -> POSIX.Kernel.Completion.Event?)?
             {
                 get { sync.synchronize { _reply } }
                 set { sync.synchronize { _reply = newValue } }
             }
 
-            var response: (@Sendable (Kernel::Kernel.Completion.Submission) -> [Kernel::Kernel.Completion.Event])?
+            var response: (@Sendable (POSIX.Kernel.Completion.Submission) -> [POSIX.Kernel.Completion.Event])?
             {
                 get { sync.synchronize { _response } }
                 set { sync.synchronize { _response = newValue } }
             }
 
-            package func reject(with error: Kernel::Kernel.Completion.Error) {
+            package func reject(with error: POSIX.Kernel.Completion.Error) {
                 sync.synchronize { _submitFailure = error }
             }
 
-            var submissions: [Kernel::Kernel.Completion.Submission] {
+            var submissions: [POSIX.Kernel.Completion.Submission] {
                 sync.synchronize { _submissions }
             }
 
@@ -93,7 +93,7 @@
             }
 
             func wait(
-                for count: Kernel::Kernel.Completion.Submission.Count,
+                for count: POSIX.Kernel.Completion.Submission.Count,
                 timeout: Swift.Duration = .seconds(5)
             ) -> Bool {
                 let deadline = ContinuousClock.now.advanced(by: timeout)
@@ -122,9 +122,9 @@
             }
 
             func recordSubmission(
-                _ submission: Kernel::Kernel.Completion.Submission
-            ) throws(Kernel::Kernel.Completion.Error) {
-                let failure: Kernel::Kernel.Completion.Error? = sync.synchronize {
+                _ submission: POSIX.Kernel.Completion.Submission
+            ) throws(POSIX.Kernel.Completion.Error) {
+                let failure: POSIX.Kernel.Completion.Error? = sync.synchronize {
                     if let failure = _submitFailure {
                         _submitFailure = nil
                         return failure
@@ -144,8 +144,8 @@
             }
 
             func drainCompletions(
-                _ visit: (Kernel::Kernel.Completion.Event) -> Void
-            ) -> Kernel::Kernel.Completion.Event.Count {
+                _ visit: (POSIX.Kernel.Completion.Event) -> Void
+            ) -> POSIX.Kernel.Completion.Event.Count {
                 sync.lock()
                 while !_started && !_isClosed {
                     sync.wait(condition: Ordinal(UInt(0)))
@@ -154,7 +154,7 @@
                 _completions.removeAll()
                 sync.unlock()
 
-                var count: Kernel::Kernel.Completion.Event.Count = .zero
+                var count: POSIX.Kernel.Completion.Event.Count = .zero
                 for event in events {
                     visit(event)
                     count += .one
@@ -162,7 +162,7 @@
                 return count
             }
 
-            func recordFlush() -> Kernel::Kernel.Completion.Submission.Count {
+            func recordFlush() -> POSIX.Kernel.Completion.Submission.Count {
                 sync.synchronize { _flushes += 1 }
                 return .zero
             }
@@ -177,11 +177,11 @@
             func recordWakeup() {}
         }
 
-        extension Kernel::Kernel.Completion {
+        extension POSIX.Kernel.Completion {
 
             static func fake(_ backend: Fake) -> Self {
                 let driver = Self.Driver(
-                    submit: { submission, _ throws(Kernel::Kernel.Completion.Error) in
+                    submit: { submission, _ throws(POSIX.Kernel.Completion.Error) in
                         try backend.recordSubmission(submission)
                     },
                     flush: {
@@ -198,8 +198,8 @@
                         backend.recordClose()
                     }
                 )
-                let wakeup = Kernel::Kernel.Wakeup.Channel(signal: { backend.recordWakeup() })
-                return Kernel::Kernel.Completion(
+                let wakeup = POSIX.Kernel.Wakeup.Channel(signal: { backend.recordWakeup() })
+                return POSIX.Kernel.Completion(
                     driver: consume driver,
                     wakeup: wakeup,
                     notification: nil,
@@ -208,15 +208,15 @@
             }
         }
 
-        extension Kernel.Completion.Actor {
+        extension POSIX.Kernel.Completion.Actor {
 
             static func fake(
-                maxCompletionsPerPoll: Kernel::Kernel.Completion.Event.Count = 256
-            ) -> (Kernel.Completion.Actor, Kernel::Kernel.Completion.Fake) {
-                let backend = Kernel::Kernel.Completion.Fake()
+                maxCompletionsPerPoll: POSIX.Kernel.Completion.Event.Count = 256
+            ) -> (POSIX.Kernel.Completion.Actor, POSIX.Kernel.Completion.Fake) {
+                let backend = POSIX.Kernel.Completion.Fake()
                 backend.hold()
-                let actor = Kernel.Completion.Actor(
-                    kernel: Kernel::Kernel.Completion.fake(backend),
+                let actor = POSIX.Kernel.Completion.Actor(
+                    kernel: POSIX.Kernel.Completion.fake(backend),
                     maxCompletionsPerPoll: maxCompletionsPerPoll
                 )
                 backend.start()

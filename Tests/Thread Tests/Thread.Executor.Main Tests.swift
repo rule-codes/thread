@@ -17,7 +17,7 @@ enum `Thread.Executor.Main Tests` {}
             return 42
         }
 
-        func set(_ flag: Kernel.Thread.Test.Box<Bool>) {
+        func set(_ flag: POSIX.Kernel.Thread.Test.Box<Bool>) {
             flag.withLock { $0 = true }
         }
     }
@@ -50,8 +50,8 @@ extension `Thread.Executor.Main Tests` {
 
                 await #expect(processExitsWith: .failure) {
                     let main = Thread.Executor.Main.shared
-                    let thread = Kernel.Thread.Handle.Reference(
-                        Kernel.Thread.trap { main.run() }
+                    let thread = POSIX.Kernel.Thread.Handle.Reference(
+                        POSIX.Kernel.Thread.trap { main.run() }
                     )
                     try await Task.sleep(for: .milliseconds(100))
                     main.run()
@@ -64,13 +64,13 @@ extension `Thread.Executor.Main Tests` {
                 let main = Thread.Executor.Main.shared
                 let actor = OnMain()
 
-                let running = try Kernel.Thread.spawn { main.run() }
+                let running = try POSIX.Kernel.Thread.spawn { main.run() }
                 #expect(await actor.value() == 42)
                 main.stop()
                 try running.join()
 
-                let flag = Kernel.Thread.Test.Box(false)
-                let until = try Kernel.Thread.spawn {
+                let flag = POSIX.Kernel.Thread.Test.Box(false)
+                let until = try POSIX.Kernel.Thread.spawn {
                     main.run(until: { flag.withLock { $0 } })
                 }
                 await actor.set(flag)
@@ -92,7 +92,7 @@ extension `Thread.Executor.Main Tests` {
                     let main = Thread.Executor.Main.shared
                     let order = Thread.Executor.Test.Order()
                     _ = await order.enqueue(high: 40, on: main) { Int(clamping: main.hops.capture()) }
-                    let running = try Kernel.Thread.spawn { main.run(until: { order.ran.count == 41 }) }
+                    let running = try POSIX.Kernel.Thread.spawn { main.run(until: { order.ran.count == 41 }) }
                     try running.join()
                     precondition(order.isFair, "Main.shared ran \(order.ran)")
                 }
@@ -105,7 +105,7 @@ extension `Thread.Executor.Main Tests` {
 
                 await #expect(processExitsWith: .success) {
                     let main = Thread.Executor.Main.shared
-                    let running = try Kernel.Thread.spawn { main.run() }
+                    let running = try POSIX.Kernel.Thread.spawn { main.run() }
                     let tally = MainTally()
                     await withTaskGroup(of: Void.self) { group in
                         for producer in 0..<8 {

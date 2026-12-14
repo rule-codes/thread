@@ -32,7 +32,7 @@ extension `Thread.Semaphore Tests` {
                 let gate3 = Thread.Gate()
                 let releaseGate = Thread.Gate()
 
-                let t1 = try Kernel.Thread.spawn {
+                let t1 = try POSIX.Kernel.Thread.spawn {
                     do throws(Thread.Semaphore.Error) {
                         _ = try semaphore.run {
                             gate1.open()
@@ -42,7 +42,7 @@ extension `Thread.Semaphore Tests` {
 
                     }
                 }
-                let t2 = try Kernel.Thread.spawn {
+                let t2 = try POSIX.Kernel.Thread.spawn {
                     do throws(Thread.Semaphore.Error) {
                         _ = try semaphore.run {
                             gate2.open()
@@ -52,7 +52,7 @@ extension `Thread.Semaphore Tests` {
 
                     }
                 }
-                let t3 = try Kernel.Thread.spawn {
+                let t3 = try POSIX.Kernel.Thread.spawn {
                     do throws(Thread.Semaphore.Error) {
                         _ = try semaphore.run {
                             gate3.open()
@@ -123,7 +123,7 @@ extension `Thread.Semaphore Tests`.Test {
             let allowRelease = Thread.Gate()
             let secondAcquired = Thread.Gate()
 
-            let t1 = try Kernel.Thread.spawn {
+            let t1 = try POSIX.Kernel.Thread.spawn {
                 do throws(Thread.Semaphore.Error) {
                     _ = try semaphore.run {
                         firstAcquired.open()
@@ -138,7 +138,7 @@ extension `Thread.Semaphore Tests`.Test {
             #expect(semaphore.metrics.outstanding == 1)
             #expect(semaphore.metrics.available == 0)
 
-            let t2 = try Kernel.Thread.spawn {
+            let t2 = try POSIX.Kernel.Thread.spawn {
                 do throws(Thread.Semaphore.Error) {
                     _ = try semaphore.run {
                         secondAcquired.open()
@@ -170,7 +170,7 @@ extension `Thread.Semaphore Tests`.Test {
             let holding = Thread.Gate()
             let released = Thread.Gate()
 
-            let t1 = try Kernel.Thread.spawn {
+            let t1 = try POSIX.Kernel.Thread.spawn {
                 do throws(Thread.Semaphore.Error) {
                     _ = try semaphore.run {
                         holding.open()
@@ -227,7 +227,7 @@ extension `Thread.Semaphore Tests`.Test {
             let canRelease = Thread.Gate()
             let shutdownComplete = Thread.Gate()
 
-            let t1 = try Kernel.Thread.spawn {
+            let t1 = try POSIX.Kernel.Thread.spawn {
                 do throws(Thread.Semaphore.Error) {
                     _ = try semaphore.run {
                         acquired.open()
@@ -240,7 +240,7 @@ extension `Thread.Semaphore Tests`.Test {
 
             acquired.wait()
 
-            let t2 = try Kernel.Thread.spawn {
+            let t2 = try POSIX.Kernel.Thread.spawn {
                 semaphore.shutdown.wait()
                 shutdownComplete.open()
             }
@@ -265,7 +265,7 @@ extension `Thread.Semaphore Tests`.Test {
             final class Box: @unchecked Sendable { var caught = false }
             let box = Box()
 
-            let t1 = try Kernel.Thread.spawn {
+            let t1 = try POSIX.Kernel.Thread.spawn {
                 do throws(Thread.Semaphore.Error) {
                     _ = try semaphore.run {
                         acquired.open()
@@ -278,7 +278,7 @@ extension `Thread.Semaphore Tests`.Test {
 
             acquired.wait()
 
-            let t2 = try Kernel.Thread.spawn {
+            let t2 = try POSIX.Kernel.Thread.spawn {
                 do throws(Thread.Semaphore.Error) {
                     _ = try semaphore.run {}
                 } catch .shutdown {
@@ -317,7 +317,7 @@ extension `Thread.Semaphore Tests`.Test {
             final class Box: @unchecked Sendable { var caught = false }
             let box = Box()
 
-            let t1 = try Kernel.Thread.spawn {
+            let t1 = try POSIX.Kernel.Thread.spawn {
                 do throws(Thread.Semaphore.Error) {
                     _ = try semaphore.run {
                         acquired.open()
@@ -330,7 +330,7 @@ extension `Thread.Semaphore Tests`.Test {
 
             acquired.wait()
 
-            let t2 = try Kernel.Thread.spawn {
+            let t2 = try POSIX.Kernel.Thread.spawn {
                 do throws(Thread.Semaphore.Error) {
                     let cancellable = semaphore.run.cancellable(token).poll(.milliseconds(5))
                     _ = try cancellable {}
@@ -382,7 +382,7 @@ extension `Thread.Semaphore Tests`.Test {
             final class Box: @unchecked Sendable { var error: Thread.Semaphore.Error? }
             let box = Box()
 
-            let t1 = try Kernel.Thread.spawn {
+            let t1 = try POSIX.Kernel.Thread.spawn {
                 do throws(Thread.Semaphore.Error) {
                     _ = try semaphore.run {
                         acquired.open()
@@ -395,7 +395,7 @@ extension `Thread.Semaphore Tests`.Test {
 
             acquired.wait()
 
-            let t2 = try Kernel.Thread.spawn {
+            let t2 = try POSIX.Kernel.Thread.spawn {
                 do throws(Thread.Semaphore.Error) {
                     let cancellable = semaphore.run.cancellable(token).poll(.milliseconds(5))
                     _ = try cancellable {}
@@ -445,7 +445,7 @@ extension `Thread.Semaphore Tests`.Test {
             let gate2 = Thread.Gate()
             let release = Thread.Gate()
 
-            let t1 = try Kernel.Thread.spawn {
+            let t1 = try POSIX.Kernel.Thread.spawn {
                 do throws(Thread.Semaphore.Error) {
                     _ = try semaphore.run {
                         gate1.open()
@@ -455,7 +455,7 @@ extension `Thread.Semaphore Tests`.Test {
 
                 }
             }
-            let t2 = try Kernel.Thread.spawn {
+            let t2 = try POSIX.Kernel.Thread.spawn {
                 do throws(Thread.Semaphore.Error) {
                     _ = try semaphore.run {
                         gate2.open()

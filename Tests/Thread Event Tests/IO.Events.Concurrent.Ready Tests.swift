@@ -11,7 +11,7 @@
         @testable import Thread_Event
         @testable import Thread_Completion
 
-        extension Kernel.Event.Actor {
+        extension POSIX.Kernel.Event.Actor {
             @Suite(
 
                 .disabled(
@@ -22,16 +22,16 @@
             struct `Concurrent Ready` {}
         }
 
-        extension Kernel.Event.Actor.`Concurrent Ready` {
+        extension POSIX.Kernel.Event.Actor.`Concurrent Ready` {
 
             @Test
             func `two concurrent awaits on the same registration ID`() async throws {
-                let actor = try Kernel.Event.Actor()
+                let actor = try POSIX.Kernel.Event.Actor()
                 let io = IO.events(on: actor)
 
-                let pipe = try Kernel.Pipe.pipe()
-                try Kernel.File.Control.set(pipe.read, blocking: .disabled)
-                try Kernel.File.Control.set(pipe.write, blocking: .disabled)
+                let pipe = try POSIX.Kernel.Pipe.pipe()
+                try POSIX.Kernel.File.Control.set(pipe.read, blocking: .disabled)
+                try POSIX.Kernel.File.Control.set(pipe.write, blocking: .disabled)
 
                 let one = UnsafeMutableRawBufferPointer.allocate(byteCount: 1, alignment: 1)
                 defer { unsafe one.deallocate() }
@@ -50,16 +50,16 @@
             }
         }
 
-        extension Kernel.Event.Actor.`Concurrent Ready` {
+        extension POSIX.Kernel.Event.Actor.`Concurrent Ready` {
 
             @Test
             func `sequential io.ready calls on the same fd`() async throws {
-                let actor = try Kernel.Event.Actor()
+                let actor = try POSIX.Kernel.Event.Actor()
                 let io = IO.events(on: actor)
 
-                let pipe = try Kernel.Pipe.pipe()
-                try Kernel.File.Control.set(pipe.read, blocking: .disabled)
-                try Kernel.File.Control.set(pipe.write, blocking: .disabled)
+                let pipe = try POSIX.Kernel.Pipe.pipe()
+                try POSIX.Kernel.File.Control.set(pipe.read, blocking: .disabled)
+                try POSIX.Kernel.File.Control.set(pipe.write, blocking: .disabled)
 
                 let one = UnsafeMutableRawBufferPointer.allocate(byteCount: 1, alignment: 1)
                 defer { unsafe one.deallocate() }

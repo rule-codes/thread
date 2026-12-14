@@ -12,7 +12,7 @@
 
         extension Basic.Error {
 
-            package init(_ failure: Kernel.Completion.Failure) {
+            package init(_ failure: POSIX.Kernel.Completion.Failure) {
                 switch failure {
                 case .cancelled:
                     self = .cancelled
