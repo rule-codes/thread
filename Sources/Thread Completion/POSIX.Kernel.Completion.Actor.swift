@@ -72,6 +72,10 @@
             nonisolated public var executor: Thread.Executor.Completion {
                 completion
             }
+
+            public var submissions: Cardinal {
+                Cardinal(state.submitted)
+            }
         }
 
         extension POSIX.Kernel.Completion.Actor {
@@ -92,6 +96,23 @@
         extension POSIX.Kernel.Completion.Actor {
 
             private func submit(
+                to kernel: borrowing POSIX.Kernel.Completion,
+                _ submission: POSIX.Kernel.Completion.Submission,
+                target: borrowing POSIX.Kernel.Descriptor
+            ) throws(POSIX.Kernel.Completion.Error) {
+                try kernel.submit(submission, target: target)
+                state.submitted &+= 1
+            }
+
+            private func submit(
+                to kernel: borrowing POSIX.Kernel.Completion,
+                _ submission: POSIX.Kernel.Completion.Submission
+            ) throws(POSIX.Kernel.Completion.Error) {
+                try kernel.submit(submission)
+                state.submitted &+= 1
+            }
+
+            private func submit(
                 _ entry: consuming POSIX.Kernel.Completion.Entry
             ) throws(POSIX.Kernel.Completion.Error) {
                 let id = entry.id
@@ -106,14 +127,14 @@
 
                 if let descriptor = entry.descriptor.take() {
                     do throws(POSIX.Kernel.Completion.Error) {
-                        try completion.kernel.submit(submission, target: descriptor)
+                        try submit(to: completion.kernel, submission, target: descriptor)
                     } catch let e {
                         submitError = e
                     }
                     entry.descriptor = consume descriptor
                 } else {
                     do throws(POSIX.Kernel.Completion.Error) {
-                        try completion.kernel.submit(submission)
+                        try submit(to: completion.kernel, submission)
                     } catch let e {
                         submitError = e
                     }
@@ -172,6 +193,10 @@
 
             private func cancel(_ target: POSIX.Kernel.Completion.Token) async {
                 guard state.entries.modify(forKey: target, { $0.cancelled = true }) != nil else { return }
+                await submit(cancel: target)
+            }
+
+            private func submit(cancel target: POSIX.Kernel.Completion.Token) async {
                 let id = state.token()
                 let _: POSIX.Kernel.Completion.Event? = await unsafe withUnsafeContinuation {
                     (continuation: UnsafeContinuation<POSIX.Kernel.Completion.Event?, Never>) in
@@ -188,6 +213,115 @@
                 }
             }
         }
+
+        extension POSIX.Kernel.Completion.Actor {
+
+            public func submit<R>(
+                _ opcode: POSIX.Kernel.Completion.Submission.Opcode,
+                on descriptor: borrowing POSIX.Kernel.Descriptor,
+                group: POSIX.Kernel.Completion.Buffer.Group = .none,
+                flags: POSIX.Kernel.Completion.Submission.Options = [],
+                mapEvent: (POSIX.Kernel.Completion.Event) throws(POSIX.Kernel.Completion.Failure) -> R
+            ) async throws(POSIX.Kernel.Completion.Failure) -> R {
+                let id = state.token()
+                let submission = POSIX.Kernel.Completion.Submission(
+                    opcode: opcode,
+                    token: id,
+                    bufferGroup: group,
+                    flags: flags
+                )
+                do throws(POSIX.Kernel.Completion.Error) {
+                    try submit(to: completion.kernel, submission, target: descriptor)
+                } catch {
+                    throw .kernel(error)
+                }
+
+                let event: POSIX.Kernel.Completion.Event? = await withTaskCancellationHandler {
+                    await unsafe withUnsafeContinuation {
+                        (continuation: UnsafeContinuation<POSIX.Kernel.Completion.Event?, Never>) in
+                        let entry = unsafe POSIX.Kernel.Completion.Entry(
+                            id: id,
+                            opcode: opcode,
+                            descriptor: nil,
+                            group: group,
+                            continuation: continuation,
+                            flags: flags
+                        )
+                        self.state.entries.insert(key: id, value: consume entry)
+                    }
+                } onCancel: {
+                    Task { await self.cancel(id) }
+                }
+
+                guard let event else {
+                    throw .cancelled
+                }
+                return try mapEvent(event)
+            }
+        }
+
+        #if os(Linux)
+            extension POSIX.Kernel.Completion.Actor {
+
+                public func start(
+                    _ opcode: POSIX.Kernel.Completion.Submission.Opcode,
+                    on descriptor: borrowing POSIX.Kernel.Descriptor,
+                    group: POSIX.Kernel.Completion.Buffer.Group = .none,
+                    flags: POSIX.Kernel.Completion.Submission.Options = []
+                ) throws(POSIX.Kernel.Completion.Failure) -> Series {
+                    let token = state.token()
+                    let submission = POSIX.Kernel.Completion.Submission(
+                        opcode: opcode,
+                        token: token,
+                        bufferGroup: group,
+                        flags: flags.union(.multishot)
+                    )
+                    do throws(POSIX.Kernel.Completion.Error) {
+                        try submit(to: completion.kernel, submission, target: descriptor)
+                    } catch {
+                        throw .kernel(error)
+                    }
+                    let series = Series(token: token, opcode: opcode)
+                    state.series.insert(key: token, value: series)
+                    return series
+                }
+
+                public func next(
+                    _ series: Series
+                ) async throws(POSIX.Kernel.Completion.Failure) -> POSIX.Kernel.Completion.Event? {
+                    while true {
+                        if let event = series.take() {
+                            if series.cancelled && !event.flags.contains(.more) && !event.result.isSuccess {
+                                throw .cancelled
+                            }
+                            return event
+                        }
+                        if series.delivered { return nil }
+                        await withTaskCancellationHandler {
+                            await unsafe withUnsafeContinuation { (continuation: UnsafeContinuation<Void, Never>) in
+                                unsafe series.waiters.append(continuation)
+                            }
+                        } onCancel: {
+                            Task { await self.cancel(series) }
+                        }
+                    }
+                }
+
+                public func cancel(_ series: Series) async {
+                    guard !series.delivered, !series.cancelled else { return }
+                    series.cancelled = true
+                    await submit(cancel: series.token)
+                }
+
+                public func abandon(_ series: Series) async {
+                    series.abandoned = true
+                    while let event = series.take() {
+                        state.discard(event, of: series)
+                    }
+                    await cancel(series)
+                }
+            }
+        #endif
 
         extension POSIX.Kernel.Completion.Actor {
 

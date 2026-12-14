@@ -1,5 +1,6 @@
 #if Completion
     #if !os(Windows)
+        @_spi(Syscall) import Kernel
         import Kernel_Completion
         import Dictionary
         import Hash_Table_Indexed
@@ -13,9 +14,13 @@
             final class State: @unchecked Sendable {
                 var entries: Registry = Registry()
                 var next: UInt64 = 1
+                var submitted: UInt = 0
                 let home = POSIX.Kernel.Lease.Home()
                 var reserve: POSIX.Kernel.Lease.Reserve?
                 var group: POSIX.Kernel.Completion.Buffer.Group = .none
+                #if os(Linux)
+                    var series: Streams = Streams()
+                #endif
 
                 init() {}
             }
@@ -28,6 +33,16 @@
                 POSIX.Kernel.Completion.Token, POSIX.Kernel.Completion.Entry
             >
         }
+
+        #if os(Linux)
+            extension POSIX.Kernel.Completion.Actor.State {
+
+                // swift-format-ignore: UseShorthandTypeNames
+                typealias Streams = Dictionary::Dictionary<  // swiftlint:disable:this syntactic_sugar
+                    POSIX.Kernel.Completion.Token, POSIX.Kernel.Completion.Actor.Series
+                >
+            }
+        #endif
 
         extension POSIX.Kernel.Completion.Actor.State {
 
@@ -46,10 +61,41 @@
                         } else {
                             entry.resolve(with: event)
                         }
+                    } else {
+                        #if os(Linux)
+                            deliver(event)
+                        #endif
                     }
                 }
             }
         }
 
+        #if os(Linux)
+            extension POSIX.Kernel.Completion.Actor.State {
+
+                func deliver(_ event: POSIX.Kernel.Completion.Event) {
+                    guard let series = series.modify(forKey: event.token, { $0 }) else { return }
+                    if series.abandoned {
+                        discard(event, of: series)
+                    } else {
+                        series.deliver(event)
+                    }
+                    if !event.flags.contains(.more) {
+                        _ = self.series.remove(forKey: event.token)
+                    }
+                }
+
+                func discard(_ event: POSIX.Kernel.Completion.Event, of series: POSIX.Kernel.Completion.Actor.Series) {
+                    if event.buffer != nil {
+                        do throws(POSIX.Kernel.Lease.Error) {
+                            _ = try home.lease(event)
+                        } catch {}
+                    }
+                    if case .accept = series.opcode, let value = event.result.value {
+                        _ = POSIX.Kernel.Descriptor(_rawValue: value)
+                    }
+                }
+            }
+        #endif
     #endif
 #endif
