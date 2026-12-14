@@ -6,6 +6,8 @@
 
             case `continue`
 
+            case rest
+
             case halt
         }
     }

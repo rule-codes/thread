@@ -32,21 +32,21 @@
             }
 
             @Test
-            func `a tick after cleanup halts`() {
+            func `a tick after cleanup puts the executor at rest`() {
                 let state = Kernel.Event.Actor.State()
                 state.cleanup()
                 let outcome = Thread.Executor.Polling.Outcome(
                     state: state,
                     poll: { (body: (Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) in body(Span()) }
                 )
-                guard case .halt = outcome else {
-                    Issue.record("a state that shut down kept its executor going")
+                guard case .rest = outcome else {
+                    Issue.record("a state that shut down kept its executor polling or ended it")
                     return
                 }
             }
 
             @Test
-            func `a fatal poll error shuts the state down and halts`() {
+            func `a fatal poll error shuts the state down and puts the executor at rest`() {
                 let state = Kernel.Event.Actor.State()
                 state.registrations[Kernel.Event.ID(UInt(7))] = Kernel.Event.Actor.Pending()
                 let outcome = Thread.Executor.Polling.Outcome(
@@ -55,8 +55,8 @@
                         throw .invalidDescriptor
                     }
                 )
-                guard case .halt = outcome else {
-                    Issue.record("a fatal poll error kept the executor going")
+                guard case .rest = outcome else {
+                    Issue.record("a fatal poll error kept the executor polling or ended it")
                     return
                 }
                 #expect(state.phase == .shuttingDown)

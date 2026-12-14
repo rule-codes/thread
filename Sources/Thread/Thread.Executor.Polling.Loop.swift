@@ -12,6 +12,9 @@ import Stack_Atomic
             var waitSource: Thread.Executor.Wait.Event.Source
             let shutdown: CPU.Atomic.Flag
             let exited: CPU.Atomic.Flag
+            // swift-linter:disable:next lock without reason
+            // REASON: a loop at rest has no source to block on; the lock guards only its way to sleep and a wake, and an enqueue takes it only when its push found the loop parked.
+            let idle: Thread.Executor.Wait.Condvar
 
             var queue: Executor.Job.Priority
 
@@ -31,6 +34,7 @@ import Stack_Atomic
                 self.waitSource = .init(source: consume source)
                 self.shutdown = .init()
                 self.exited = .init()
+                self.idle = .init()
                 self.queue = .init()
                 self.maxEventsPerPoll = maxEventsPerPoll
                 self.followsOverride = followsOverride
@@ -48,7 +52,7 @@ import Stack_Atomic
                 return true
 
             case .wake:
-                waitSource.wakeup.wake()
+                wake()
                 return true
 
             case .closed:
@@ -58,7 +62,13 @@ import Stack_Atomic
 
         func end() {
             shutdown.set()
+            wake()
+        }
+
+        private func wake() {
             waitSource.wakeup.wake()
+            idle.withLock {}
+            idle.wake.all()
         }
 
         func run() {
@@ -85,9 +95,15 @@ import Stack_Atomic
                     if let waitError { throw waitError }
                     body(eventBuffer.span.extracting(first: Int(clamping: count)))
                 }
-                if case .halt = outcome {
+                switch outcome {
+                case .continue:
+                    continue
+
+                case .rest:
+                    rest()
+
+                case .halt:
                     shutdown.set()
-                    break
                 }
             }
 
@@ -95,6 +111,17 @@ import Stack_Atomic
                 runJobs()
             } while !inbox.close()
             exited.set()
+        }
+
+        private func rest() {
+            while !shutdown.isSet {
+                runJobs()
+                idle.withLock {
+                    while !shutdown.isSet && inbox.park() {
+                        idle.wait()
+                    }
+                }
+            }
         }
 
         private func runJobs() {

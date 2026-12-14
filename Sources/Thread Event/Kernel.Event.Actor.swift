@@ -14,8 +14,6 @@
 
                 let state: State
 
-                private var isPollingShutdown = false
-
                 public init(maxEventsPerPoll: Kernel.Event.Count = 256) throws(Kernel.Event.Failure) {
                     let source: Kernel.Event.Source
                     do throws(Kernel.Event.Driver.Error) {
@@ -40,10 +38,7 @@
                 }
 
                 deinit {
-                    if !isPollingShutdown {
-                        isPollingShutdown = true
-                        polling.shutdown()
-                    }
+                    polling.shutdown()
                 }
             }
         }
@@ -55,7 +50,7 @@
                 poll: ((Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) -> Void
             ) {
                 guard state.phase == .running else {
-                    self = .halt
+                    self = .rest
                     return
                 }
                 do throws(Kernel.Event.Driver.Error) {
@@ -72,7 +67,7 @@
 
                     case .halt:
                         state.cleanup()
-                        self = .halt
+                        self = .rest
                     }
                 }
             }
@@ -120,9 +115,6 @@
                     await reserve.shutdown()
                 }
                 state.cleanup()
-                guard !isPollingShutdown else { return }
-                isPollingShutdown = true
-                polling.shutdown()
             }
         }
 

@@ -284,6 +284,26 @@ import Testing
             executor.shutdown()
             #expect(executor.runtime == .terminated)
         }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `rest from tick stops the polling, and jobs still run until shutdown`() async throws {
+            let ticks = Kernel.Thread.Test.Harness(0)
+            let executor = Thread.Executor.Polling(
+                source: Thread.Executor.Polling.Test.scriptedSource()
+            ) { _ in
+                ticks.update { $0 += 1 }
+                return .rest
+            }
+            try ticks.wait(until: { $0 == 1 }, timeout: .seconds(10))
+            for value in 0..<100 {
+                let ran = await Task(executorPreference: executor) { value }.value
+                #expect(ran == value)
+            }
+            #expect(executor.runtime == .running)
+            #expect(ticks.withLock { $0 } == 1)
+            executor.shutdown()
+            #expect(executor.runtime == .terminated)
+        }
     }
 
     extension Thread.Executor.Polling.Test.Unit {
