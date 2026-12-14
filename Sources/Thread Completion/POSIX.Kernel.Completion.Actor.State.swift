@@ -3,6 +3,9 @@
         import Kernel_Completion
         import Dictionary
         import Hash_Table_Indexed
+        import Memory
+        import Pool
+        import Pool_Bounded
 
         extension POSIX.Kernel.Completion.Actor {
 
@@ -11,6 +14,10 @@
             final class State: @unchecked Sendable {
                 var entries: Registry = Registry()
                 var next: UInt64 = 1
+                let home = POSIX.Kernel.Completion.Lease.Home()
+                var pool: Pool.Bounded<Memory.Heap>?
+                var size: Memory.Address.Count = .zero
+                var group: POSIX.Kernel.Completion.Buffer.Group = .none
 
                 init() {}
             }

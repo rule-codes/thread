@@ -10,14 +10,16 @@
         import Buffer
         import Buffer_Linear
         import Storage
+        import Pool
+        import Pool_Bounded
 
         extension Kernel.Completion {
 
             public actor Actor {
 
-                nonisolated private let completion: Thread.Executor.Completion
+                nonisolated let completion: Thread.Executor.Completion
 
-                private let state: State
+                let state: State
 
                 public init(
                     maxCompletionsPerPoll: Kernel.Completion.Event.Count = 256
@@ -93,7 +95,9 @@
                 let id = entry.id
                 let submission = Kernel.Completion.Submission(
                     opcode: entry.opcode,
-                    token: id
+                    token: id,
+                    bufferGroup: entry.group,
+                    flags: entry.flags
                 )
 
                 var submitError: Kernel.Completion.Error? = nil
@@ -127,6 +131,8 @@
             public func submit<R>(
                 _ opcode: Kernel.Completion.Submission.Opcode,
                 descriptor: consuming Kernel.Descriptor? = nil,
+                group: Kernel.Completion.Buffer.Group = .none,
+                flags: Kernel.Completion.Submission.Options = [],
                 mapEvent: (Kernel.Completion.Event) throws(Kernel.Completion.Failure) -> R
             ) async throws(Kernel.Completion.Failure) -> R {
                 let id = state.token()
@@ -143,7 +149,9 @@
                                 id: id,
                                 opcode: opcode,
                                 descriptor: consume descriptor,
-                                flag: flag
+                                group: group,
+                                flag: flag,
+                                flags: flags
                             )
                             result = .success(received)
                         } catch {
@@ -186,7 +194,9 @@
                 id: Kernel.Completion.Token,
                 opcode: Kernel.Completion.Submission.Opcode,
                 descriptor: consuming Kernel.Descriptor?,
-                flag: Kernel.Completion.Cancellation
+                group: Kernel.Completion.Buffer.Group,
+                flag: Kernel.Completion.Cancellation,
+                flags: Kernel.Completion.Submission.Options
             ) async throws(Kernel.Completion.Error) -> Kernel.Completion.Event? {
                 var submitError: Kernel.Completion.Error? = nil
                 let event: Kernel.Completion.Event? = await withCheckedContinuation {
@@ -195,8 +205,10 @@
                         id: id,
                         opcode: opcode,
                         descriptor: consume descriptor,
+                        group: group,
                         flag: flag,
-                        continuation: c
+                        continuation: c,
+                        flags: flags
                     )
                     descriptor = nil
                     do throws(Kernel.Completion.Error) {
@@ -261,5 +273,155 @@
             }
         }
 
+        extension Kernel.Completion.Actor {
+
+            public func pool(count: Memory.Pool.Count, size: Memory.Address.Count) {
+                let capacity: Pool.Capacity
+                do throws(Pool.Error) {
+                    capacity = try Pool.Capacity(count.underlying)
+                } catch {
+                    state.pool = nil
+                    return
+                }
+                state.size = size
+                state.pool = Pool.Bounded<Memory.Heap>(
+                    capacity: capacity,
+                    create: { () async throws(Pool.Lifecycle.Error) -> sending Memory.Heap in
+                        Memory.Heap(byteCount: size, alignment: Memory.Page.size.alignment)
+                    },
+                    destroy: { _ in }
+                )
+            }
+
+            public func shutdown() async {
+                guard let pool = state.pool else { return }
+                state.pool = nil
+                await pool.shutdown()
+            }
+
+            public func provide(
+                group: Kernel.Completion.Buffer.Group,
+                count: Memory.Pool.Count,
+                size: Memory.Address.Count
+            ) throws(Kernel.Completion.Error) {
+                let supply = try completion.kernel.provide(group: group, count: count, size: size)
+                state.group = group
+                state.home.hold(supply)
+            }
+
+            public func register(
+                slots count: Memory.Pool.Count,
+                size: Memory.Address.Count
+            ) throws(Kernel.Completion.Error) {
+                let slots = try completion.kernel.register(slots: count, size: size)
+                state.home.hold(slots)
+            }
+        }
+
+        extension Kernel.Completion.Actor {
+
+            public func lease(
+                minimum: Memory.Address.Count
+            ) async throws(Kernel.Completion.Lease.Error) -> Kernel.Completion.Lease {
+                guard let pool = state.pool else { throw .absent }
+                guard minimum <= state.size else { throw .size }
+                let loan: Pool.Bounded<Memory.Heap>.Loan
+                do throws(Pool.Lifecycle.Error) {
+                    loan = try await pool.acquire()
+                } catch {
+                    switch error {
+                    case .cancelled: throw .cancelled
+                    case .shutdown, .creationFailed: throw .shutdown
+                    }
+                }
+                // SAFETY: the heap of the loan stays where it is until the loan goes back, and the lease owns the loan.
+                let base = unsafe UnsafeMutableRawPointer(mutating: Self.address(of: loan.resource).pointer)
+                return unsafe Kernel.Completion.Lease(
+                    origin: .pool(loan),
+                    base: base,
+                    capacity: Int(bitPattern: state.size),
+                    count: 0
+                )
+            }
+
+            public func lease(
+                slot minimum: Memory.Address.Count
+            ) throws(Kernel.Completion.Lease.Error) -> Kernel.Completion.Lease {
+                let home = state.home
+                let (slot, address, capacity) = try home.slot(minimum: minimum)
+                // SAFETY: the address is the slot's own, in memory the home keeps while a lease holds the slot.
+                return unsafe Kernel.Completion.Lease(
+                    origin: .registered(slot, home),
+                    base: UnsafeMutableRawPointer(mutating: address.pointer),
+                    capacity: capacity,
+                    count: 0
+                )
+            }
+
+            public func lease(
+                _ event: Kernel.Completion.Event
+            ) throws(Kernel.Completion.Lease.Error) -> Kernel.Completion.Lease? {
+                try state.home.lease(event)
+            }
+        }
+
+        extension Kernel.Completion.Actor {
+
+            private static func address(of heap: borrowing Memory.Heap) -> Memory.Address {
+                heap.bytes.withUnsafeBytes { bytes in
+                    guard let start = bytes.baseAddress else {
+                        preconditionFailure("a heap of a pool has bytes")
+                    }
+                    return unsafe Memory.Address(start)
+                }
+            }
+
+            public func read(
+                into lease: inout Kernel.Completion.Lease,
+                from descriptor: consuming Kernel.Descriptor,
+                offset: Kernel.File.Offset? = nil
+            ) async throws(Kernel.Completion.Failure) -> Cardinal {
+                let length = Memory.Address.Count(UInt(lease.capacity))
+                let opcode: Kernel.Completion.Submission.Opcode =
+                    if let slot = lease.slot {
+                        .registered(.read(slot: slot, length: length, offset: offset))
+                    } else {
+                        unsafe .read(address: Memory.Address(lease.base), length: length, offset: offset)
+                    }
+                let count = try await submit(opcode, descriptor: consume descriptor) {
+                    event throws(Kernel.Completion.Failure) in
+                    if let error = event.result.failure { throw Kernel.Completion.Failure(error) }
+                    guard let value = event.result.value else {
+                        preconditionFailure("a completion without a failure carries a value")
+                    }
+                    return Int(value)
+                }
+                lease.filled(count)
+                return Cardinal(UInt(count))
+            }
+
+            public func receive(
+                from descriptor: consuming Kernel.Descriptor
+            ) async throws(Kernel.Completion.Failure) -> Kernel.Completion.Lease? {
+                let event = try await submit(
+                    .receive(address: 0, length: 0),
+                    descriptor: consume descriptor,
+                    group: state.group,
+                    flags: .bufferSelect
+                ) { event throws(Kernel.Completion.Failure) in
+                    if let error = event.result.failure { throw Kernel.Completion.Failure(error) }
+                    return event
+                }
+                do throws(Kernel.Completion.Lease.Error) {
+                    return try lease(event)
+                } catch {
+                    switch error {
+                    case .kernel(let error): throw .kernel(error)
+                    case .exhausted: throw .kernel(.exhausted)
+                    case .absent, .size, .shutdown, .cancelled: throw .kernel(.invalidSlot)
+                    }
+                }
+            }
+        }
     #endif
 #endif

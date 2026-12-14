@@ -13,6 +13,10 @@
                 @usableFromInline
                 var descriptor: POSIX.Kernel.Descriptor?
 
+                public let group: POSIX.Kernel.Completion.Buffer.Group
+
+                public let flags: POSIX.Kernel.Completion.Submission.Options
+
                 public let flag: POSIX.Kernel.Completion.Cancellation
 
                 var _continuation: CheckedContinuation<POSIX.Kernel.Completion.Event?, Never>?
@@ -21,12 +25,16 @@
                     id: POSIX.Kernel.Completion.Token,
                     opcode: POSIX.Kernel.Completion.Submission.Opcode,
                     descriptor: consuming POSIX.Kernel.Descriptor?,
+                    group: POSIX.Kernel.Completion.Buffer.Group = .none,
                     flag: POSIX.Kernel.Completion.Cancellation,
-                    continuation: CheckedContinuation<POSIX.Kernel.Completion.Event?, Never>
+                    continuation: CheckedContinuation<POSIX.Kernel.Completion.Event?, Never>,
+                    flags: POSIX.Kernel.Completion.Submission.Options = []
                 ) {
                     self.id = id
                     self.opcode = opcode
                     self.descriptor = descriptor
+                    self.group = group
+                    self.flags = flags
                     self.flag = flag
                     self._continuation = continuation
                 }

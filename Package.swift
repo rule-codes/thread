@@ -56,6 +56,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/io", branch: "main"),
         .package(url: "https://github.com/rule-codes/buffer", branch: "main", traits: ["Linear"]),
         .package(url: "https://github.com/rule-codes/memory", branch: "main"),
+        .package(url: "https://github.com/rule-codes/pool", branch: "main", traits: ["Concurrency"]),
         .package(url: "https://github.com/rule-codes/dictionary", branch: "main"),
         .package(url: "https://github.com/rule-codes/hash-table", branch: "main"),
         .package(
@@ -123,6 +124,8 @@ let package = Package(
                 .product(name: "Buffer", package: "buffer"),
                 .product(name: "Buffer Linear", package: "buffer"),
                 .product(name: "Memory", package: "memory"),
+                .product(name: "Pool", package: "pool"),
+                .product(name: "Pool Bounded", package: "pool"),
                 .product(name: "Dictionary", package: "dictionary"),
                 .product(name: "Hash Table Indexed", package: "hash-table"),
                 .product(name: "Storage", package: "storage"),
