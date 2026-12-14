@@ -21,6 +21,16 @@ enum `Thread.Executor.Main Tests` {}
             flag.withLock { $0 = true }
         }
     }
+
+    private actor MainTally {
+        nonisolated var unownedExecutor: UnownedSerialExecutor {
+            unsafe Thread.Executor.Main.shared.asUnownedSerialExecutor()
+        }
+
+        var runs = [Int](repeating: 0, count: 4_000)
+
+        func mark(_ slot: Int) { runs[slot] += 1 }
+    }
 #endif
 
 extension `Thread.Executor.Main Tests` {
@@ -70,6 +80,34 @@ extension `Thread.Executor.Main Tests` {
                 main.shutdown()
                 main.run()
                 main.run(until: { false })
+            }
+
+            @Test(.timeLimit(.minutes(2)))
+            func `each job runs once on Main.shared under many producers`() async {
+                await Thread.Executor.Test.Turn.exit.take()
+                defer { Thread.Executor.Test.Turn.exit.give() }
+
+                await #expect(processExitsWith: .success) {
+                    let main = Thread.Executor.Main.shared
+                    let running = try Kernel.Thread.spawn { main.run() }
+                    let tally = MainTally()
+                    await withTaskGroup(of: Void.self) { group in
+                        for producer in 0..<8 {
+                            group.addTask {
+                                var tasks: [Task<Void, Never>] = []
+                                for index in 0..<500 {
+                                    let slot = producer * 500 + index
+                                    tasks.append(Task { await tally.mark(slot) })
+                                }
+                                for task in tasks { await task.value }
+                            }
+                        }
+                    }
+                    let counts = await tally.runs
+                    precondition(counts.allSatisfy { $0 == 1 }, "a job on Main.shared ran not exactly once")
+                    main.stop()
+                    try running.join()
+                }
             }
 
             @Test(.timeLimit(.minutes(1)))

@@ -1,7 +1,7 @@
 extension Thread {
 
     // swift-linter:disable:next unchecked sendable without reason
-    // REASON: loop is let and its queue is guarded by loop.wait's lock; threadHandle is written in init before the executor is shared, then read and taken only while that lock is held, or in deinit, when no other reference is left.
+    // REASON: loop is let and its inbox is lock-free; threadHandle is written in init before the executor is shared, then read and taken only while the lock of loop.inbox.wait is held, or in deinit, when no other reference is left.
     public final class Executor: SerialExecutor, TaskExecutor, @unchecked Sendable {
         public let hops = Executor::Executor.Hop.Count()
 
@@ -41,15 +41,8 @@ extension Thread.Executor {
         hops.record()
 
         let loop = self.loop
-        let runInline: Bool = loop.wait.withLock {
-            guard !loop.exited else { return true }
-            loop.jobs.enqueue(job)
-            return false
-        }
-        if runInline {
+        if !loop.inbox.push(job) {
             run(job)
-        } else {
-            loop.wait.wake()
         }
     }
 
@@ -79,7 +72,7 @@ extension Thread.Executor {
 extension Thread.Executor {
 
     public func isIsolatingCurrentContext() -> Bool? {
-        loop.wait.withLock { threadHandle?.isCurrent }
+        loop.inbox.wait.withLock { threadHandle?.isCurrent }
     }
 
     // swift-linter:disable:next compound identifier
@@ -103,7 +96,7 @@ extension Thread.Executor {
 
     public func shutdown() {
         var taken: Kernel.Thread.Handle? = nil
-        loop.wait.withLock { taken = threadHandle.take() }
+        loop.inbox.wait.withLock { taken = threadHandle.take() }
         guard let handle = taken else { return }
 
         loop.end()
@@ -180,10 +173,7 @@ extension Thread.Executor {
 extension Thread.Executor {
 
     public var runtime: Executor.Runtime {
-        loop.wait.withLock {
-            if loop.exited { return .terminated }
-            if loop.shutdown.isSet { return .draining }
-            return .running
-        }
+        if loop.exited.isSet { return .terminated }
+        return loop.shutdown.isSet ? .draining : .running
     }
 }

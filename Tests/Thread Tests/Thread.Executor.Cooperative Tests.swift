@@ -27,6 +27,22 @@ extension Cooperator {
     func increment() { value += 1 }
 }
 
+private actor Tally {
+    nonisolated let cooperative: Thread.Executor.Cooperative
+    var runs: [Int]
+
+    init(_ cooperative: Thread.Executor.Cooperative, slots: Int) {
+        self.cooperative = cooperative
+        self.runs = [Int](repeating: 0, count: slots)
+    }
+
+    nonisolated var unownedExecutor: UnownedSerialExecutor {
+        unsafe cooperative.asUnownedSerialExecutor()
+    }
+
+    func mark(_ slot: Int) { runs[slot] += 1 }
+}
+
 private final class OneShot: Sendable {
     private let resumed = Atomic<Bool>(false)
 
@@ -183,6 +199,40 @@ extension Thread.Executor.Cooperative.Test.Integration {
         await helper.increment()
         let result = await helper.value
         #expect(result == 1)
+
+        executor.shutdown()
+
+        do throws(Kernel.Thread.Error) {
+            try thread.join()
+        } catch {
+        }
+    }
+
+    @Test(.timeLimit(.minutes(2)))
+    func `each job runs once under many producers`() async {
+        let executor = Thread.Executor.Cooperative()
+        let producers = 8
+        let perProducer = 500
+        let tally = Tally(executor, slots: producers * perProducer)
+
+        let thread = Kernel.Thread.Handle.Reference(
+            Kernel.Thread.trap { executor.run() }
+        )
+
+        await withTaskGroup(of: Void.self) { group in
+            for producer in 0..<producers {
+                group.addTask {
+                    var tasks: [Task<Void, Never>] = []
+                    for index in 0..<perProducer {
+                        let slot = producer * perProducer + index
+                        tasks.append(Task { await tally.mark(slot) })
+                    }
+                    for task in tasks { await task.value }
+                }
+            }
+        }
+        let counts = await tally.runs
+        #expect(counts.allSatisfy { $0 == 1 })
 
         executor.shutdown()
 

@@ -1,6 +1,6 @@
 import CPU
-import Index
-import Queue
+import Executor
+import Stack_Atomic
 extension Thread.Executor {
 
     final class Loop {
@@ -8,21 +8,18 @@ extension Thread.Executor {
         let mode: Mode
         let priorityTracking: Bool
 
-        let wait: Thread.Executor.Wait.Condvar
-        var jobs: Queue::Queue<UnownedJob>
+        let inbox: Thread.Executor.Wait.Inbox
         let shutdown: CPU.Atomic.Flag
-
-        var exited: Bool
+        let exited: CPU.Atomic.Flag
 
         unowned var executor: Thread.Executor?
 
         init(mode: Mode, priorityTracking: Bool) {
             self.mode = mode
             self.priorityTracking = priorityTracking
-            self.wait = .init()
-            self.jobs = .init(minimumCapacity: Index<UnownedJob>.Count(64))
+            self.inbox = .init()
             self.shutdown = .init()
-            self.exited = false
+            self.exited = .init()
             self.executor = nil
         }
     }
@@ -32,25 +29,25 @@ extension Thread.Executor.Loop {
 
     func run() {
         while true {
-            let job: UnownedJob? = wait.withLock {
-                while jobs.isEmpty && !shutdown.isSet {
-                    wait.wait()
+            var jobs = inbox.jobs.take()
+            if jobs.isEmpty {
+                guard shutdown.isSet else {
+                    inbox.sleep(unless: { shutdown.isSet })
+                    continue
                 }
-                guard !shutdown.isSet || !jobs.isEmpty else {
-                    exited = true
-                    return nil
-                }
-                return jobs.dequeue()
+                guard inbox.jobs.close() else { continue }
+                exited.set()
+                return
             }
-            guard let job, let executor else { return }
-            executor.run(job)
+            while let link = jobs.next() {
+                guard let executor else { return }
+                executor.run(link.job)
+            }
         }
     }
 
     func end() {
-        wait.withLock {
-            shutdown.set()
-        }
-        wait.wake.all()
+        shutdown.set()
+        inbox.wake()
     }
 }
