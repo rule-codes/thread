@@ -1,14 +1,14 @@
-#if Completion
+#if Lease
     #if !os(Windows)
-        import Kernel_Completion
-        import Memory
+        package import Kernel_Completion
+        package import Memory
         import Synchronization
 
-        extension POSIX.Kernel.Completion.Lease {
+        extension POSIX.Kernel.Lease {
 
             // swift-linter:disable:next unchecked sendable without reason
             // REASON: a lease is given back from any task, and the ring and the slots are not safe to share; every take and every give-back runs under `lock`.
-            final class Home: @unchecked Sendable {
+            package final class Home: @unchecked Sendable {
 
                 // swift-linter:disable:next lock without reason
                 // REASON: a lease is given back from any task, in a deinit that cannot await, so an actor cannot guard the ring and the slots; they are ~Copyable and not Sendable, so they stay beside the lock.
@@ -22,13 +22,13 @@
 
                 private var size: Memory.Address.Count = .zero
 
-                init() {}
+                package init() {}
             }
         }
 
-        extension POSIX.Kernel.Completion.Lease.Home {
+        extension POSIX.Kernel.Lease.Home {
 
-            func hold(_ supply: consuming POSIX.Kernel.Completion.Buffer.Supply) {
+            package func hold(_ supply: consuming POSIX.Kernel.Completion.Buffer.Supply) {
                 let size = Int(bitPattern: supply.size)
                 var incoming: POSIX.Kernel.Completion.Buffer.Supply? = consume supply
                 lock.withLock { _ in
@@ -37,7 +37,7 @@
                 }
             }
 
-            func hold(_ slots: consuming POSIX.Kernel.Completion.Buffer.Registered) {
+            package func hold(_ slots: consuming POSIX.Kernel.Completion.Buffer.Registered) {
                 let size = slots.size
                 var incoming: POSIX.Kernel.Completion.Buffer.Registered? = consume slots
                 lock.withLock { _ in
@@ -47,12 +47,12 @@
             }
         }
 
-        extension POSIX.Kernel.Completion.Lease.Home {
+        extension POSIX.Kernel.Lease.Home {
 
-            func slot(
+            package func slot(
                 minimum: Memory.Address.Count
-            ) throws(POSIX.Kernel.Completion.Lease.Error) -> (POSIX.Kernel.Completion.Buffer.Registered.Slot, Memory.Address, Int) {
-                try lock.withLock { _ throws(POSIX.Kernel.Completion.Lease.Error) in
+            ) throws(POSIX.Kernel.Lease.Error) -> (POSIX.Kernel.Completion.Buffer.Registered.Slot, Memory.Address, Int) {
+                try lock.withLock { _ throws(POSIX.Kernel.Lease.Error) in
                     guard size > .zero else { throw .absent }
                     guard minimum <= size else { throw .size }
                     let slot: POSIX.Kernel.Completion.Buffer.Registered.Slot?
@@ -66,7 +66,7 @@
                 }
             }
 
-            func free(_ slot: POSIX.Kernel.Completion.Buffer.Registered.Slot) {
+            package func free(_ slot: POSIX.Kernel.Completion.Buffer.Registered.Slot) {
                 lock.withLock { _ in
                     do throws(Memory.Pool.Error) {
                         try slots?.deallocate(at: slot)
@@ -77,13 +77,13 @@
             }
         }
 
-        extension POSIX.Kernel.Completion.Lease.Home {
+        extension POSIX.Kernel.Lease.Home {
 
-            func lease(
+            package func lease(
                 _ event: POSIX.Kernel.Completion.Event
-            ) throws(POSIX.Kernel.Completion.Lease.Error) -> POSIX.Kernel.Completion.Lease? {
-                var lease: POSIX.Kernel.Completion.Lease? = nil
-                try lock.withLock { _ throws(POSIX.Kernel.Completion.Lease.Error) in
+            ) throws(POSIX.Kernel.Lease.Error) -> POSIX.Kernel.Lease? {
+                var lease: POSIX.Kernel.Lease? = nil
+                try lock.withLock { _ throws(POSIX.Kernel.Lease.Error) in
                     guard ring > 0 else { throw .absent }
                     var buffer: POSIX.Kernel.Completion.Buffer.Provided?
                     do throws(POSIX.Kernel.Completion.Error) {
@@ -95,7 +95,7 @@
                     let count = buffer.count
                     let address = buffer.address
                     // SAFETY: the buffer lies in the ring's memory, which the ring keeps while the lease holds the buffer.
-                    lease = unsafe POSIX.Kernel.Completion.Lease(
+                    lease = unsafe POSIX.Kernel.Lease(
                         origin: .provided(buffer, self),
                         base: UnsafeMutableRawPointer(mutating: address.pointer),
                         capacity: ring,
@@ -105,7 +105,7 @@
                 return lease
             }
 
-            func recycle(_ buffer: consuming POSIX.Kernel.Completion.Buffer.Provided) {
+            package func recycle(_ buffer: consuming POSIX.Kernel.Completion.Buffer.Provided) {
                 var buffer: POSIX.Kernel.Completion.Buffer.Provided? = consume buffer
                 lock.withLock { _ in
                     _ = buffer.take()

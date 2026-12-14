@@ -1,12 +1,12 @@
-#if Completion
+#if Lease
     #if !os(Windows)
-        import Kernel_Completion
-        import Memory
-        import Pool_Bounded
+        package import Kernel_Completion
+        package import Memory
+        package import Pool_Bounded
 
-        extension POSIX.Kernel.Completion.Lease {
+        extension POSIX.Kernel.Lease {
 
-            enum Origin: ~Copyable {
+            package enum Origin: ~Copyable {
 
                 case pool(Pool.Bounded<Memory.Heap>.Loan)
 

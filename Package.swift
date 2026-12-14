@@ -17,8 +17,17 @@ let package = Package(
         .library(name: "Thread Completion", targets: ["Thread Completion"]),
     ],
     traits: [
-        .trait(name: "Event", description: "Thread Event: Kernel.Event.Actor, the actor of the event loop Thread.Executor.Polling (kqueue, epoll), over IO and Async Channel"),
-        .trait(name: "Completion", description: "Thread Completion: Kernel.Completion.Actor, the actor of the completion loop Thread.Executor.Completion (io_uring), over IO, Buffer and Dictionary"),
+        .trait(name: "Lease", description: "Thread Lease: Kernel.Lease, a region of bytes that goes back where it came from, over Pool and Memory"),
+        .trait(
+            name: "Event",
+            description: "Thread Event: Kernel.Event.Actor, the actor of the event loop Thread.Executor.Polling (kqueue, epoll), over IO and Async Channel",
+            enabledTraits: ["Lease"]
+        ),
+        .trait(
+            name: "Completion",
+            description: "Thread Completion: Kernel.Completion.Actor, the actor of the completion loop Thread.Executor.Completion (io_uring), over IO, Buffer and Dictionary",
+            enabledTraits: ["Lease"]
+        ),
     ],
     dependencies: [
         .package(url: "https://github.com/rule-codes/kernel", branch: "main"),
@@ -93,9 +102,20 @@ let package = Package(
             ]
         ),
         .target(
+            name: "Thread Lease",
+            dependencies: [
+                .product(name: "Kernel", package: "kernel"),
+                .product(name: "Kernel Completion", package: "kernel"),
+                .product(name: "Memory", package: "memory"),
+                .product(name: "Pool", package: "pool"),
+                .product(name: "Pool Bounded", package: "pool"),
+            ]
+        ),
+        .target(
             name: "Thread Event",
             dependencies: [
                 .target(name: "Thread"),
+                .target(name: "Thread Lease"),
                 .product(name: "Kernel", package: "kernel"),
                 .product(name: "IO", package: "io"),
                 .product(name: "Async Lifecycle", package: "async"),
@@ -118,14 +138,13 @@ let package = Package(
             name: "Thread Completion",
             dependencies: [
                 .target(name: "Thread"),
+                .target(name: "Thread Lease"),
                 .product(name: "Kernel", package: "kernel"),
                 .product(name: "Kernel Completion", package: "kernel"),
                 .product(name: "IO", package: "io"),
                 .product(name: "Buffer", package: "buffer"),
                 .product(name: "Buffer Linear", package: "buffer"),
                 .product(name: "Memory", package: "memory"),
-                .product(name: "Pool", package: "pool"),
-                .product(name: "Pool Bounded", package: "pool"),
                 .product(name: "Dictionary", package: "dictionary"),
                 .product(name: "Hash Table Indexed", package: "hash-table"),
                 .product(name: "Storage", package: "storage"),

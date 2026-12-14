@@ -2,16 +2,14 @@
     #if !os(Windows)
 
         import Kernel_Completion
-        import Thread
-        import Synchronization
+        public import Thread
         import Memory
         import Dictionary
         import Hash_Table_Indexed
         import Buffer
         import Buffer_Linear
         import Storage
-        import Pool
-        import Pool_Bounded
+        import Thread_Lease
 
         extension Kernel.Completion {
 
@@ -69,6 +67,10 @@
 
             nonisolated public var hops: Cardinal {
                 completion.hops.capture()
+            }
+
+            nonisolated public var executor: Thread.Executor.Completion {
+                completion
             }
         }
 
@@ -136,139 +138,53 @@
                 mapEvent: (Kernel.Completion.Event) throws(Kernel.Completion.Failure) -> R
             ) async throws(Kernel.Completion.Failure) -> R {
                 let id = state.token()
-                let flag = Kernel.Completion.Cancellation()
-                let coord = CancelCoordinator()
-                var cancelSubmitError: Kernel.Completion.Error? = nil
+                var submitError: Kernel.Completion.Error? = nil
 
-                let outcome: Result<Kernel.Completion.Event?, Kernel.Completion.Error> =
-                    await withTaskCancellationHandler {
-
-                        let result: Result<Kernel.Completion.Event?, Kernel.Completion.Error>
+                let event: Kernel.Completion.Event? = await withTaskCancellationHandler {
+                    await unsafe withUnsafeContinuation {
+                        (continuation: UnsafeContinuation<Kernel.Completion.Event?, Never>) in
+                        let entry = unsafe Kernel.Completion.Entry(
+                            id: id,
+                            opcode: opcode,
+                            descriptor: descriptor.take(),
+                            group: group,
+                            continuation: continuation,
+                            flags: flags
+                        )
                         do throws(Kernel.Completion.Error) {
-                            let received = try await awaitEvent(
-                                id: id,
-                                opcode: opcode,
-                                descriptor: consume descriptor,
-                                group: group,
-                                flag: flag,
-                                flags: flags
-                            )
-                            result = .success(received)
+                            try self.submit(consume entry)
                         } catch {
-                            result = .failure(error)
-                        }
-                        descriptor = nil
-
-                        if let cancel = coord.settle() {
-                            cancelSubmitError = await cancel.value
-                        }
-
-                        return result
-                    } onCancel: {
-
-                        coord.begin {
-                            flag.set()
-                            return Task { await self.submitAsyncCancel(targetID: id) }
+                            submitError = error
                         }
                     }
-
-                let event: Kernel.Completion.Event?
-                switch outcome {
-                case .success(let received):
-                    event = received
-
-                case .failure(let error):
-                    throw .kernel(error)
+                } onCancel: {
+                    Task { await self.cancel(id) }
                 }
 
+                if let submitError {
+                    throw .kernel(submitError)
+                }
                 guard let event else {
-                    if let error = cancelSubmitError {
-                        throw .kernel(error)
-                    }
                     throw .cancelled
                 }
                 return try mapEvent(event)
             }
 
-            private func awaitEvent(
-                id: Kernel.Completion.Token,
-                opcode: Kernel.Completion.Submission.Opcode,
-                descriptor: consuming Kernel.Descriptor?,
-                group: Kernel.Completion.Buffer.Group,
-                flag: Kernel.Completion.Cancellation,
-                flags: Kernel.Completion.Submission.Options
-            ) async throws(Kernel.Completion.Error) -> Kernel.Completion.Event? {
-                var submitError: Kernel.Completion.Error? = nil
-                let event: Kernel.Completion.Event? = await withCheckedContinuation {
-                    (c: CheckedContinuation<Kernel.Completion.Event?, Never>) in
-                    let entry = Kernel.Completion.Entry(
+            private func cancel(_ target: Kernel.Completion.Token) async {
+                guard state.entries.modify(forKey: target, { $0.cancelled = true }) != nil else { return }
+                let id = state.token()
+                let _: Kernel.Completion.Event? = await unsafe withUnsafeContinuation {
+                    (continuation: UnsafeContinuation<Kernel.Completion.Event?, Never>) in
+                    let entry = unsafe Kernel.Completion.Entry(
                         id: id,
-                        opcode: opcode,
-                        descriptor: consume descriptor,
-                        group: group,
-                        flag: flag,
-                        continuation: c,
-                        flags: flags
+                        opcode: .cancel(target: target),
+                        descriptor: nil,
+                        continuation: continuation
                     )
-                    descriptor = nil
                     do throws(Kernel.Completion.Error) {
                         try self.submit(consume entry)
                     } catch {
-                        submitError = error
                     }
-                }
-                if let submitError {
-                    throw submitError
-                }
-                return event
-            }
-
-            private func submitAsyncCancel(
-                targetID: Kernel.Completion.Token
-            ) async -> Kernel.Completion.Error? {
-                let cancelID = state.token()
-                let cancelFlag = Kernel.Completion.Cancellation()
-
-                var submitError: Kernel.Completion.Error? = nil
-                let _: Kernel.Completion.Event? = await withCheckedContinuation {
-                    (c: CheckedContinuation<Kernel.Completion.Event?, Never>) in
-                    let cancelEntry = Kernel.Completion.Entry(
-                        id: cancelID,
-                        opcode: .cancel(target: targetID),
-                        descriptor: nil,
-                        flag: cancelFlag,
-                        continuation: c
-                    )
-                    do throws(Kernel.Completion.Error) {
-                        try self.submit(consume cancelEntry)
-                    } catch {
-                        submitError = error
-                    }
-                }
-                return submitError
-            }
-        }
-
-        extension Kernel.Completion.Actor {
-
-            fileprivate final class CancelCoordinator: Sendable {
-                private let state = Mutex<(settled: Bool, cancel: Task<Kernel.Completion.Error?, Never>?)>((false, nil))
-            }
-        }
-
-        extension Kernel.Completion.Actor.CancelCoordinator {
-
-            fileprivate func begin(_ start: () -> Task<Kernel.Completion.Error?, Never>) {
-                state.withLock { state in
-                    guard !state.settled, state.cancel == nil else { return }
-                    state.cancel = start()
-                }
-            }
-
-            fileprivate func settle() -> Task<Kernel.Completion.Error?, Never>? {
-                state.withLock { state in
-                    state.settled = true
-                    return state.cancel
                 }
             }
         }
@@ -276,27 +192,13 @@
         extension Kernel.Completion.Actor {
 
             public func pool(count: Memory.Pool.Count, size: Memory.Address.Count) {
-                let capacity: Pool.Capacity
-                do throws(Pool.Error) {
-                    capacity = try Pool.Capacity(count.underlying)
-                } catch {
-                    state.pool = nil
-                    return
-                }
-                state.size = size
-                state.pool = Pool.Bounded<Memory.Heap>(
-                    capacity: capacity,
-                    create: { () async throws(Pool.Lifecycle.Error) -> sending Memory.Heap in
-                        Memory.Heap(byteCount: size, alignment: Memory.Page.size.alignment)
-                    },
-                    destroy: { _ in }
-                )
+                state.reserve = Kernel.Lease.Reserve(count: count, size: size)
             }
 
             public func shutdown() async {
-                guard let pool = state.pool else { return }
-                state.pool = nil
-                await pool.shutdown()
+                guard let reserve = state.reserve else { return }
+                state.reserve = nil
+                await reserve.shutdown()
             }
 
             public func provide(
@@ -322,35 +224,18 @@
 
             public func lease(
                 minimum: Memory.Address.Count
-            ) async throws(Kernel.Completion.Lease.Error) -> Kernel.Completion.Lease {
-                guard let pool = state.pool else { throw .absent }
-                guard minimum <= state.size else { throw .size }
-                let loan: Pool.Bounded<Memory.Heap>.Loan
-                do throws(Pool.Lifecycle.Error) {
-                    loan = try await pool.acquire()
-                } catch {
-                    switch error {
-                    case .cancelled: throw .cancelled
-                    case .shutdown, .creationFailed: throw .shutdown
-                    }
-                }
-                // SAFETY: the heap of the loan stays where it is until the loan goes back, and the lease owns the loan.
-                let base = unsafe UnsafeMutableRawPointer(mutating: Self.address(of: loan.resource).pointer)
-                return unsafe Kernel.Completion.Lease(
-                    origin: .pool(loan),
-                    base: base,
-                    capacity: Int(bitPattern: state.size),
-                    count: 0
-                )
+            ) async throws(Kernel.Lease.Error) -> Kernel.Lease {
+                guard let reserve = state.reserve else { throw .absent }
+                return try await reserve.lease(minimum: minimum)
             }
 
             public func lease(
                 slot minimum: Memory.Address.Count
-            ) throws(Kernel.Completion.Lease.Error) -> Kernel.Completion.Lease {
+            ) throws(Kernel.Lease.Error) -> Kernel.Lease {
                 let home = state.home
                 let (slot, address, capacity) = try home.slot(minimum: minimum)
                 // SAFETY: the address is the slot's own, in memory the home keeps while a lease holds the slot.
-                return unsafe Kernel.Completion.Lease(
+                return unsafe Kernel.Lease(
                     origin: .registered(slot, home),
                     base: UnsafeMutableRawPointer(mutating: address.pointer),
                     capacity: capacity,
@@ -360,24 +245,15 @@
 
             public func lease(
                 _ event: Kernel.Completion.Event
-            ) throws(Kernel.Completion.Lease.Error) -> Kernel.Completion.Lease? {
+            ) throws(Kernel.Lease.Error) -> Kernel.Lease? {
                 try state.home.lease(event)
             }
         }
 
         extension Kernel.Completion.Actor {
 
-            private static func address(of heap: borrowing Memory.Heap) -> Memory.Address {
-                heap.bytes.withUnsafeBytes { bytes in
-                    guard let start = bytes.baseAddress else {
-                        preconditionFailure("a heap of a pool has bytes")
-                    }
-                    return unsafe Memory.Address(start)
-                }
-            }
-
             public func read(
-                into lease: inout Kernel.Completion.Lease,
+                into lease: inout Kernel.Lease,
                 from descriptor: consuming Kernel.Descriptor,
                 offset: Kernel.File.Offset? = nil
             ) async throws(Kernel.Completion.Failure) -> Cardinal {
@@ -402,7 +278,7 @@
 
             public func receive(
                 from descriptor: consuming Kernel.Descriptor
-            ) async throws(Kernel.Completion.Failure) -> Kernel.Completion.Lease? {
+            ) async throws(Kernel.Completion.Failure) -> Kernel.Lease? {
                 let event = try await submit(
                     .receive(address: 0, length: 0),
                     descriptor: consume descriptor,
@@ -412,7 +288,7 @@
                     if let error = event.result.failure { throw Kernel.Completion.Failure(error) }
                     return event
                 }
-                do throws(Kernel.Completion.Lease.Error) {
+                do throws(Kernel.Lease.Error) {
                     return try lease(event)
                 } catch {
                     switch error {

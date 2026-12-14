@@ -1,9 +1,10 @@
 #if Event
     #if !os(Windows)
         @_spi(Syscall) import Kernel
-        import Thread
+        public import Thread
         import Async_Channel
         import Memory
+        import Thread_Lease
 
         extension Kernel.Event {
 
@@ -86,6 +87,10 @@
             nonisolated public var hops: Cardinal {
                 polling.hops.capture()
             }
+
+            nonisolated public var executor: Thread.Executor.Polling {
+                polling
+            }
         }
 
         extension Kernel.Event.Actor {
@@ -109,11 +114,29 @@
 
             var registrations: [Kernel.Event.ID: Pending] { state.registrations }
 
-            public func shutdown() {
+            public func shutdown() async {
+                if let reserve = state.reserve {
+                    state.reserve = nil
+                    await reserve.shutdown()
+                }
                 state.cleanup()
                 guard !isPollingShutdown else { return }
                 isPollingShutdown = true
                 polling.shutdown()
+            }
+        }
+
+        extension Kernel.Event.Actor {
+
+            public func pool(count: Memory.Pool.Count, size: Memory.Address.Count) {
+                state.reserve = Kernel.Lease.Reserve(count: count, size: size)
+            }
+
+            public func lease(
+                minimum: Memory.Address.Count
+            ) async throws(Kernel.Lease.Error) -> Kernel.Lease {
+                guard let reserve = state.reserve else { throw .absent }
+                return try await reserve.lease(minimum: minimum)
             }
         }
 

@@ -1,23 +1,23 @@
-#if Completion
+#if Lease
     #if !os(Windows)
-        import Kernel_Completion
+        package import Kernel_Completion
         import Memory
         import Pool_Bounded
 
-        extension POSIX.Kernel.Completion {
+        extension POSIX.Kernel {
 
             @safe
             public struct Lease: ~Copyable {
 
                 var origin: Origin
 
-                let base: UnsafeMutableRawPointer
+                package let base: UnsafeMutableRawPointer
 
                 public let capacity: Int
 
                 public private(set) var count: Int
 
-                init(origin: consuming Origin, base: UnsafeMutableRawPointer, capacity: Int, count: Int) {
+                package init(origin: consuming Origin, base: UnsafeMutableRawPointer, capacity: Int, count: Int) {
                     self.origin = origin
                     unsafe self.base = base
                     self.capacity = capacity
@@ -41,9 +41,9 @@
 
         // swift-linter:disable:next unchecked sendable without reason
         // REASON: a lease is the one owner of its bytes, and it gives them back under the lock of its home, so it can go to another task.
-        extension POSIX.Kernel.Completion.Lease: @unchecked Sendable {}
+        extension POSIX.Kernel.Lease: @unchecked Sendable {}
 
-        extension POSIX.Kernel.Completion.Lease {
+        extension POSIX.Kernel.Lease {
 
             public consuming func release() {}
 
@@ -77,12 +77,12 @@
                 count = unsafe output.finalize(for: buffer)
             }
 
-            mutating func filled(_ count: Int) {
+            package mutating func filled(_ count: Int) {
                 precondition(count >= 0 && count <= capacity, "a lease holds no more bytes than its capacity")
                 self.count = count
             }
 
-            var slot: POSIX.Kernel.Completion.Buffer.Registered.Slot? {
+            package var slot: POSIX.Kernel.Completion.Buffer.Registered.Slot? {
                 switch origin {
                 case .registered(let slot, _): slot
                 case .pool: nil

@@ -1,5 +1,6 @@
 #if Event
     #if !os(Windows)
+        import Thread_Lease
 
         extension POSIX.Kernel.Event.Actor {
 
@@ -10,6 +11,7 @@
                 var registrations: [POSIX.Kernel.Event.ID: Pending] = [:]
                 var edges: [POSIX.Kernel.Event.ID: Edge] = [:]
                 var tokens: UInt64 = 0
+                var reserve: POSIX.Kernel.Lease.Reserve?
 
                 init() {}
             }

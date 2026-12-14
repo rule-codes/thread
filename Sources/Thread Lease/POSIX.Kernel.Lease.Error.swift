@@ -1,8 +1,8 @@
-#if Completion
+#if Lease
     #if !os(Windows)
-        import Kernel_Completion
+        public import Kernel_Completion
 
-        extension POSIX.Kernel.Completion.Lease {
+        extension POSIX.Kernel.Lease {
 
             public enum Error: Swift.Error, Sendable, Equatable {
 

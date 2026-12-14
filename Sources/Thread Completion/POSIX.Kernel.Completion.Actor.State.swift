@@ -4,8 +4,7 @@
         import Dictionary
         import Hash_Table_Indexed
         import Memory
-        import Pool
-        import Pool_Bounded
+        import Thread_Lease
 
         extension POSIX.Kernel.Completion.Actor {
 
@@ -14,9 +13,8 @@
             final class State: @unchecked Sendable {
                 var entries: Registry = Registry()
                 var next: UInt64 = 1
-                let home = POSIX.Kernel.Completion.Lease.Home()
-                var pool: Pool.Bounded<Memory.Heap>?
-                var size: Memory.Address.Count = .zero
+                let home = POSIX.Kernel.Lease.Home()
+                var reserve: POSIX.Kernel.Lease.Reserve?
                 var group: POSIX.Kernel.Completion.Buffer.Group = .none
 
                 init() {}
@@ -43,7 +41,7 @@
                 for index in events.indices {
                     let event = events[index]
                     if let entry = entries.remove(forKey: event.token) {
-                        if entry.flag.isSet && !event.result.isSuccess {
+                        if entry.cancelled && !event.result.isSuccess {
                             entry.cancel()
                         } else {
                             entry.resolve(with: event)

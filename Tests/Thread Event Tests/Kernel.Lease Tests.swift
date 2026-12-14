@@ -6,13 +6,14 @@
 
         @_spi(Syscall) @testable import Kernel
         @testable import Thread_Completion
+        @testable import Thread_Event
 
         @Suite(.serialized, .enabled(if: Linux.Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"))
-        struct `Kernel.Completion.Lease Tests` {
+        struct `Kernel.Lease Tests` {
 
             static let message: [Byte] = Array("lease".utf8).map { Byte($0) }
 
-            static func bytes(of lease: borrowing Kernel.Completion.Lease) -> [Byte] {
+            static func bytes(of lease: borrowing Kernel.Lease) -> [Byte] {
                 let span = lease.span
                 var bytes: [Byte] = []
                 for index in span.indices {
@@ -23,8 +24,8 @@
 
             @concurrent
             static func release(
-                _ first: consuming Kernel.Completion.Lease,
-                _ second: consuming Kernel.Completion.Lease
+                _ first: consuming Kernel.Lease,
+                _ second: consuming Kernel.Lease
             ) async {
                 first.release()
                 second.release()
@@ -78,11 +79,11 @@
             @Test(.timeLimit(.minutes(1)))
             func `a lease larger than the pool's buffers, or with no pool, is refused`() async throws {
                 let actor = try Kernel.Completion.Actor()
-                await #expect(throws: Kernel.Completion.Lease.Error.absent) {
+                await #expect(throws: Kernel.Lease.Error.absent) {
                     _ = try await actor.lease(minimum: 16)
                 }
                 await actor.pool(count: 1, size: 64)
-                await #expect(throws: Kernel.Completion.Lease.Error.size) {
+                await #expect(throws: Kernel.Lease.Error.size) {
                     _ = try await actor.lease(minimum: 65)
                 }
                 await actor.shutdown()
@@ -91,7 +92,7 @@
             @Test(.timeLimit(.minutes(1)))
             func `a lease of a registered slot is filled, read and given back`() async throws {
                 let actor = try Kernel.Completion.Actor()
-                await #expect(throws: Kernel.Completion.Lease.Error.absent) {
+                await #expect(throws: Kernel.Lease.Error.absent) {
                     _ = try await actor.lease(slot: 16)
                 }
                 try await actor.register(slots: 1, size: 4096)
@@ -100,7 +101,7 @@
 
                 do {
                     var lease = try await actor.lease(slot: 16)
-                    await #expect(throws: Kernel.Completion.Lease.Error.exhausted) {
+                    await #expect(throws: Kernel.Lease.Error.exhausted) {
                         _ = try await actor.lease(slot: 16)
                     }
                     let count = try await actor.read(
@@ -162,6 +163,34 @@
                 try await actor.lease(slot: 1).release()
                 await actor.shutdown()
             }
+
+            @Test(.timeLimit(.minutes(1)))
+            func `a lease from the pool of the event loop is filled, read and given back`() async throws {
+                let actor = try Kernel.Event.Actor()
+                await #expect(throws: Kernel.Lease.Error.absent) {
+                    _ = try await actor.lease(minimum: 16)
+                }
+                await actor.pool(count: 1, size: 4096)
+                await #expect(throws: Kernel.Lease.Error.size) {
+                    _ = try await actor.lease(minimum: 4097)
+                }
+
+                let first: UnsafeMutableRawPointer
+                do {
+                    var lease = try await actor.lease(minimum: 16)
+                    #expect(lease.capacity == 4096)
+                    lease.fill { output in
+                        for byte in Self.message { output.append(byte) }
+                    }
+                    #expect(Self.bytes(of: lease) == Self.message)
+                    unsafe first = lease.base
+                }
+
+                let again = try await actor.lease(minimum: 16)
+                #expect(unsafe again.base == first)
+                again.release()
+                await actor.shutdown()
+            }
         }
 
         #if !DEBUG
@@ -169,7 +198,7 @@
 
             extension Kernel.Completion.Actor {
 
-                func allocations(leases rounds: Int) async throws(Kernel.Completion.Lease.Error) -> Cardinal {
+                func allocations(leases rounds: Int) async throws(Kernel.Lease.Error) -> Cardinal {
                     var calls: Cardinal = .zero
                     for _ in 0..<rounds {
                         let before = Linux.Memory.Allocation.Count.capture()
@@ -186,13 +215,80 @@
                 }
             }
 
-            extension `Kernel.Completion.Lease Tests` {
+            extension Kernel.Completion.Actor {
+
+                func allocations(reads rounds: Int) async throws -> Cardinal {
+                    let first = try Kernel.Pipe.pipe()
+                    let second = try Kernel.Pipe.pipe()
+                    var calls: Cardinal = .zero
+                    for round in 0..<rounds {
+                        try `Kernel.Lease Tests`.write([Byte(1)], to: first.write)
+                        let pooled = try Kernel.Descriptor.Duplicate.duplicate(first.read)
+                        try `Kernel.Lease Tests`.write([Byte(1)], to: second.write)
+                        let registered = try Kernel.Descriptor.Duplicate.duplicate(second.read)
+                        let before = Linux.Memory.Allocation.Count.capture()
+                        var lease = try await lease(minimum: 16)
+                        let pooledCount = try await read(into: &lease, from: consume pooled)
+                        lease.release()
+                        var slot = try self.lease(slot: 16)
+                        let slotCount = try await read(into: &slot, from: consume registered)
+                        slot.release()
+                        let after = Linux.Memory.Allocation.Count.capture()
+                        precondition(pooledCount == Cardinal.one && slotCount == Cardinal.one, "round \(round) reads one byte twice")
+                        calls += after.calls.subtract.saturating(before.calls)
+                    }
+                    return calls
+                }
+            }
+
+            extension Kernel.Event.Actor {
+
+                func allocations(leases rounds: Int) async throws(Kernel.Lease.Error) -> Cardinal {
+                    var calls: Cardinal = .zero
+                    for _ in 0..<rounds {
+                        let before = Linux.Memory.Allocation.Count.capture()
+                        var pooled = try await lease(minimum: 16)
+                        pooled.fill { output in output.append(Byte(1)) }
+                        pooled.release()
+                        let after = Linux.Memory.Allocation.Count.capture()
+                        calls += after.calls.subtract.saturating(before.calls)
+                    }
+                    return calls
+                }
+            }
+
+            extension `Kernel.Lease Tests` {
 
                 @Test(.timeLimit(.minutes(1)))
                 func `a lease and its give-back allocate nothing`() async throws {
                     let actor = try Kernel.Completion.Actor()
                     await actor.pool(count: 2, size: 4096)
                     try await actor.register(slots: 2, size: 4096)
+
+                    _ = try await actor.allocations(leases: 10)
+                    let count = try await actor.allocations(leases: 1_000)
+                    #expect(count == 0)
+                    await actor.shutdown()
+                }
+
+                @Test(.timeLimit(.minutes(1)))
+                func `a read into a lease allocates nothing on a task that prefers the loop's executor`() async throws {
+                    let actor = try Kernel.Completion.Actor()
+                    await actor.pool(count: 2, size: 4096)
+                    try await actor.register(slots: 2, size: 4096)
+
+                    let count = try await Task(executorPreference: actor.executor) {
+                        _ = try await actor.allocations(reads: 10)
+                        return try await actor.allocations(reads: 1_000)
+                    }.value
+                    #expect(count == 0)
+                    await actor.shutdown()
+                }
+
+                @Test(.timeLimit(.minutes(1)))
+                func `a lease of the event loop and its give-back allocate nothing`() async throws {
+                    let actor = try Kernel.Event.Actor()
+                    await actor.pool(count: 2, size: 4096)
 
                     _ = try await actor.allocations(leases: 10)
                     let count = try await actor.allocations(leases: 1_000)

@@ -5,4 +5,5 @@
     @_exported public import Kernel_Completion
     @_exported public import Memory
     @_exported public import Synchronization
+    @_exported public import Thread_Lease
 #endif
