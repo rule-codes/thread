@@ -15,6 +15,7 @@ let package = Package(
         .library(name: "Thread", targets: ["Thread"]),
         .library(name: "Thread Event", targets: ["Thread Event"]),
         .library(name: "Thread Completion", targets: ["Thread Completion"]),
+        .library(name: "Thread Factory", targets: ["Thread Factory"]),
     ],
     traits: [
         .trait(name: "Lease", description: "Thread Lease: Kernel.Lease, a region of bytes that goes back where it came from, over Pool and Memory"),
@@ -99,6 +100,19 @@ let package = Package(
                 .product(name: "Stack Atomic", package: "stack"),
                 .product(name: "Synchronizer", package: "synchronizer"),
                 .product(name: "Tagged", package: "tagged"),
+            ]
+        ),
+        .target(
+            name: "Thread Factory",
+            dependencies: [
+                .target(name: "Thread")
+            ]
+        ),
+        .executableTarget(
+            name: "Thread Factory Fixture",
+            dependencies: [
+                .target(name: "Thread"),
+                .target(name: "Thread Factory"),
             ]
         ),
         .target(

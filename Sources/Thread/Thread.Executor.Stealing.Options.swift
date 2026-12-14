@@ -10,18 +10,8 @@ extension Thread.Executor.Stealing {
             count: Kernel.Thread.Count? = nil,
             override: Thread.Executor.Override = .ignored
         ) {
-            self.count =
-                count
-                ?? Kernel.Thread.Count.min(
-                    Self.defaultCount,
-                    Kernel.Thread.Count(CPU.Logical.count.underlying)
-                )
+            self.count = count ?? .available
             self.override = override
         }
     }
-}
-
-extension Thread.Executor.Stealing.Options {
-
-    private static let defaultCount: Kernel.Thread.Count = 4
 }
