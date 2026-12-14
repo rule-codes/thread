@@ -1,3 +1,4 @@
+import Kernel_Thread
 import Synchronization
 
 extension Thread {

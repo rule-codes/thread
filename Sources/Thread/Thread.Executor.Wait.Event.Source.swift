@@ -1,6 +1,6 @@
 #if !os(Windows)
 
-    public import Kernel
+    public import Kernel_Event
 
     extension Thread.Executor.Wait.Event {
 

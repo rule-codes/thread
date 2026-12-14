@@ -1,5 +1,6 @@
 public import Cardinal
 public import Clock_Concurrency
+public import Kernel_Thread
 
 extension Thread.Pool {
 

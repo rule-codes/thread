@@ -1,3 +1,5 @@
+public import Kernel_Thread
+
 extension Thread.Executor.Sharded {
 
     @frozen public struct Options: Sendable {

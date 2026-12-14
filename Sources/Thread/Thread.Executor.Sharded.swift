@@ -1,5 +1,6 @@
 import CPU
 import Index
+public import Kernel_Thread
 import Ordinal
 import Synchronization
 import Tagged

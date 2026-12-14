@@ -1,3 +1,6 @@
+public import Kernel_Completion
+import Kernel_Thread
+
 #if !os(Windows)
 
     extension Thread.Executor {

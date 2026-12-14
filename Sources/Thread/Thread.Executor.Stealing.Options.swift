@@ -1,3 +1,5 @@
+public import Kernel_Thread
+
 extension Thread.Executor.Stealing {
 
     @frozen public struct Options: Sendable {

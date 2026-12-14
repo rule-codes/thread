@@ -2,6 +2,7 @@ import CPU
 import Deque_Stealing
 import Executor
 import Index
+public import Kernel_Thread
 import Ordinal
 import Stack_Atomic
 import Tagged

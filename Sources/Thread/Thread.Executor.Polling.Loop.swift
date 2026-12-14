@@ -1,5 +1,6 @@
 import CPU
 import Executor
+import Kernel_Event
 import Stack_Atomic
 #if !os(Windows)
 

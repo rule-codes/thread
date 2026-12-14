@@ -1,3 +1,5 @@
+public import Kernel_Event
+
 #if !os(Windows)
 
     extension Thread.Executor.Polling {

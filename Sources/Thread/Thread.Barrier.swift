@@ -1,3 +1,5 @@
+public import Kernel_Thread
+
 extension Thread {
 
     public final class Barrier: Sendable {

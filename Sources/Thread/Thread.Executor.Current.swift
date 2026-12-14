@@ -1,3 +1,5 @@
+import Kernel_Thread
+
 extension Thread.Executor {
 
     enum Current {}
