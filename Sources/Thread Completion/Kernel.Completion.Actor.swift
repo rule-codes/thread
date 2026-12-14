@@ -276,28 +276,30 @@
                 return Cardinal(UInt(count))
             }
 
-            public func receive(
-                from descriptor: consuming Kernel.Descriptor
-            ) async throws(Kernel.Completion.Failure) -> Kernel.Lease? {
-                let event = try await submit(
-                    .receive(address: 0, length: 0),
-                    descriptor: consume descriptor,
-                    group: state.group,
-                    flags: .bufferSelect
-                ) { event throws(Kernel.Completion.Failure) in
-                    if let error = event.result.failure { throw Kernel.Completion.Failure(error) }
-                    return event
-                }
-                do throws(Kernel.Lease.Error) {
-                    return try lease(event)
-                } catch {
-                    switch error {
-                    case .kernel(let error): throw .kernel(error)
-                    case .exhausted: throw .kernel(.exhausted)
-                    case .absent, .size, .shutdown, .cancelled: throw .kernel(.invalidSlot)
+            #if os(Linux)
+                public func receive(
+                    from descriptor: consuming Kernel.Descriptor
+                ) async throws(Kernel.Completion.Failure) -> Kernel.Lease? {
+                    let event = try await submit(
+                        .receive(address: 0, length: 0),
+                        descriptor: consume descriptor,
+                        group: state.group,
+                        flags: .bufferSelect
+                    ) { event throws(Kernel.Completion.Failure) in
+                        if let error = event.result.failure { throw Kernel.Completion.Failure(error) }
+                        return event
+                    }
+                    do throws(Kernel.Lease.Error) {
+                        return try lease(event)
+                    } catch {
+                        switch error {
+                        case .kernel(let error): throw .kernel(error)
+                        case .exhausted: throw .kernel(.exhausted)
+                        case .absent, .size, .shutdown, .cancelled: throw .kernel(.invalidSlot)
+                        }
                     }
                 }
-            }
+            #endif
         }
     #endif
 #endif
