@@ -21,6 +21,11 @@
 
         static let occupied: Thread.Executor = {
             let executor = Thread.Executor()
+            Self.occupy(executor)
+            return executor
+        }()
+
+        static func occupy(_ executor: some TaskExecutor) {
             let parked = Parked()
             Task(executorPreference: executor) {
                 parked.started.store(true, ordering: .releasing)
@@ -31,8 +36,7 @@
                 }
             }
             while !parked.started.load(ordering: .acquiring) {}
-            return executor
-        }()
+        }
 
         static let idle = Thread.Executor.Cooperative()
 
@@ -50,6 +54,59 @@
                 Self.idle.enqueue(Self.queued)
             }
         }
+
+        #if !os(Windows)
+            static let polling: Thread.Executor.Polling = {
+                let source = Kernel.Event.Source(
+                    driver: Kernel.Event.Driver(
+                        add: { _, _, _, _ in },
+                        modify: { _, _, _, _, _ in },
+                        remove: { _, _, _ in },
+                        arm: { _, _, _ in },
+                        poll: { _, _ in 0 },
+                        close: {}
+                    ),
+                    wakeup: Kernel.Wakeup.Channel(signal: {})
+                )
+                let executor = Thread.Executor.Polling(source: source) { _ in .continue }
+                Self.occupy(executor)
+                return executor
+            }()
+
+            static let completion: Thread.Executor.Completion = {
+                let kernel = Kernel.Completion(
+                    driver: Kernel.Completion.Driver(
+                        submit: { _, _ in },
+                        flush: { .zero },
+                        drain: { _ in .zero },
+                        wait: { _, _ in .wakeup },
+                        close: {}
+                    ),
+                    wakeup: Kernel.Wakeup.Channel(signal: {}),
+                    notification: nil,
+                    capabilities: .init()
+                )
+                let executor = Thread.Executor.Completion(kernel: kernel) { _ in .continue }
+                Self.occupy(executor)
+                return executor
+            }()
+
+            @Test
+            func `Polling.enqueue pushes the job into its inbox without an allocation`() {
+                let executor = Self.polling
+                Self.record("Thread.Executor.Polling.enqueue(_:)", expected: 0) {
+                    executor.enqueue(Self.queued)
+                }
+            }
+
+            @Test
+            func `Completion.enqueue pushes the job into its inbox without an allocation`() {
+                let executor = Self.completion
+                Self.record("Thread.Executor.Completion.enqueue(_:)", expected: 0) {
+                    executor.enqueue(Self.queued)
+                }
+            }
+        #endif
 
         #if os(Linux)
             @Test

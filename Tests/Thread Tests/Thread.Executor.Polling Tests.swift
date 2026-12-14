@@ -1,5 +1,6 @@
 import Dispatch
 import Kernel_Test_Support
+import Synchronization
 import Testing
 
 @testable import Thread
@@ -23,7 +24,8 @@ import Testing
                 modify: { _, _, _, _, _ in },
                 remove: { _, _, _ in },
                 arm: { _, _, _ in },
-                poll: { _, _ in
+                poll: { deadline, _ in
+                    guard deadline == nil else { return 0 }
                     let target = consumed.withLock { $0 } + 1
 
                     do {
@@ -144,6 +146,7 @@ import Testing
             #expect(Thread.Executor.Test.Ending.count(ended, 50, within: 10) == 50)
         }
     }
+
     extension Thread.Executor.Polling.Test {
 
         fileprivate static func scriptedSource() -> Kernel.Event.Source {
@@ -273,6 +276,37 @@ import Testing
             executor.shutdown()
             let value = await Task(executorPreference: executor) { 42 }.value
             #expect(value == 42)
+        }
+    }
+
+    extension Thread.Executor.Polling.Test.Unit {
+        @Test(.timeLimit(.minutes(2)))
+        func `each job runs once under many producers`() async {
+            let executor = Thread.Executor.Polling(
+                source: Thread.Executor.Polling.Test.syntheticSource()
+            ) { _ in .continue }
+            let producers = 8
+            let perProducer = 500
+            let runs = Mutex([Int](repeating: 0, count: producers * perProducer))
+            await withTaskGroup(of: Void.self) { group in
+                for producer in 0..<producers {
+                    group.addTask {
+                        var tasks: [Task<Void, Never>] = []
+                        for index in 0..<perProducer {
+                            let slot = producer * perProducer + index
+                            tasks.append(
+                                Task(executorPreference: executor) {
+                                    runs.withLock { $0[slot] += 1 }
+                                }
+                            )
+                        }
+                        for task in tasks { await task.value }
+                    }
+                }
+            }
+            let counts = runs.withLock { $0 }
+            #expect(counts.allSatisfy { $0 == 1 })
+            executor.shutdown()
         }
     }
 #endif

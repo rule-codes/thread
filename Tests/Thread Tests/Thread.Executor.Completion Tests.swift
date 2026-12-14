@@ -1,5 +1,6 @@
 import Dispatch
 import Kernel_Test_Support
+import Synchronization
 import Testing
 
 @testable import Thread
@@ -20,17 +21,16 @@ import Testing
             let consumed = Kernel.Thread.Test.Box<Int>(0)
             let driver = Kernel.Completion.Driver(
                 submit: { _, _ in },
-                flush: {
+                flush: { .zero },
+                drain: { _ in .zero },
+                wait: { _, _ in
                     let target = consumed.withLock { $0 } + 1
-
                     do {
                         try wakes.wait(until: { $0 >= target }, timeout: .seconds(1))
                         consumed.withLock { $0 = target }
                     } catch {}
-                    return .zero
+                    return .wakeup
                 },
-                drain: { _ in .zero },
-                wait: { _, _ in [] },
                 close: {}
             )
             return Kernel.Completion(
@@ -122,42 +122,44 @@ import Testing
             #expect(Thread.Executor.Test.Ending.count(ended, 50, within: 10) == 50)
         }
     }
+
     extension Thread.Executor.Completion.Test {
 
-        fileprivate static func scriptedKernel(failFirstFlush: Bool) -> Kernel.Completion {
+        fileprivate static func scriptedKernel(failFirstWait: Bool) -> Kernel.Completion {
             let wakes = Kernel.Thread.Test.Harness(0)
             let consumed = Kernel.Thread.Test.Box<Int>(0)
-            let flushes = Kernel.Thread.Test.Box<Int>(0)
-            let drains = Kernel.Thread.Test.Box<Int>(0)
+            let waits = Kernel.Thread.Test.Box<Int>(0)
             let driver = Kernel.Completion.Driver(
                 submit: { _, _ in },
-                flush: { () throws(Kernel.Completion.Error) -> Kernel.Completion.Submission.Count in
-                    let flush = flushes.withLock {
+                flush: { .zero },
+                drain: { _ in .zero },
+                wait: { _, visitor throws(Kernel.Completion.Error) -> Kernel.Completion.Wait.End in
+                    let wait = waits.withLock {
                         $0 += 1
                         return $0
                     }
-                    if failFirstFlush && flush == 1 { throw .submissionQueueFull }
-                    if drains.withLock({ $0 }) < 3 { return .zero }
-                    let target = consumed.withLock { $0 } + 1
-                    do {
-                        try wakes.wait(until: { $0 >= target }, timeout: .seconds(1))
-                        consumed.withLock { $0 = target }
-                    } catch {}
-                    return .zero
-                },
-                drain: { visitor in
-                    let drain = drains.withLock {
-                        $0 += 1
-                        return $0
+                    switch wait {
+                    case 1:
+                        if failFirstWait { throw .submissionQueueFull }
+                        return []
+
+                    case 2:
+                        visitor(Kernel.Completion.Event(token: 2, result: .init(rawValue: 0)))
+                        return .completions
+
+                    case 3:
+                        visitor(Kernel.Completion.Event(token: 3, result: .init(rawValue: 0)))
+                        return .completions
+
+                    default:
+                        let target = consumed.withLock { $0 } + 1
+                        do {
+                            try wakes.wait(until: { $0 >= target }, timeout: .seconds(1))
+                            consumed.withLock { $0 = target }
+                        } catch {}
+                        return .wakeup
                     }
-                    switch drain {
-                    case 2: visitor(Kernel.Completion.Event(token: 2, result: .init(rawValue: 0)))
-                    case 3: visitor(Kernel.Completion.Event(token: 3, result: .init(rawValue: 0)))
-                    default: return .zero
-                    }
-                    return 1
                 },
-                wait: { _, _ in [] },
                 close: {}
             )
             return Kernel.Completion(
@@ -226,10 +228,10 @@ import Testing
         }
 
         @Test(.timeLimit(.minutes(1)))
-        func `tick hands the drained events to its body, from before and after the notification wait`() throws {
+        func `tick hands the events of each wait to its body`() throws {
             let seen = Kernel.Thread.Test.Harness([Kernel.Completion.Token]())
             let executor = Thread.Executor.Completion(
-                kernel: Thread.Executor.Completion.Test.scriptedKernel(failFirstFlush: false)
+                kernel: Thread.Executor.Completion.Test.scriptedKernel(failFirstWait: false)
             ) { events in
                 var tokens: [Kernel.Completion.Token] = []
                 do {
@@ -246,10 +248,10 @@ import Testing
         }
 
         @Test(.timeLimit(.minutes(1)))
-        func `tick receives the flush error from its events, and halt ends the loop`() async throws {
+        func `tick receives the wait error from its events, and halt ends the loop`() async throws {
             let failure = Kernel.Thread.Test.Harness<Kernel.Completion.Error?>(nil)
             let executor = Thread.Executor.Completion(
-                kernel: Thread.Executor.Completion.Test.scriptedKernel(failFirstFlush: true)
+                kernel: Thread.Executor.Completion.Test.scriptedKernel(failFirstWait: true)
             ) { events in
                 do throws(Kernel.Completion.Error) {
                     try events { _ in }
@@ -264,6 +266,37 @@ import Testing
             #expect(failure.withLock { $0 } == .submissionQueueFull)
             let value = await Task(executorPreference: executor) { 42 }.value
             #expect(value == 42)
+        }
+    }
+
+    extension Thread.Executor.Completion.Test.Unit {
+        @Test(.timeLimit(.minutes(2)))
+        func `each job runs once under many producers`() async {
+            let executor = Thread.Executor.Completion(
+                kernel: Thread.Executor.Completion.Test.syntheticKernel()
+            ) { _ in .continue }
+            let producers = 8
+            let perProducer = 500
+            let runs = Mutex([Int](repeating: 0, count: producers * perProducer))
+            await withTaskGroup(of: Void.self) { group in
+                for producer in 0..<producers {
+                    group.addTask {
+                        var tasks: [Task<Void, Never>] = []
+                        for index in 0..<perProducer {
+                            let slot = producer * perProducer + index
+                            tasks.append(
+                                Task(executorPreference: executor) {
+                                    runs.withLock { $0[slot] += 1 }
+                                }
+                            )
+                        }
+                        for task in tasks { await task.value }
+                    }
+                }
+            }
+            let counts = runs.withLock { $0 }
+            #expect(counts.allSatisfy { $0 == 1 })
+            executor.shutdown()
         }
     }
 #endif

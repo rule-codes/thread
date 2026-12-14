@@ -1,6 +1,6 @@
 import CPU
-import Index
-import Queue
+import Executor
+import Stack_Atomic
 #if !os(Windows)
 
     extension Thread.Executor.Polling {
@@ -8,13 +8,10 @@ import Queue
         @safe
         final class Loop {
 
-            var jobs: Queue::Queue<UnownedJob>
-            var drainBuffer: Queue::Queue<UnownedJob>
-            let queueLock: Kernel.Thread.Mutex
+            let inbox: Executor.Job.Inbox
             var waitSource: Thread.Executor.Wait.Event.Source
             let shutdown: CPU.Atomic.Flag
 
-            var exited: Bool
             let maxEventsPerPoll: Int
             let priorityTracking: Bool
             private let tick: (((Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) -> Void) -> Outcome
@@ -27,12 +24,9 @@ import Queue
                 priorityTracking: Bool,
                 tick: @escaping (((Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) -> Void) -> Outcome
             ) {
-                self.jobs = .init(minimumCapacity: Index<UnownedJob>.Count(64))
-                self.drainBuffer = .init(minimumCapacity: Index<UnownedJob>.Count(64))
-                self.queueLock = .init()
+                self.inbox = Executor.Job.Inbox()
                 self.waitSource = .init(source: consume source)
                 self.shutdown = .init()
-                self.exited = false
                 self.maxEventsPerPoll = maxEventsPerPoll
                 self.priorityTracking = priorityTracking
                 self.tick = tick
@@ -43,6 +37,20 @@ import Queue
 
     extension Thread.Executor.Polling.Loop {
 
+        func push(_ job: UnownedJob) -> Bool {
+            switch inbox.push(Executor.Job.Link(job)) {
+            case .added:
+                return true
+
+            case .wake:
+                waitSource.wakeup.wake()
+                return true
+
+            case .closed:
+                return false
+            }
+        }
+
         func end() {
             shutdown.set()
             waitSource.wakeup.wake()
@@ -51,13 +59,14 @@ import Queue
         func run() {
             var eventBuffer = [Kernel.Event](repeating: Kernel.Event.empty, count: maxEventsPerPoll)
             while !shutdown.isSet {
-                drainJobs()
+                runJobs()
                 if shutdown.isSet { break }
 
+                let deadline: Clock.Continuous.Deadline? = inbox.park() ? nil : .at(Clock.Continuous.now)
                 let count: Cardinal
                 let waitError: Kernel.Event.Driver.Error?
                 do throws(Kernel.Event.Driver.Error) {
-                    count = try waitSource.wait(deadline: nil, into: &eventBuffer)
+                    count = try waitSource.wait(deadline: deadline, into: &eventBuffer)
                     waitError = nil
                 } catch {
                     count = .zero
@@ -75,24 +84,19 @@ import Queue
                 }
             }
 
-            drainJobs(publishLoopExitedIfEmpty: true)
+            repeat {
+                runJobs()
+            } while !inbox.close()
         }
 
-        private func drainJobs(publishLoopExitedIfEmpty: Bool = false) {
-            while true {
-                let isEmpty: Bool = queueLock.withLock {
-                    swap(&jobs, &drainBuffer)
-                    if publishLoopExitedIfEmpty && drainBuffer.isEmpty {
-
-                        exited = true
-                    }
-                    return drainBuffer.isEmpty
-                }
-                guard !isEmpty else { return }
-                while let job = drainBuffer.dequeue() {
+        private func runJobs() {
+            var jobs = inbox.take()
+            while !jobs.isEmpty {
+                while let link = jobs.next() {
                     guard let executor else { return }
-                    executor.run(job)
+                    executor.run(link.job)
                 }
+                jobs = inbox.take()
             }
         }
     }

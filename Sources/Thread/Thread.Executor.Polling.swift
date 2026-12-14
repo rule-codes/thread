@@ -4,12 +4,15 @@
 
         @safe
         // swift-linter:disable:next unchecked sendable without reason
-        // REASON: loop is let and its queue is guarded by its own lock; threadHandle is written in init before the executor is shared, then read and taken only while loop.queueLock is held, or in deinit, when no other reference is left.
+        // REASON: loop is let and its inbox is lock-free; threadHandle is written in init before the executor is shared, then read and taken only while handleLock is held, or in deinit, when no other reference is left.
         public final class Polling: SerialExecutor, TaskExecutor, @unchecked Sendable {
             public let hops = Executor::Executor.Hop.Count()
 
             let loop: Loop
             private var threadHandle: Kernel.Thread.Handle?
+            // swift-linter:disable:next lock without reason
+            // REASON: guards only threadHandle, which shutdown takes and isIsolatingCurrentContext reads from other threads; no enqueue takes it.
+            private let handleLock: Kernel.Thread.Mutex
 
             public init(
                 source: consuming Kernel.Event.Source,
@@ -25,6 +28,7 @@
                 )
                 self.loop = loop
                 self.threadHandle = nil
+                self.handleLock = .init()
                 loop.executor = self
                 self.threadHandle = unsafe Kernel.Thread.trap(
                     Ownership.Retained<Thread.Executor.Polling.Loop>(loop)
@@ -53,16 +57,8 @@
         public func enqueue(_ job: UnownedJob) {
             hops.record()
 
-            let loop = self.loop
-            let runInline: Bool = loop.queueLock.withLock {
-                guard !loop.exited else { return true }
-                loop.jobs.enqueue(job)
-                return false
-            }
-            if runInline {
+            if !loop.push(job) {
                 run(job)
-            } else {
-                loop.waitSource.wakeup.wake()
             }
         }
 
@@ -82,7 +78,7 @@
     extension Thread.Executor.Polling {
 
         public func isIsolatingCurrentContext() -> Bool? {
-            loop.queueLock.withLock { threadHandle?.isCurrent }
+            handleLock.withLock { threadHandle?.isCurrent }
         }
 
         // swift-linter:disable:next compound identifier
@@ -115,7 +111,7 @@
         public func shutdown() {
             loop.end()
             var taken: Kernel.Thread.Handle? = nil
-            loop.queueLock.withLock { taken = threadHandle.take() }
+            handleLock.withLock { taken = threadHandle.take() }
             if let handle = taken {
                 if handle.isCurrent {
 

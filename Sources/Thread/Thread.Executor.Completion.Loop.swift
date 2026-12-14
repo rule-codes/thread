@@ -1,6 +1,6 @@
 import CPU
-import Index
-import Queue
+import Executor
+import Stack_Atomic
 #if !os(Windows)
 
     extension Thread.Executor.Completion {
@@ -8,14 +8,11 @@ import Queue
         @safe
         final class Loop {
 
-            var jobs: Queue::Queue<UnownedJob>
-            var drainBuffer: Queue::Queue<UnownedJob>
-            let queueLock: Kernel.Thread.Mutex
+            let inbox: Executor.Job.Inbox
             var kernel: Kernel.Completion?
             let kernelWakeup: Kernel.Wakeup.Channel
             let shutdown: CPU.Atomic.Flag
 
-            var exited: Bool
             let maxCompletionsPerPoll: Int
             private let tick: (((Span<Kernel.Completion.Event>) -> Void) throws(Kernel.Completion.Error) -> Void) -> Outcome
 
@@ -26,13 +23,10 @@ import Queue
                 maxCompletionsPerPoll: Int,
                 tick: @escaping (((Span<Kernel.Completion.Event>) -> Void) throws(Kernel.Completion.Error) -> Void) -> Outcome
             ) {
-                self.jobs = .init(minimumCapacity: Index<UnownedJob>.Count(64))
-                self.drainBuffer = .init(minimumCapacity: Index<UnownedJob>.Count(64))
-                self.queueLock = .init()
+                self.inbox = Executor.Job.Inbox()
                 self.kernelWakeup = kernel.wakeup
                 self.kernel = consume kernel
                 self.shutdown = .init()
-                self.exited = false
                 self.maxCompletionsPerPoll = maxCompletionsPerPoll
                 self.tick = tick
                 self.executor = nil
@@ -48,6 +42,20 @@ import Queue
 
     extension Thread.Executor.Completion.Loop {
 
+        func push(_ job: UnownedJob) -> Bool {
+            switch inbox.push(Executor.Job.Link(job)) {
+            case .added:
+                return true
+
+            case .wake:
+                kernelWakeup.wake()
+                return true
+
+            case .closed:
+                return false
+            }
+        }
+
         func end() {
             shutdown.set()
             kernelWakeup.wake()
@@ -58,7 +66,7 @@ import Queue
             eventBuffer.reserveCapacity(maxCompletionsPerPoll)
 
             while !shutdown.isSet {
-                drainJobs()
+                runJobs()
                 if shutdown.isSet { break }
 
                 guard let k = kernel.take() else {
@@ -67,13 +75,12 @@ import Queue
                 eventBuffer.removeAll(keepingCapacity: true)
                 let waitError: Kernel.Completion.Error?
                 do throws(Kernel.Completion.Error) {
-
-                    _ = try k.flush()
-                    k.drain { event in
-                        eventBuffer.append(event)
-                    }
-                    if eventBuffer.isEmpty {
-                        k.notification?.wait()
+                    if inbox.park() {
+                        _ = try k.wait { event in
+                            eventBuffer.append(event)
+                        }
+                    } else {
+                        _ = try k.flush()
                         k.drain { event in
                             eventBuffer.append(event)
                         }
@@ -96,24 +103,19 @@ import Queue
                 }
             }
 
-            drainJobs(publishLoopExitedIfEmpty: true)
+            repeat {
+                runJobs()
+            } while !inbox.close()
         }
 
-        private func drainJobs(publishLoopExitedIfEmpty: Bool = false) {
-            while true {
-                let isEmpty: Bool = queueLock.withLock {
-                    swap(&jobs, &drainBuffer)
-                    if publishLoopExitedIfEmpty && drainBuffer.isEmpty {
-
-                        exited = true
-                    }
-                    return drainBuffer.isEmpty
-                }
-                guard !isEmpty else { return }
-                while let job = drainBuffer.dequeue() {
+        private func runJobs() {
+            var jobs = inbox.take()
+            while !jobs.isEmpty {
+                while let link = jobs.next() {
                     guard let executor else { return }
-                    unsafe job.runSynchronously(on: executor.asUnownedSerialExecutor())
+                    unsafe link.job.runSynchronously(on: executor.asUnownedSerialExecutor())
                 }
+                jobs = inbox.take()
             }
         }
     }
