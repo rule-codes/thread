@@ -73,13 +73,19 @@ extension Thread.Executor.Stealing.Crew {
     }
 
     func sleep(until wake: @autoclosure () -> Clock.Continuous.Deadline, unless found: () -> Bool) -> Bool {
+        idle.withLock { asleep += 1 }
         sleepers.value.add(1, ordering: .sequentiallyConsistent)
         atomicMemoryFence(ordering: .sequentiallyConsistent)
         defer { sleepers.value.subtract(1, ordering: .sequentiallyConsistent) }
-        if shutdown.isSet || found() { return false }
+        if shutdown.isSet || found() {
+            idle.withLock {
+                asleep -= 1
+                permits = min(permits, asleep)
+            }
+            return false
+        }
         let deadline = wake()
         idle.withLock {
-            asleep += 1
             while permits == 0 && !shutdown.isSet {
                 guard idle.wait(until: deadline) else { break }
             }

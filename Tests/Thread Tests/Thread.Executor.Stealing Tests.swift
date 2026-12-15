@@ -263,6 +263,21 @@ extension Thread.Executor.Stealing.Test.Unit {
 extension Thread.Executor.Stealing.Test.Unit {
 
     @Test(.timeLimit(.minutes(1)))
+    func `a job that comes after a worker's last look and before its sleep wakes the worker`() {
+        let crew = Thread.Executor.Stealing.Crew(workers: [], count: .one, timed: .init(), followsOverride: false)
+        let start = ContinuousClock.now
+        let slept = crew.sleep(
+            until: .at(.init(offset: Clock.Continuous.now.offset + .seconds(10))),
+            unless: {
+                crew.notify()
+                return false
+            }
+        )
+        #expect(slept)
+        #expect(ContinuousClock.now - start < .seconds(5))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func `high jobs run before an earlier low job, which runs within the fairness bound`() async {
         let pool = Thread.Executor.Stealing(.init(count: 1))
         let order = Thread.Executor.Test.Order()
