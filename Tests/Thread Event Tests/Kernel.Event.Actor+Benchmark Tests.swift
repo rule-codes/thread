@@ -10,11 +10,11 @@
         @testable import Thread_Event
         @testable import Thread_Completion
 
-        extension POSIX.Kernel.Event.Actor {
+        extension Kernel.Event.Actor {
             func touch() {}
         }
 
-        extension POSIX.Kernel.Event.Actor.Test {
+        extension Kernel.Event.Actor.Test {
             @Suite(.serialized)
             struct Performance {}
         }
@@ -22,9 +22,9 @@
         extension IO where Capabilities == Basic.Capabilities {
 
             func rounds(_ count: Int) async throws {
-                let pipe = try POSIX.Kernel.Pipe.pipe()
-                try POSIX.Kernel.File.Control.set(pipe.read, blocking: .disabled)
-                try POSIX.Kernel.File.Control.set(pipe.write, blocking: .disabled)
+                let pipe = try Kernel.Pipe.pipe()
+                try Kernel.File.Control.set(pipe.read, blocking: .disabled)
+                try Kernel.File.Control.set(pipe.write, blocking: .disabled)
                 let byte = UnsafeMutableRawBufferPointer.allocate(byteCount: 1, alignment: 1)
                 defer { unsafe byte.deallocate() }
                 unsafe byte[0] = 0x42
@@ -35,11 +35,11 @@
             }
         }
 
-        extension POSIX.Kernel.Event.Actor.Test.Performance {
+        extension Kernel.Event.Actor.Test.Performance {
 
             @Test(.timeLimit(.minutes(2)))
             func `benchmark: a write and a read of one byte on the event loop`() async throws {
-                let actor = try POSIX.Kernel.Event.Actor()
+                let actor = try Kernel.Event.Actor()
                 let io = IO.events(on: actor)
                 let operations = 1_000
                 let receipt = try await Measure.run("event loop, write and read", operations: operations) {
@@ -53,7 +53,7 @@
 
             @Test(.timeLimit(.minutes(2)))
             func `benchmark: 8 producers call the event loop's actor`() async throws {
-                let actor = try POSIX.Kernel.Event.Actor()
+                let actor = try Kernel.Event.Actor()
                 let receipt = try await Measure.run("event loop executor, 8 producers", operations: 8_000) {
                     Measure.block {
                         await withTaskGroup(of: Void.self) { group in
@@ -71,16 +71,16 @@
         }
 
         #if os(Linux)
-            extension POSIX.Kernel.Completion.Actor.Test {
-                @Suite(.serialized, .enabled(if: Linux.Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"))
+            extension Kernel.Completion.Actor.Test {
+                @Suite(.serialized, .enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"))
                 struct Performance {}
             }
 
-            extension POSIX.Kernel.Completion.Actor.Test.Performance {
+            extension Kernel.Completion.Actor.Test.Performance {
 
                 @Test(.timeLimit(.minutes(2)))
                 func `benchmark: a write and a read of one byte on the completion loop`() async throws {
-                    let actor = try POSIX.Kernel.Completion.Actor()
+                    let actor = try Kernel.Completion.Actor()
                     let io = IO.completions(on: actor)
                     let operations = 1_000
                     let receipt = try await Measure.run("completion loop, write and read", operations: operations) {

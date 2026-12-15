@@ -7,13 +7,13 @@
         @testable import Thread_Event
         @testable import Thread_Completion
 
-        extension POSIX.Kernel.Event.Actor {
+        extension Kernel.Event.Actor {
 
             func allocations(
                 waits rounds: Int,
                 on registration: borrowing Registration
-            ) async throws(POSIX.Kernel.Event.Failure) -> Cardinal {
-                let edges = [POSIX.Kernel.Event(id: registration.id, interest: .read)]
+            ) async throws(Kernel.Event.Failure) -> Cardinal {
+                let edges = [Kernel.Event(id: registration.id, interest: .read)]
                 var calls: Cardinal = .zero
                 for _ in 0..<rounds {
                     let before = Linux.Memory.Allocation.Count.capture()
@@ -30,8 +30,8 @@
 
             @Test(.timeLimit(.minutes(1)))
             func `an edge and the wait it ends allocate nothing`() async throws {
-                let actor = try POSIX.Kernel.Event.Actor()
-                let pipe = try POSIX.Kernel.Pipe.pipe()
+                let actor = try Kernel.Event.Actor()
+                let pipe = try Kernel.Pipe.pipe()
                 let registration = try await actor.register(lent: pipe.read)
 
                 _ = try await actor.allocations(waits: 10, on: registration)

@@ -2,7 +2,7 @@
     #if os(Linux)
         public import Kernel_Completion
 
-        extension POSIX.Kernel.Completion.Actor {
+        extension Kernel.Completion.Actor {
 
             // SAFETY: each continuation it holds is resumed once: it leaves `waiters` when it is resumed.
             @safe
@@ -10,11 +10,11 @@
             // REASON: only the completion thread touches its state: the loop's tick delivers to it there, and every method of the actor that reads it runs on that loop.
             public final class Series: @unchecked Sendable {
 
-                public let token: POSIX.Kernel.Completion.Token
+                public let token: Kernel.Completion.Token
 
-                public let opcode: POSIX.Kernel.Completion.Submission.Opcode
+                public let opcode: Kernel.Completion.Submission.Opcode
 
-                var events: [POSIX.Kernel.Completion.Event] = []
+                var events: [Kernel.Completion.Event] = []
 
                 var head = 0
 
@@ -26,7 +26,7 @@
 
                 var abandoned = false
 
-                init(token: POSIX.Kernel.Completion.Token, opcode: POSIX.Kernel.Completion.Submission.Opcode) {
+                init(token: Kernel.Completion.Token, opcode: Kernel.Completion.Submission.Opcode) {
                     self.token = token
                     self.opcode = opcode
                     events.reserveCapacity(16)
@@ -35,11 +35,11 @@
             }
         }
 
-        extension POSIX.Kernel.Completion.Actor.Series {
+        extension Kernel.Completion.Actor.Series {
 
             public var isFinished: Bool { delivered && head == events.count }
 
-            func deliver(_ event: POSIX.Kernel.Completion.Event) {
+            func deliver(_ event: Kernel.Completion.Event) {
                 events.append(event)
                 if !event.flags.contains(.more) { delivered = true }
                 if delivered {
@@ -51,7 +51,7 @@
                 }
             }
 
-            func take() -> POSIX.Kernel.Completion.Event? {
+            func take() -> Kernel.Completion.Event? {
                 guard head < events.count else { return nil }
                 let event = events[head]
                 head += 1

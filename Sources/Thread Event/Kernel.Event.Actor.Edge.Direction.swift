@@ -1,7 +1,7 @@
 #if Event
     #if !os(Windows)
 
-        extension POSIX.Kernel.Event.Actor.Edge {
+        extension Kernel.Event.Actor.Edge {
 
             enum Direction: Sendable {
                 case read
@@ -9,9 +9,9 @@
             }
         }
 
-        extension POSIX.Kernel.Event.Actor.Edge.Direction {
+        extension Kernel.Event.Actor.Edge.Direction {
 
-            init?(_ interest: POSIX.Kernel.Event.Interest) {
+            init?(_ interest: Kernel.Event.Interest) {
                 if interest == .read {
                     self = .read
                 } else if interest == .write {

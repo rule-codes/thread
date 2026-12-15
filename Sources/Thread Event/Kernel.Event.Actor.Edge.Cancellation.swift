@@ -1,10 +1,10 @@
 #if Event
     #if !os(Windows)
 
-        extension POSIX.Kernel.Event.Actor.Edge {
+        extension Kernel.Event.Actor.Edge {
 
             struct Cancellation: Sendable {
-                let id: POSIX.Kernel.Event.ID
+                let id: Kernel.Event.ID
                 let direction: Direction
                 let token: UInt64
             }

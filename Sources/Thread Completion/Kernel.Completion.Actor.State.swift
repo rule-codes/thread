@@ -7,7 +7,7 @@
         import Memory
         import Thread_Lease
 
-        extension POSIX.Kernel.Completion.Actor {
+        extension Kernel.Completion.Actor {
 
             // swift-linter:disable:next unchecked sendable without reason
             // REASON: only the completion thread touches it: the loop's tick runs there, and so does every method of the actor, whose executor is that loop.
@@ -15,9 +15,9 @@
                 var entries: Registry = Registry()
                 var next: UInt64 = 1
                 var submitted: UInt = 0
-                let home = POSIX.Kernel.Lease.Home()
-                var reserve: POSIX.Kernel.Lease.Reserve?
-                var group: POSIX.Kernel.Completion.Buffer.Group = .none
+                let home = Kernel.Lease.Home()
+                var reserve: Kernel.Lease.Reserve?
+                var group: Kernel.Completion.Buffer.Group = .none
                 #if os(Linux)
                     var series: Streams = Streams()
                     var notices: Notices = Notices()
@@ -28,38 +28,38 @@
             }
         }
 
-        extension POSIX.Kernel.Completion.Actor.State {
+        extension Kernel.Completion.Actor.State {
 
             // swift-format-ignore: UseShorthandTypeNames
             typealias Registry = Dictionary::Dictionary<  // swiftlint:disable:this syntactic_sugar
-                POSIX.Kernel.Completion.Token, POSIX.Kernel.Completion.Entry
+                Kernel.Completion.Token, Kernel.Completion.Entry
             >
         }
 
         #if os(Linux)
-            extension POSIX.Kernel.Completion.Actor.State {
+            extension Kernel.Completion.Actor.State {
 
                 // swift-format-ignore: UseShorthandTypeNames
                 typealias Streams = Dictionary::Dictionary<  // swiftlint:disable:this syntactic_sugar
-                    POSIX.Kernel.Completion.Token, POSIX.Kernel.Completion.Actor.Series
+                    Kernel.Completion.Token, Kernel.Completion.Actor.Series
                 >
 
                 // swift-format-ignore: UseShorthandTypeNames
                 typealias Notices = Dictionary::Dictionary<  // swiftlint:disable:this syntactic_sugar
-                    POSIX.Kernel.Completion.Token, POSIX.Kernel.Completion.Actor.Notice
+                    Kernel.Completion.Token, Kernel.Completion.Actor.Notice
                 >
             }
         #endif
 
-        extension POSIX.Kernel.Completion.Actor.State {
+        extension Kernel.Completion.Actor.State {
 
-            func token() -> POSIX.Kernel.Completion.Token {
+            func token() -> Kernel.Completion.Token {
                 let raw = next
                 next &+= 1
-                return POSIX.Kernel.Completion.Token(raw)
+                return Kernel.Completion.Token(raw)
             }
 
-            func dispatch(_ events: Span<POSIX.Kernel.Completion.Event>) {
+            func dispatch(_ events: Span<Kernel.Completion.Event>) {
                 for index in events.indices {
                     let event = events[index]
                     #if os(Linux)
@@ -81,9 +81,9 @@
         }
 
         #if os(Linux)
-            extension POSIX.Kernel.Completion.Actor.State {
+            extension Kernel.Completion.Actor.State {
 
-                func note(_ event: POSIX.Kernel.Completion.Event) -> Bool {
+                func note(_ event: Kernel.Completion.Event) -> Bool {
                     guard let notice = notices.modify(forKey: event.token, { $0 }) else { return false }
                     if event.flags.contains(.notice) {
                         _ = notices.remove(forKey: event.token)
@@ -98,7 +98,7 @@
                     return false
                 }
 
-                func deliver(_ event: POSIX.Kernel.Completion.Event) {
+                func deliver(_ event: Kernel.Completion.Event) {
                     guard let series = series.modify(forKey: event.token, { $0 }) else { return }
                     if series.abandoned {
                         discard(event, of: series)
@@ -110,14 +110,14 @@
                     }
                 }
 
-                func discard(_ event: POSIX.Kernel.Completion.Event, of series: POSIX.Kernel.Completion.Actor.Series) {
+                func discard(_ event: Kernel.Completion.Event, of series: Kernel.Completion.Actor.Series) {
                     if event.buffer != nil {
-                        do throws(POSIX.Kernel.Lease.Error) {
+                        do throws(Kernel.Lease.Error) {
                             _ = try home.lease(event)
                         } catch {}
                     }
                     if case .accept = series.opcode, let value = event.result.value {
-                        _ = POSIX.Kernel.Descriptor(_rawValue: value)
+                        _ = Kernel.Descriptor(_rawValue: value)
                     }
                 }
             }

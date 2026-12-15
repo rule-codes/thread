@@ -24,15 +24,15 @@ import Stack_Atomic
 
             let maxEventsPerPoll: Int
             let followsOverride: Bool
-            private let tick: (((Span<POSIX.Kernel.Event>) -> Void) throws(POSIX.Kernel.Event.Driver.Error) -> Void) -> Outcome
+            private let tick: (((Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) -> Void) -> Outcome
 
             unowned var executor: Thread.Executor.Polling?
 
             init(
-                source: consuming POSIX.Kernel.Event.Source,
+                source: consuming Kernel.Event.Source,
                 maxEventsPerPoll: Int,
                 followsOverride: Bool,
-                tick: @escaping (((Span<POSIX.Kernel.Event>) -> Void) throws(POSIX.Kernel.Event.Driver.Error) -> Void) -> Outcome
+                tick: @escaping (((Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) -> Void) -> Outcome
             ) {
                 self.inbox = Executor.Job.Inbox()
                 self.waitSource = .init(source: consume source)
@@ -103,7 +103,7 @@ import Stack_Atomic
         func run() {
             Thread.Executor.Current.slot.value = self
             defer { Thread.Executor.Current.slot.value = nil }
-            var eventBuffer = [POSIX.Kernel.Event](repeating: POSIX.Kernel.Event.empty, count: maxEventsPerPoll)
+            var eventBuffer = [Kernel.Event](repeating: Kernel.Event.empty, count: maxEventsPerPoll)
             var alarm = Thread.Executor.Polling.Alarm(source: waitSource.source)
             defer { alarm.remove(from: waitSource.source) }
             while !shutdown.isSet {
@@ -117,8 +117,8 @@ import Stack_Atomic
                         .at(Clock.Continuous.now)
                     }
                 var count: Cardinal
-                let waitError: POSIX.Kernel.Event.Driver.Error?
-                do throws(POSIX.Kernel.Event.Driver.Error) {
+                let waitError: Kernel.Event.Driver.Error?
+                do throws(Kernel.Event.Driver.Error) {
                     count = try waitSource.wait(deadline: deadline, into: &eventBuffer)
                     waitError = nil
                 } catch {
@@ -128,7 +128,7 @@ import Stack_Atomic
                 if shutdown.isSet { break }
                 count = alarm.remove(from: &eventBuffer, count: count)
 
-                let outcome = tick { (body: (Span<POSIX.Kernel.Event>) -> Void) throws(POSIX.Kernel.Event.Driver.Error) in
+                let outcome = tick { (body: (Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) in
                     if let waitError { throw waitError }
                     body(eventBuffer.span.extracting(first: Int(clamping: count)))
                 }

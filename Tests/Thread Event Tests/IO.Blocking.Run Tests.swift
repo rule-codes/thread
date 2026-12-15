@@ -17,7 +17,7 @@
             @Test
             func `read/write through pipe`() async throws {
                 let io = IO.blocking()
-                let pipe = try POSIX.Kernel.Pipe.pipe()
+                let pipe = try Kernel.Pipe.pipe()
 
                 let message: [UInt8] = [72, 101, 108, 108, 111]
                 let writePtr = UnsafeMutableRawBufferPointer.allocate(
@@ -49,7 +49,7 @@
                     for _ in 0..<count {
                         group.addTask {
                             let io = IO.blocking()
-                            let pipe = try POSIX.Kernel.Pipe.pipe()
+                            let pipe = try Kernel.Pipe.pipe()
 
                             let ptr = UnsafeMutableRawBufferPointer.allocate(
                                 byteCount: 1,
@@ -76,7 +76,7 @@
                     for _ in 0..<count {
                         group.addTask {
                             let io = IO.blocking()
-                            let pipe = try POSIX.Kernel.Pipe.pipe()
+                            let pipe = try Kernel.Pipe.pipe()
 
                             let ptr = UnsafeMutableRawBufferPointer.allocate(
                                 byteCount: 1,
@@ -111,7 +111,7 @@
                 defer { unsafe readPtr.deallocate() }
                 var readBuf = unsafe Span<Byte>.Output(buffer: readPtr.assumingMemoryBound(to: Byte.self), initializedCount: 0)
 
-                let invalid = POSIX.Kernel.Descriptor.invalid
+                let invalid = Kernel.Descriptor.invalid
 
                 await #expect(throws: Basic.Error.self) {
                     _ = try await io.read(from: invalid, into: &readBuf)
@@ -122,7 +122,7 @@
             func `IO instance is reusable across multiple calls`() async throws {
                 let io = IO.blocking()
 
-                let pipe = try POSIX.Kernel.Pipe.pipe()
+                let pipe = try Kernel.Pipe.pipe()
                 let ptr = UnsafeMutableRawBufferPointer.allocate(byteCount: 1, alignment: 1)
                 defer { unsafe ptr.deallocate() }
                 let writeBuf = unsafe Span<Byte>(_unsafeBytes: UnsafeRawBufferPointer(ptr))

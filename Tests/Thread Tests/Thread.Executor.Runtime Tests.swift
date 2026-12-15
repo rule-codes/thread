@@ -103,7 +103,7 @@ extension Executor.Runtime.Test {
         runtime: @escaping @Sendable () -> Executor.Runtime,
         shutdown: @escaping @Sendable () -> Void
     ) async throws -> Drained {
-        let gate = POSIX.Kernel.Thread.Test.Harness(Gate())
+        let gate = Kernel.Thread.Test.Harness(Gate())
         let blocker = Task(executorPreference: executor) {
             gate.update { $0.started = true }
             do { try gate.wait(until: { $0.released }, timeout: .seconds(10)) } catch {}
@@ -111,7 +111,7 @@ extension Executor.Runtime.Test {
         try gate.wait(until: { $0.started }, timeout: .seconds(10))
 
         let accepted = (0..<8).map { _ in Task(executorPreference: executor) { isolated() } }
-        let ending = try POSIX.Kernel.Thread.spawn { shutdown() }
+        let ending = try Kernel.Thread.spawn { shutdown() }
         var waited = 0
         while runtime() == .running && waited < 1_000 {
             try await Task.sleep(for: .milliseconds(10))

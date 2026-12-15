@@ -29,7 +29,7 @@ extension Cooperator {
 
     func check() -> Bool? { cooperative.isIsolatingCurrentContext() }
 
-    func block(started: POSIX.Kernel.Thread.Test.Harness<Bool>, released: POSIX.Kernel.Thread.Test.Harness<Bool>) {
+    func block(started: Kernel.Thread.Test.Harness<Bool>, released: Kernel.Thread.Test.Harness<Bool>) {
         started.update { $0 = true }
         do { try released.wait(until: { $0 }, timeout: .seconds(10)) } catch {}
     }
@@ -124,8 +124,8 @@ extension Thread.Executor.Cooperative.Test.Integration {
 
         await #expect(processExitsWith: .failure) {
             let executor = Thread.Executor.Cooperative()
-            let thread = POSIX.Kernel.Thread.Handle.Reference(
-                POSIX.Kernel.Thread.trap { executor.run() }
+            let thread = Kernel.Thread.Handle.Reference(
+                Kernel.Thread.trap { executor.run() }
             )
             try await Task.sleep(for: .milliseconds(100))
             executor.run()
@@ -137,14 +137,14 @@ extension Thread.Executor.Cooperative.Test.Integration {
     func `run returns on shutdown from another thread`() async {
         let executor = Thread.Executor.Cooperative()
 
-        let thread = POSIX.Kernel.Thread.Handle.Reference(
-            POSIX.Kernel.Thread.trap { executor.run() }
+        let thread = Kernel.Thread.Handle.Reference(
+            Kernel.Thread.trap { executor.run() }
         )
 
         do { try await Task.sleep(for: .milliseconds(50)) } catch {}
         executor.shutdown()
 
-        do throws(POSIX.Kernel.Thread.Error) {
+        do throws(Kernel.Thread.Error) {
             try thread.join()
         } catch {
         }
@@ -154,14 +154,14 @@ extension Thread.Executor.Cooperative.Test.Integration {
     func `stop causes run to return`() async {
         let executor = Thread.Executor.Cooperative()
 
-        let thread = POSIX.Kernel.Thread.Handle.Reference(
-            POSIX.Kernel.Thread.trap { executor.run() }
+        let thread = Kernel.Thread.Handle.Reference(
+            Kernel.Thread.trap { executor.run() }
         )
 
         do { try await Task.sleep(for: .milliseconds(50)) } catch {}
         executor.stop()
 
-        do throws(POSIX.Kernel.Thread.Error) {
+        do throws(Kernel.Thread.Error) {
             try thread.join()
         } catch {
         }
@@ -173,14 +173,14 @@ extension Thread.Executor.Cooperative.Test.Integration {
     func `stop from another thread causes run(until:) to return`() async {
         let executor = Thread.Executor.Cooperative()
 
-        let thread = POSIX.Kernel.Thread.Handle.Reference(
-            POSIX.Kernel.Thread.trap { executor.run(until: { false }) }
+        let thread = Kernel.Thread.Handle.Reference(
+            Kernel.Thread.trap { executor.run(until: { false }) }
         )
 
         do { try await Task.sleep(for: .milliseconds(50)) } catch {}
         executor.stop()
 
-        do throws(POSIX.Kernel.Thread.Error) {
+        do throws(Kernel.Thread.Error) {
             try thread.join()
         } catch {
         }
@@ -192,8 +192,8 @@ extension Thread.Executor.Cooperative.Test.Integration {
         let executor = Thread.Executor.Cooperative()
         let helper = Cooperator(executor)
 
-        let thread = POSIX.Kernel.Thread.Handle.Reference(
-            POSIX.Kernel.Thread.trap { executor.run() }
+        let thread = Kernel.Thread.Handle.Reference(
+            Kernel.Thread.trap { executor.run() }
         )
 
         do { try await Task.sleep(for: .milliseconds(50)) } catch {}
@@ -204,7 +204,7 @@ extension Thread.Executor.Cooperative.Test.Integration {
 
         executor.shutdown()
 
-        do throws(POSIX.Kernel.Thread.Error) {
+        do throws(Kernel.Thread.Error) {
             try thread.join()
         } catch {
         }
@@ -217,8 +217,8 @@ extension Thread.Executor.Cooperative.Test.Integration {
         let perProducer = 500
         let tally = Tally(executor, slots: producers * perProducer)
 
-        let thread = POSIX.Kernel.Thread.Handle.Reference(
-            POSIX.Kernel.Thread.trap { executor.run() }
+        let thread = Kernel.Thread.Handle.Reference(
+            Kernel.Thread.trap { executor.run() }
         )
 
         await withTaskGroup(of: Void.self) { group in
@@ -238,7 +238,7 @@ extension Thread.Executor.Cooperative.Test.Integration {
 
         executor.shutdown()
 
-        do throws(POSIX.Kernel.Thread.Error) {
+        do throws(Kernel.Thread.Error) {
             try thread.join()
         } catch {
         }
@@ -248,8 +248,8 @@ extension Thread.Executor.Cooperative.Test.Integration {
     func `shutdown dominates stop`() async {
         let executor = Thread.Executor.Cooperative()
 
-        let thread = POSIX.Kernel.Thread.Handle.Reference(
-            POSIX.Kernel.Thread.trap { executor.run() }
+        let thread = Kernel.Thread.Handle.Reference(
+            Kernel.Thread.trap { executor.run() }
         )
 
         do { try await Task.sleep(for: .milliseconds(50)) } catch {}
@@ -257,7 +257,7 @@ extension Thread.Executor.Cooperative.Test.Integration {
         executor.stop()
         executor.shutdown()
 
-        do throws(POSIX.Kernel.Thread.Error) {
+        do throws(Kernel.Thread.Error) {
             try thread.join()
         } catch {
         }
@@ -271,7 +271,7 @@ extension Thread.Executor.Cooperative.Test.Unit {
         let cooperative = Thread.Executor.Cooperative()
         let order = Thread.Executor.Test.Order()
         let tasks = await order.enqueue(high: 40, on: cooperative) { Int(clamping: cooperative.hops.capture()) }
-        let running = try POSIX.Kernel.Thread.spawn { cooperative.run(until: { order.ran.count == 41 }) }
+        let running = try Kernel.Thread.spawn { cooperative.run(until: { order.ran.count == 41 }) }
         try running.join()
         #expect(order.isFair)
         for task in tasks { await task.value }
@@ -285,9 +285,9 @@ extension Thread.Executor.Cooperative.Test.Integration {
     func `shutdown while another thread runs it drains every accepted job and a job enqueued while draining there`() async throws {
         let executor = Thread.Executor.Cooperative()
         let helper = Cooperator(executor)
-        let started = POSIX.Kernel.Thread.Test.Harness(false)
-        let released = POSIX.Kernel.Thread.Test.Harness(false)
-        let runner = try POSIX.Kernel.Thread.spawn { executor.run() }
+        let started = Kernel.Thread.Test.Harness(false)
+        let released = Kernel.Thread.Test.Harness(false)
+        let runner = try Kernel.Thread.spawn { executor.run() }
 
         let blocker = Task { await helper.block(started: started, released: released) }
         try started.wait(until: { $0 }, timeout: .seconds(10))

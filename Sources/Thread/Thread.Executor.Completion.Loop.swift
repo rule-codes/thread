@@ -11,8 +11,8 @@ import Stack_Atomic
         final class Loop {
 
             let inbox: Executor.Job.Inbox
-            var kernel: POSIX.Kernel.Completion?
-            let kernelWakeup: POSIX.Kernel.Wakeup.Channel
+            var kernel: Kernel.Completion?
+            let kernelWakeup: Kernel.Wakeup.Channel
             let shutdown: CPU.Atomic.Flag
             let exited: CPU.Atomic.Flag
 
@@ -22,14 +22,14 @@ import Stack_Atomic
             let count: Thread.Executor.Timed.Count
 
             let maxCompletionsPerPoll: Int
-            private let tick: (((Span<POSIX.Kernel.Completion.Event>) -> Void) throws(POSIX.Kernel.Completion.Error) -> Void) -> Outcome
+            private let tick: (((Span<Kernel.Completion.Event>) -> Void) throws(Kernel.Completion.Error) -> Void) -> Outcome
 
             unowned var executor: Thread.Executor.Completion?
 
             init(
-                kernel: consuming POSIX.Kernel.Completion,
+                kernel: consuming Kernel.Completion,
                 maxCompletionsPerPoll: Int,
-                tick: @escaping (((Span<POSIX.Kernel.Completion.Event>) -> Void) throws(POSIX.Kernel.Completion.Error) -> Void) -> Outcome
+                tick: @escaping (((Span<Kernel.Completion.Event>) -> Void) throws(Kernel.Completion.Error) -> Void) -> Outcome
             ) {
                 self.inbox = Executor.Job.Inbox()
                 self.kernelWakeup = kernel.wakeup
@@ -99,7 +99,7 @@ import Stack_Atomic
         func run() {
             Thread.Executor.Current.slot.value = self
             defer { Thread.Executor.Current.slot.value = nil }
-            var eventBuffer: [POSIX.Kernel.Completion.Event] = []
+            var eventBuffer: [Kernel.Completion.Event] = []
             eventBuffer.reserveCapacity(maxCompletionsPerPoll)
 
             while !shutdown.isSet {
@@ -110,8 +110,8 @@ import Stack_Atomic
                     preconditionFailure("Kernel completion storage is non-nil while the run loop is active")
                 }
                 eventBuffer.removeAll(keepingCapacity: true)
-                let waitError: POSIX.Kernel.Completion.Error?
-                do throws(POSIX.Kernel.Completion.Error) {
+                let waitError: Kernel.Completion.Error?
+                do throws(Kernel.Completion.Error) {
                     if inbox.park() && timed.park() {
                         _ = try k.wait(until: schedules.wake) { event in
                             eventBuffer.append(event)
@@ -130,7 +130,7 @@ import Stack_Atomic
 
                 if shutdown.isSet { break }
 
-                let outcome = tick { (body: (Span<POSIX.Kernel.Completion.Event>) -> Void) throws(POSIX.Kernel.Completion.Error) in
+                let outcome = tick { (body: (Span<Kernel.Completion.Event>) -> Void) throws(Kernel.Completion.Error) in
                     if let waitError { throw waitError }
                     body(eventBuffer.span)
                 }

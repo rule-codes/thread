@@ -57,8 +57,8 @@
 
         #if !os(Windows)
             static let polling: Thread.Executor.Polling = {
-                let source = POSIX.Kernel.Event.Source(
-                    driver: POSIX.Kernel.Event.Driver(
+                let source = Kernel.Event.Source(
+                    driver: Kernel.Event.Driver(
                         add: { _, _, _, _ in },
                         modify: { _, _, _, _, _ in },
                         remove: { _, _, _ in },
@@ -66,7 +66,7 @@
                         poll: { _, _ in 0 },
                         close: {}
                     ),
-                    wakeup: POSIX.Kernel.Wakeup.Channel(signal: {})
+                    wakeup: Kernel.Wakeup.Channel(signal: {})
                 )
                 let executor = Thread.Executor.Polling(source: source) { _ in .continue }
                 Self.occupy(executor)
@@ -74,15 +74,15 @@
             }()
 
             static let completion: Thread.Executor.Completion = {
-                let kernel = POSIX.Kernel.Completion(
-                    driver: POSIX.Kernel.Completion.Driver(
+                let kernel = Kernel.Completion(
+                    driver: Kernel.Completion.Driver(
                         submit: { _, _ in },
                         flush: { .zero },
                         drain: { _ in .zero },
                         wait: { _, _ in .wakeup },
                         close: {}
                     ),
-                    wakeup: POSIX.Kernel.Wakeup.Channel(signal: {}),
+                    wakeup: Kernel.Wakeup.Channel(signal: {}),
                     notification: nil,
                     capabilities: .init()
                 )

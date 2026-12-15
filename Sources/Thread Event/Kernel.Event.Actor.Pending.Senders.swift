@@ -2,19 +2,19 @@
     #if !os(Windows)
         import Async_Channel
 
-        extension POSIX.Kernel.Event.Actor.Pending {
+        extension Kernel.Event.Actor.Pending {
 
             struct Senders {
-                var read: [Async.Channel<POSIX.Kernel.Event>.Unbounded.Sender] = []
-                var write: [Async.Channel<POSIX.Kernel.Event>.Unbounded.Sender] = []
-                var priority: [Async.Channel<POSIX.Kernel.Event>.Unbounded.Sender] = []
-                var changed: [Async.Channel<POSIX.Kernel.Event>.Unbounded.Sender] = []
+                var read: [Async.Channel<Kernel.Event>.Unbounded.Sender] = []
+                var write: [Async.Channel<Kernel.Event>.Unbounded.Sender] = []
+                var priority: [Async.Channel<Kernel.Event>.Unbounded.Sender] = []
+                var changed: [Async.Channel<Kernel.Event>.Unbounded.Sender] = []
             }
         }
 
-        extension POSIX.Kernel.Event.Actor.Pending.Senders {
+        extension Kernel.Event.Actor.Pending.Senders {
 
-            static var changes: POSIX.Kernel.Event.Interest {
+            static var changes: Kernel.Event.Interest {
                 #if os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
                     .vnode
                 #else
@@ -23,11 +23,11 @@
             }
         }
 
-        extension POSIX.Kernel.Event.Actor.Pending.Senders {
+        extension Kernel.Event.Actor.Pending.Senders {
 
             mutating func append(
-                _ sender: Async.Channel<POSIX.Kernel.Event>.Unbounded.Sender,
-                for interest: POSIX.Kernel.Event.Interest
+                _ sender: Async.Channel<Kernel.Event>.Unbounded.Sender,
+                for interest: Kernel.Event.Interest
             ) {
                 if interest.contains(.read) {
                     read.append(sender)
@@ -41,11 +41,11 @@
             }
         }
 
-        extension POSIX.Kernel.Event.Actor.Pending.Senders {
+        extension Kernel.Event.Actor.Pending.Senders {
 
             mutating func remove(
-                _ sender: Async.Channel<POSIX.Kernel.Event>.Unbounded.Sender,
-                for interest: POSIX.Kernel.Event.Interest
+                _ sender: Async.Channel<Kernel.Event>.Unbounded.Sender,
+                for interest: Kernel.Event.Interest
             ) {
                 if interest.contains(.read) {
                     if let index = read.firstIndex(of: sender) {
@@ -67,20 +67,20 @@
             }
         }
 
-        extension POSIX.Kernel.Event.Actor.Pending.Senders {
+        extension Kernel.Event.Actor.Pending.Senders {
 
             mutating func drain(
-                event: POSIX.Kernel.Event,
-                for interest: POSIX.Kernel.Event.Interest
-            ) -> POSIX.Kernel.Event.Interest {
+                event: Kernel.Event,
+                for interest: Kernel.Event.Interest
+            ) -> Kernel.Event.Interest {
                 let matched = event.interest.intersection(interest)
                 guard !matched.isEmpty else { return [] }
-                let directed = POSIX.Kernel.Event(
+                let directed = Kernel.Event(
                     id: event.id,
                     interest: matched,
                     flags: event.flags
                 )
-                let senders: [Async.Channel<POSIX.Kernel.Event>.Unbounded.Sender]
+                let senders: [Async.Channel<Kernel.Event>.Unbounded.Sender]
                 if interest.contains(.read) {
                     senders = read
                     read.removeAll()
@@ -96,7 +96,7 @@
                 }
                 guard !senders.isEmpty else { return matched }
                 for sender in senders {
-                    do throws(Async.Channel<POSIX.Kernel.Event>.Error) {
+                    do throws(Async.Channel<Kernel.Event>.Error) {
                         try sender.send(directed)
                     } catch {
 
@@ -106,7 +106,7 @@
             }
         }
 
-        extension POSIX.Kernel.Event.Actor.Pending.Senders {
+        extension Kernel.Event.Actor.Pending.Senders {
 
             func closeAll() {
                 for sender in read { sender.close() }

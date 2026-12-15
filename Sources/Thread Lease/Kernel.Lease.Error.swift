@@ -2,7 +2,7 @@
     #if !os(Windows)
         public import Kernel_Completion
 
-        extension POSIX.Kernel.Lease {
+        extension Kernel.Lease {
 
             public enum Error: Swift.Error, Sendable, Equatable {
 
@@ -16,7 +16,7 @@
 
                 case cancelled
 
-                case kernel(POSIX.Kernel.Completion.Error)
+                case kernel(Kernel.Completion.Error)
             }
         }
     #endif

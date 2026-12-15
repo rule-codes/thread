@@ -4,15 +4,15 @@
         package import Memory
         package import Pool_Bounded
 
-        extension POSIX.Kernel.Lease {
+        extension Kernel.Lease {
 
             package enum Origin: ~Copyable {
 
                 case pool(Pool.Bounded<Memory.Heap>.Loan)
 
-                case provided(POSIX.Kernel.Completion.Buffer.Provided, Home)
+                case provided(Kernel.Completion.Buffer.Provided, Home)
 
-                case registered(POSIX.Kernel.Completion.Buffer.Registered.Slot, Home)
+                case registered(Kernel.Completion.Buffer.Registered.Slot, Home)
             }
         }
     #endif

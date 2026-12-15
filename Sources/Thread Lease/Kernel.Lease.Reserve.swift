@@ -5,7 +5,7 @@
         import Pool
         import Pool_Bounded
 
-        extension POSIX.Kernel.Lease {
+        extension Kernel.Lease {
 
             package struct Reserve: Sendable {
 
@@ -32,11 +32,11 @@
             }
         }
 
-        extension POSIX.Kernel.Lease.Reserve {
+        extension Kernel.Lease.Reserve {
 
             package func lease(
                 minimum: Memory.Address.Count
-            ) async throws(POSIX.Kernel.Lease.Error) -> POSIX.Kernel.Lease {
+            ) async throws(Kernel.Lease.Error) -> Kernel.Lease {
                 guard minimum <= size else { throw .size }
                 let loan: Pool.Bounded<Memory.Heap>.Loan
                 do throws(Pool.Lifecycle.Error) {
@@ -49,7 +49,7 @@
                 }
                 let address = Self.address(of: loan.resource)
                 // SAFETY: the heap of the loan stays where it is until the loan goes back, and the lease owns the loan.
-                return unsafe POSIX.Kernel.Lease(
+                return unsafe Kernel.Lease(
                     origin: .pool(loan),
                     base: UnsafeMutableRawPointer(mutating: address.pointer),
                     capacity: Int(bitPattern: size),

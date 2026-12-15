@@ -1,7 +1,7 @@
 #if Event
     #if !os(Windows)
 
-        extension POSIX.Kernel.Event.Actor {
+        extension Kernel.Event.Actor {
 
             struct Edge {
                 var read = Slot()
@@ -9,7 +9,7 @@
             }
         }
 
-        extension POSIX.Kernel.Event.Actor.Edge {
+        extension Kernel.Event.Actor.Edge {
 
             subscript(direction: Direction) -> Slot {
                 get {
@@ -26,7 +26,7 @@
                 }
             }
 
-            mutating func signal(_ event: POSIX.Kernel.Event) {
+            mutating func signal(_ event: Kernel.Event) {
                 let both = event.flags.contains(.error) || event.flags.contains(.hangup)
                 if both || event.interest.contains(.read) { read.signal() }
                 if both || event.interest.contains(.write) { write.signal() }

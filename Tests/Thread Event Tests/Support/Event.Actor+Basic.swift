@@ -11,48 +11,48 @@
         @_spi(Syscall) import Kernel
         import Span
 
-        extension POSIX.Kernel.Event.Actor {
+        extension Kernel.Event.Actor {
 
             func read(
-                from fd: borrowing POSIX.Kernel.Descriptor,
+                from fd: borrowing Kernel.Descriptor,
                 into output: inout Span<Byte>.Output
-            ) async throws(POSIX.Kernel.Event.Failure) -> Cardinal {
+            ) async throws(Kernel.Event.Failure) -> Cardinal {
                 while true {
-                    do throws(POSIX.Kernel.IO.Read.Error) {
-                        return try POSIX.Kernel.IO.Read.read(fd, into: &output)
+                    do throws(Kernel.IO.Read.Error) {
+                        return try Kernel.IO.Read.read(fd, into: &output)
                     } catch .blocking(.wouldBlock) {
                         try await wait(on: fd, interest: .read)
                     } catch {
-                        throw .right(POSIX.Kernel.Event.Error(error))
+                        throw .right(Kernel.Event.Error(error))
                     }
                 }
             }
 
             func write(
-                to fd: borrowing POSIX.Kernel.Descriptor,
+                to fd: borrowing Kernel.Descriptor,
                 from bytes: Span<Byte>
-            ) async throws(POSIX.Kernel.Event.Failure) -> Cardinal {
+            ) async throws(Kernel.Event.Failure) -> Cardinal {
                 while true {
-                    do throws(POSIX.Kernel.IO.Write.Error) {
-                        return try POSIX.Kernel.IO.Write.write(fd, from: bytes)
+                    do throws(Kernel.IO.Write.Error) {
+                        return try Kernel.IO.Write.write(fd, from: bytes)
                     } catch .blocking(.wouldBlock) {
                         try await wait(on: fd, interest: .write)
                     } catch {
-                        throw .right(POSIX.Kernel.Event.Error(error))
+                        throw .right(Kernel.Event.Error(error))
                     }
                 }
             }
 
             func ready(
-                from fd: borrowing POSIX.Kernel.Descriptor,
-                interest: POSIX.Kernel.Event.Interest
-            ) async throws(POSIX.Kernel.Event.Failure) {
+                from fd: borrowing Kernel.Descriptor,
+                interest: Kernel.Event.Interest
+            ) async throws(Kernel.Event.Failure) {
                 try await wait(on: fd, interest: interest)
             }
 
-            func close(_ fd: consuming POSIX.Kernel.Descriptor) async {
-                do throws(POSIX.Kernel.Close.Error) {
-                    try POSIX.Kernel.Close.close(consume fd)
+            func close(_ fd: consuming Kernel.Descriptor) async {
+                do throws(Kernel.Close.Error) {
+                    try Kernel.Close.close(consume fd)
                 } catch {}
             }
         }

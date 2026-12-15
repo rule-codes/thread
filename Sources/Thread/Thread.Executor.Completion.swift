@@ -12,15 +12,15 @@ import Kernel_Thread
             public let hops = Executor::Executor.Hop.Count()
 
             let loop: Loop
-            private var threadHandle: POSIX.Kernel.Thread.Handle?
+            private var threadHandle: Kernel.Thread.Handle?
             // swift-linter:disable:next lock without reason
             // REASON: guards only threadHandle, which shutdown takes from any thread; no enqueue takes it.
-            private let handleLock: POSIX.Kernel.Thread.Mutex
+            private let handleLock: Kernel.Thread.Mutex
 
             public init(
-                kernel: consuming POSIX.Kernel.Completion,
+                kernel: consuming Kernel.Completion,
                 maxCompletionsPerPoll: Cardinal = 256,
-                tick: sending @escaping (((Span<POSIX.Kernel.Completion.Event>) -> Void) throws(POSIX.Kernel.Completion.Error) -> Void) -> Outcome
+                tick: sending @escaping (((Span<Kernel.Completion.Event>) -> Void) throws(Kernel.Completion.Error) -> Void) -> Outcome
             ) {
                 let loop = Loop(
                     kernel: consume kernel,
@@ -31,7 +31,7 @@ import Kernel_Thread
                 self.threadHandle = nil
                 self.handleLock = .init()
                 loop.executor = self
-                self.threadHandle = unsafe POSIX.Kernel.Thread.trap(
+                self.threadHandle = unsafe Kernel.Thread.trap(
                     Ownership.Retained<Thread.Executor.Completion.Loop>(loop)
                 ) { retained in
                     retained.consume().run()
@@ -42,7 +42,7 @@ import Kernel_Thread
                 guard let thread = threadHandle.take() else { return }
                 loop.end()
 
-                do throws(POSIX.Kernel.Thread.Error) {
+                do throws(Kernel.Thread.Error) {
                     try thread.detach()
                 } catch {
                 }
@@ -126,7 +126,7 @@ import Kernel_Thread
     extension Thread.Executor.Completion {
 
         // swift-format-ignore: NeverForceUnwrap
-        public var kernel: POSIX.Kernel.Completion {
+        public var kernel: Kernel.Completion {
             _read { yield loop.kernel! }
             _modify { yield &loop.kernel! }
         }
@@ -144,18 +144,18 @@ import Kernel_Thread
 
         public func shutdown() {
             loop.end()
-            var taken: POSIX.Kernel.Thread.Handle? = nil
+            var taken: Kernel.Thread.Handle? = nil
             handleLock.withLock { taken = threadHandle.take() }
             if let handle = taken {
                 if handle.isCurrent {
 
-                    do throws(POSIX.Kernel.Thread.Error) {
+                    do throws(Kernel.Thread.Error) {
                         try handle.detach()
                     } catch {
                     }
                 } else {
 
-                    do throws(POSIX.Kernel.Thread.Error) {
+                    do throws(Kernel.Thread.Error) {
                         try handle.join()
                     } catch {
                     }

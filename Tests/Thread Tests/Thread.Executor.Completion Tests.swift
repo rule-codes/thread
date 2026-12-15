@@ -16,10 +16,10 @@ import Testing
 
     extension Thread.Executor.Completion.Test {
 
-        static func syntheticKernel() -> POSIX.Kernel.Completion {
-            let wakes = POSIX.Kernel.Thread.Test.Harness(0)
-            let consumed = POSIX.Kernel.Thread.Test.Box<Int>(0)
-            let driver = POSIX.Kernel.Completion.Driver(
+        static func syntheticKernel() -> Kernel.Completion {
+            let wakes = Kernel.Thread.Test.Harness(0)
+            let consumed = Kernel.Thread.Test.Box<Int>(0)
+            let driver = Kernel.Completion.Driver(
                 submit: { _, _ in },
                 flush: { .zero },
                 drain: { _ in .zero },
@@ -33,9 +33,9 @@ import Testing
                 },
                 close: {}
             )
-            return POSIX.Kernel.Completion(
+            return Kernel.Completion(
                 driver: driver,
-                wakeup: POSIX.Kernel.Wakeup.Channel(signal: { wakes.update { $0 += 1 } }),
+                wakeup: Kernel.Wakeup.Channel(signal: { wakes.update { $0 += 1 } }),
                 notification: nil,
                 capabilities: .init()
             )
@@ -44,10 +44,10 @@ import Testing
 
     extension Thread.Executor.Completion.Test {
 
-        static func timedKernel() -> POSIX.Kernel.Completion {
-            let wakes = POSIX.Kernel.Thread.Test.Harness(0)
-            let consumed = POSIX.Kernel.Thread.Test.Box<Int>(0)
-            let driver = POSIX.Kernel.Completion.Driver(
+        static func timedKernel() -> Kernel.Completion {
+            let wakes = Kernel.Thread.Test.Harness(0)
+            let consumed = Kernel.Thread.Test.Box<Int>(0)
+            let driver = Kernel.Completion.Driver(
                 submit: { _, _ in },
                 flush: { .zero },
                 drain: { _ in .zero },
@@ -64,9 +64,9 @@ import Testing
                 },
                 close: {}
             )
-            return POSIX.Kernel.Completion(
+            return Kernel.Completion(
                 driver: driver,
-                wakeup: POSIX.Kernel.Wakeup.Channel(signal: { wakes.update { $0 += 1 } }),
+                wakeup: Kernel.Wakeup.Channel(signal: { wakes.update { $0 += 1 } }),
                 notification: nil,
                 capabilities: .init()
             )
@@ -92,12 +92,12 @@ import Testing
                 var job1Running = false
                 var releaseJob1 = false
             }
-            let harness = POSIX.Kernel.Thread.Test.Harness(State())
+            let harness = Kernel.Thread.Test.Harness(State())
             let executor = Thread.Executor.Completion(
                 kernel: Thread.Executor.Completion.Test.syntheticKernel()
             ) { _ in .continue }
-            let activeJobs = POSIX.Kernel.Thread.Test.Box<Int>(0)
-            let concurrentExecutionDetected = POSIX.Kernel.Thread.Test.Box<Bool>(false)
+            let activeJobs = Kernel.Thread.Test.Box<Int>(0)
+            let concurrentExecutionDetected = Kernel.Thread.Test.Box<Bool>(false)
 
             Task(executorPreference: executor) {
                 activeJobs.withLock { $0 += 1 }
@@ -108,7 +108,7 @@ import Testing
 
             try harness.wait(until: { $0.job1Running }, timeout: .seconds(10))
 
-            let shutdownThread = try POSIX.Kernel.Thread.spawn {
+            let shutdownThread = try Kernel.Thread.spawn {
                 executor.shutdown()
             }
 
@@ -129,7 +129,7 @@ import Testing
 
             harness.update { $0.releaseJob1 = true }
 
-            do throws(POSIX.Kernel.Thread.Error) {
+            do throws(Kernel.Thread.Error) {
                 try shutdownThread.join()
             } catch {
             }
@@ -156,15 +156,15 @@ import Testing
 
     extension Thread.Executor.Completion.Test {
 
-        fileprivate static func scriptedKernel(failFirstWait: Bool) -> POSIX.Kernel.Completion {
-            let wakes = POSIX.Kernel.Thread.Test.Harness(0)
-            let consumed = POSIX.Kernel.Thread.Test.Box<Int>(0)
-            let waits = POSIX.Kernel.Thread.Test.Box<Int>(0)
-            let driver = POSIX.Kernel.Completion.Driver(
+        fileprivate static func scriptedKernel(failFirstWait: Bool) -> Kernel.Completion {
+            let wakes = Kernel.Thread.Test.Harness(0)
+            let consumed = Kernel.Thread.Test.Box<Int>(0)
+            let waits = Kernel.Thread.Test.Box<Int>(0)
+            let driver = Kernel.Completion.Driver(
                 submit: { _, _ in },
                 flush: { .zero },
                 drain: { _ in .zero },
-                wait: { _, visitor throws(POSIX.Kernel.Completion.Error) -> POSIX.Kernel.Completion.Wait.End in
+                wait: { _, visitor throws(Kernel.Completion.Error) -> Kernel.Completion.Wait.End in
                     let wait = waits.withLock {
                         $0 += 1
                         return $0
@@ -175,11 +175,11 @@ import Testing
                         return []
 
                     case 2:
-                        visitor(POSIX.Kernel.Completion.Event(token: 2, result: .init(rawValue: 0)))
+                        visitor(Kernel.Completion.Event(token: 2, result: .init(rawValue: 0)))
                         return .completions
 
                     case 3:
-                        visitor(POSIX.Kernel.Completion.Event(token: 3, result: .init(rawValue: 0)))
+                        visitor(Kernel.Completion.Event(token: 3, result: .init(rawValue: 0)))
                         return .completions
 
                     default:
@@ -193,15 +193,15 @@ import Testing
                 },
                 close: {}
             )
-            return POSIX.Kernel.Completion(
+            return Kernel.Completion(
                 driver: driver,
-                wakeup: POSIX.Kernel.Wakeup.Channel(signal: { wakes.update { $0 += 1 } }),
+                wakeup: Kernel.Wakeup.Channel(signal: { wakes.update { $0 += 1 } }),
                 notification: nil,
                 capabilities: .init()
             )
         }
 
-        fileprivate static func touch(_ kernel: inout POSIX.Kernel.Completion) -> POSIX.Kernel.Completion.Event.Count {
+        fileprivate static func touch(_ kernel: inout Kernel.Completion) -> Kernel.Completion.Event.Count {
             kernel.overflowCount
         }
     }
@@ -268,11 +268,11 @@ import Testing
 
         @Test(.timeLimit(.minutes(1)))
         func `tick hands the events of each wait to its body`() throws {
-            let seen = POSIX.Kernel.Thread.Test.Harness([POSIX.Kernel.Completion.Token]())
+            let seen = Kernel.Thread.Test.Harness([Kernel.Completion.Token]())
             let executor = Thread.Executor.Completion(
                 kernel: Thread.Executor.Completion.Test.scriptedKernel(failFirstWait: false)
             ) { events in
-                var tokens: [POSIX.Kernel.Completion.Token] = []
+                var tokens: [Kernel.Completion.Token] = []
                 do {
                     try events { span in
                         for index in span.indices { tokens.append(span[index].token) }
@@ -288,11 +288,11 @@ import Testing
 
         @Test(.timeLimit(.minutes(1)))
         func `tick receives the wait error from its events, and halt ends the loop`() async throws {
-            let failure = POSIX.Kernel.Thread.Test.Harness<POSIX.Kernel.Completion.Error?>(nil)
+            let failure = Kernel.Thread.Test.Harness<Kernel.Completion.Error?>(nil)
             let executor = Thread.Executor.Completion(
                 kernel: Thread.Executor.Completion.Test.scriptedKernel(failFirstWait: true)
             ) { events in
-                do throws(POSIX.Kernel.Completion.Error) {
+                do throws(Kernel.Completion.Error) {
                     try events { _ in }
                     return .continue
                 } catch {

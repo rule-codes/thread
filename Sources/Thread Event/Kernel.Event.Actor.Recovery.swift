@@ -2,7 +2,7 @@
     #if !os(Windows)
         import Kernel
 
-        extension POSIX.Kernel.Event.Actor {
+        extension Kernel.Event.Actor {
 
             enum Recovery: Equatable, Sendable {
                 case retry
@@ -11,9 +11,9 @@
             }
         }
 
-        extension POSIX.Kernel.Event.Actor.Recovery {
+        extension Kernel.Event.Actor.Recovery {
 
-            init(for error: POSIX.Kernel.Event.Driver.Error) {
+            init(for error: Kernel.Event.Driver.Error) {
                 switch error {
                 case .platform(let code) where code == .EINTR:
                     self = .retry

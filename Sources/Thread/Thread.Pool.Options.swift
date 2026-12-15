@@ -6,7 +6,7 @@ extension Thread.Pool {
 
     @frozen public struct Options: Sendable {
 
-        public var workers: POSIX.Kernel.Thread.Count?
+        public var workers: Kernel.Thread.Count?
 
         public let admitted: Cardinal
 
@@ -15,7 +15,7 @@ extension Thread.Pool {
         public let clock: Clock.`Any`<Swift.Duration>
 
         public init(
-            workers: POSIX.Kernel.Thread.Count? = nil,
+            workers: Kernel.Thread.Count? = nil,
             admitted: Cardinal = Cardinal(256),
             queued: Cardinal = Cardinal(256),
             clock: Clock.`Any`<Swift.Duration> = Clock.`Any`(ContinuousClock())

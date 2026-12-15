@@ -12,16 +12,16 @@ import Kernel_Thread
             public let hops = Executor::Executor.Hop.Count()
 
             let loop: Loop
-            private var threadHandle: POSIX.Kernel.Thread.Handle?
+            private var threadHandle: Kernel.Thread.Handle?
             // swift-linter:disable:next lock without reason
             // REASON: guards only threadHandle, which shutdown takes from any thread; no enqueue takes it.
-            private let handleLock: POSIX.Kernel.Thread.Mutex
+            private let handleLock: Kernel.Thread.Mutex
 
             public init(
-                source: consuming POSIX.Kernel.Event.Source,
+                source: consuming Kernel.Event.Source,
                 maxEventsPerPoll: Cardinal = 256,
                 override: Thread.Executor.Override = .ignored,
-                tick: sending @escaping (((Span<POSIX.Kernel.Event>) -> Void) throws(POSIX.Kernel.Event.Driver.Error) -> Void) -> Outcome
+                tick: sending @escaping (((Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) -> Void) -> Outcome
             ) {
                 let loop = Loop(
                     source: consume source,
@@ -33,7 +33,7 @@ import Kernel_Thread
                 self.threadHandle = nil
                 self.handleLock = .init()
                 loop.executor = self
-                self.threadHandle = unsafe POSIX.Kernel.Thread.trap(
+                self.threadHandle = unsafe Kernel.Thread.trap(
                     Ownership.Retained<Thread.Executor.Polling.Loop>(loop)
                 ) { retained in
                     retained.consume().run()
@@ -44,7 +44,7 @@ import Kernel_Thread
                 guard let handle = threadHandle.take() else { return }
                 loop.end()
 
-                do throws(POSIX.Kernel.Thread.Error) {
+                do throws(Kernel.Thread.Error) {
                     try handle.detach()
                 } catch {
                 }
@@ -139,7 +139,7 @@ import Kernel_Thread
 
     extension Thread.Executor.Polling {
 
-        public var source: POSIX.Kernel.Event.Source {
+        public var source: Kernel.Event.Source {
             _read { yield loop.waitSource.source }
             _modify { yield &loop.waitSource.source }
         }
@@ -157,18 +157,18 @@ import Kernel_Thread
 
         public func shutdown() {
             loop.end()
-            var taken: POSIX.Kernel.Thread.Handle? = nil
+            var taken: Kernel.Thread.Handle? = nil
             handleLock.withLock { taken = threadHandle.take() }
             if let handle = taken {
                 if handle.isCurrent {
 
-                    do throws(POSIX.Kernel.Thread.Error) {
+                    do throws(Kernel.Thread.Error) {
                         try handle.detach()
                     } catch {
                     }
                 } else {
 
-                    do throws(POSIX.Kernel.Thread.Error) {
+                    do throws(Kernel.Thread.Error) {
                         try handle.join()
                     } catch {
                     }

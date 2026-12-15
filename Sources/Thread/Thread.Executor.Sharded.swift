@@ -10,9 +10,9 @@ extension Thread.Executor {
     public final class Sharded: Sendable {
 
         internal let executors: [Thread.Executor]
-        public let count: POSIX.Kernel.Thread.Count
+        public let count: Kernel.Thread.Count
 
-        private let cursor: CPU.Cache.Padded<Atomic<Index<POSIX.Kernel.Thread>>>
+        private let cursor: CPU.Cache.Padded<Atomic<Index<Kernel.Thread>>>
 
         public init(_ options: Options = .init()) {
             self.count = options.count
@@ -20,7 +20,7 @@ extension Thread.Executor {
             self.executors = Array(count: options.count) { _ in
                 Thread.Executor(override: override)
             }
-            self.cursor = .init(Atomic<Index<POSIX.Kernel.Thread>>(.zero))
+            self.cursor = .init(Atomic<Index<Kernel.Thread>>(.zero))
         }
     }
 }
@@ -31,7 +31,7 @@ extension Thread.Executor.Sharded {
         executors[cursor.value.advance(within: count)]
     }
 
-    public func executor(at index: Index<POSIX.Kernel.Thread>) -> Thread.Executor {
+    public func executor(at index: Index<Kernel.Thread>) -> Thread.Executor {
         executors[index % count]
     }
 

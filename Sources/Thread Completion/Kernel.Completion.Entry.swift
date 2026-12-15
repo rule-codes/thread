@@ -2,34 +2,34 @@
     #if !os(Windows)
         import Kernel_Completion
 
-        extension POSIX.Kernel.Completion {
+        extension Kernel.Completion {
 
             // SAFETY: only the loop's thread touches an entry, and its continuation is resumed once: the entry is consumed when it is resolved or cancelled.
             @safe
             public struct Entry: ~Copyable {
 
-                public let id: POSIX.Kernel.Completion.Token
+                public let id: Kernel.Completion.Token
 
-                public let opcode: POSIX.Kernel.Completion.Submission.Opcode
+                public let opcode: Kernel.Completion.Submission.Opcode
 
                 @usableFromInline
-                var descriptor: POSIX.Kernel.Descriptor?
+                var descriptor: Kernel.Descriptor?
 
-                public let group: POSIX.Kernel.Completion.Buffer.Group
+                public let group: Kernel.Completion.Buffer.Group
 
-                public let flags: POSIX.Kernel.Completion.Submission.Options
+                public let flags: Kernel.Completion.Submission.Options
 
                 public var cancelled = false
 
-                var _continuation: UnsafeContinuation<POSIX.Kernel.Completion.Event?, Never>?
+                var _continuation: UnsafeContinuation<Kernel.Completion.Event?, Never>?
 
                 public init(
-                    id: POSIX.Kernel.Completion.Token,
-                    opcode: POSIX.Kernel.Completion.Submission.Opcode,
-                    descriptor: consuming POSIX.Kernel.Descriptor?,
-                    group: POSIX.Kernel.Completion.Buffer.Group = .none,
-                    continuation: UnsafeContinuation<POSIX.Kernel.Completion.Event?, Never>,
-                    flags: POSIX.Kernel.Completion.Submission.Options = []
+                    id: Kernel.Completion.Token,
+                    opcode: Kernel.Completion.Submission.Opcode,
+                    descriptor: consuming Kernel.Descriptor?,
+                    group: Kernel.Completion.Buffer.Group = .none,
+                    continuation: UnsafeContinuation<Kernel.Completion.Event?, Never>,
+                    flags: Kernel.Completion.Submission.Options = []
                 ) {
                     self.id = id
                     self.opcode = opcode
@@ -48,9 +48,9 @@
             }
         }
 
-        extension POSIX.Kernel.Completion.Entry {
+        extension Kernel.Completion.Entry {
 
-            public consuming func resolve(with event: POSIX.Kernel.Completion.Event) {
+            public consuming func resolve(with event: Kernel.Completion.Event) {
                 guard let continuation = unsafe _continuation else {
                     preconditionFailure("Completion.Entry holds its continuation until it is resolved")
                 }

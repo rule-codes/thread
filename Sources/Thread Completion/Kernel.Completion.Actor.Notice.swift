@@ -2,7 +2,7 @@
     #if os(Linux)
         import Kernel_Completion
 
-        extension POSIX.Kernel.Completion.Actor {
+        extension Kernel.Completion.Actor {
 
             // SAFETY: the continuation it holds is resumed once: it leaves `waiter` when it is resumed.
             @safe
@@ -18,7 +18,7 @@
             }
         }
 
-        extension POSIX.Kernel.Completion.Actor.Notice {
+        extension Kernel.Completion.Actor.Notice {
 
             func arrive() {
                 arrived = true

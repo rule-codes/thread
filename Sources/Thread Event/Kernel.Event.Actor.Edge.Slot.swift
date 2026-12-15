@@ -1,7 +1,7 @@
 #if Event
     #if !os(Windows)
 
-        extension POSIX.Kernel.Event.Actor.Edge {
+        extension Kernel.Event.Actor.Edge {
 
             // SAFETY: only the loop's thread touches a slot, and a waiter is resumed once: taken out of the slot before it is resumed.
             @safe
@@ -12,7 +12,7 @@
             }
         }
 
-        extension POSIX.Kernel.Event.Actor.Edge.Slot {
+        extension Kernel.Event.Actor.Edge.Slot {
 
             var isWaiting: Bool { unsafe waiter != nil }
 

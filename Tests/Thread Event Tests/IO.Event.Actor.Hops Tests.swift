@@ -6,44 +6,44 @@
         @testable import Thread_Event
         @testable import Thread_Completion
 
-        extension POSIX.Kernel.Event.Actor {
+        extension Kernel.Event.Actor {
 
-            func put(_ descriptor: borrowing POSIX.Kernel.Descriptor) throws(POSIX.Kernel.IO.Write.Error) {
+            func put(_ descriptor: borrowing Kernel.Descriptor) throws(Kernel.IO.Write.Error) {
                 let byte = UnsafeMutableRawBufferPointer.allocate(byteCount: 1, alignment: 1)
                 defer { unsafe byte.deallocate() }
                 unsafe byte[0] = 0x42
-                _ = unsafe try POSIX.Kernel.IO.Write.write(descriptor, from: UnsafeRawBufferPointer(byte))
+                _ = unsafe try Kernel.IO.Write.write(descriptor, from: UnsafeRawBufferPointer(byte))
             }
 
-            func take(_ descriptor: borrowing POSIX.Kernel.Descriptor) throws(POSIX.Kernel.IO.Read.Error) {
+            func take(_ descriptor: borrowing Kernel.Descriptor) throws(Kernel.IO.Read.Error) {
                 let byte = UnsafeMutableRawBufferPointer.allocate(byteCount: 1, alignment: 1)
                 defer { unsafe byte.deallocate() }
-                _ = unsafe try POSIX.Kernel.IO.Read.read(descriptor, into: byte)
+                _ = unsafe try Kernel.IO.Read.read(descriptor, into: byte)
             }
 
             func rounds(
                 _ count: Int,
-                write: borrowing POSIX.Kernel.Descriptor,
-                read: borrowing POSIX.Kernel.Descriptor
-            ) throws(POSIX.Kernel.IO.Write.Error) {
+                write: borrowing Kernel.Descriptor,
+                read: borrowing Kernel.Descriptor
+            ) throws(Kernel.IO.Write.Error) {
                 for _ in 0..<count {
                     try put(write)
-                    do throws(POSIX.Kernel.IO.Read.Error) { try take(read) } catch { return }
+                    do throws(Kernel.IO.Read.Error) { try take(read) } catch { return }
                 }
             }
         }
 
-        extension POSIX.Kernel.Event.Actor {
+        extension Kernel.Event.Actor {
             @Suite(.serialized)
             struct Performance {}
         }
 
-        extension POSIX.Kernel.Event.Actor.Performance {
+        extension Kernel.Event.Actor.Performance {
 
             @Test(.timeLimit(.minutes(1)))
             func `a pipe round is a hop per operation, and the lent form is one hop`() async throws {
-                let actor = try POSIX.Kernel.Event.Actor()
-                let pipe = try POSIX.Kernel.Pipe.pipe()
+                let actor = try Kernel.Event.Actor()
+                let pipe = try Kernel.Pipe.pipe()
                 let rounds = 20_000
 
                 let before = actor.hops

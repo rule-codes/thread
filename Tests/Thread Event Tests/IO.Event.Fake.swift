@@ -9,59 +9,59 @@
         @_spi(Syscall) @testable import Thread_Event
         @_spi(Syscall) @testable import Thread_Completion
 
-        extension POSIX.Kernel.Event {
+        extension Kernel.Event {
 
             enum Fake {}
         }
 
-        extension POSIX.Kernel.Event.Fake {
+        extension Kernel.Event.Fake {
 
-            static func make(controller: Controller) -> POSIX.Kernel.Event.Source {
-                let fakeWakeup = POSIX.Kernel.Wakeup.Channel {
+            static func make(controller: Controller) -> Kernel.Event.Source {
+                let fakeWakeup = Kernel.Wakeup.Channel {
                     controller.state.withLock { $0.wakeupPending = true }
                 }
 
-                let driver = POSIX.Kernel.Event.Driver(
+                let driver = Kernel.Event.Driver(
                     add: {
                         (
-                            fd: borrowing POSIX.Kernel.Descriptor,
-                            id: POSIX.Kernel.Event.ID,
-                            interest: POSIX.Kernel.Event.Interest,
-                            _: POSIX.Kernel.Event.Trigger
-                        ) throws(POSIX.Kernel.Event.Driver.Error) in
+                            fd: borrowing Kernel.Descriptor,
+                            id: Kernel.Event.ID,
+                            interest: Kernel.Event.Interest,
+                            _: Kernel.Event.Trigger
+                        ) throws(Kernel.Event.Driver.Error) in
                         try controller.add(fd: fd, id: id, interest: interest)
                     },
                     modify: {
                         (
-                            fd: borrowing POSIX.Kernel.Descriptor,
-                            id: POSIX.Kernel.Event.ID,
-                            old: POSIX.Kernel.Event.Interest,
-                            new: POSIX.Kernel.Event.Interest,
-                            _: POSIX.Kernel.Event.Trigger
-                        ) throws(POSIX.Kernel.Event.Driver.Error) in
+                            fd: borrowing Kernel.Descriptor,
+                            id: Kernel.Event.ID,
+                            old: Kernel.Event.Interest,
+                            new: Kernel.Event.Interest,
+                            _: Kernel.Event.Trigger
+                        ) throws(Kernel.Event.Driver.Error) in
                         try controller.modify(fd: fd, id: id, old: old, new: new)
                     },
                     remove: {
                         (
-                            fd: borrowing POSIX.Kernel.Descriptor,
-                            id: POSIX.Kernel.Event.ID,
-                            _: POSIX.Kernel.Event.Interest
-                        ) throws(POSIX.Kernel.Event.Driver.Error) in
+                            fd: borrowing Kernel.Descriptor,
+                            id: Kernel.Event.ID,
+                            _: Kernel.Event.Interest
+                        ) throws(Kernel.Event.Driver.Error) in
                         try controller.remove(fd: fd, id: id)
                     },
                     arm: {
                         (
-                            fd: borrowing POSIX.Kernel.Descriptor,
-                            id: POSIX.Kernel.Event.ID,
-                            interest: POSIX.Kernel.Event.Interest
-                        ) throws(POSIX.Kernel.Event.Driver.Error) in
+                            fd: borrowing Kernel.Descriptor,
+                            id: Kernel.Event.ID,
+                            interest: Kernel.Event.Interest
+                        ) throws(Kernel.Event.Driver.Error) in
                         try controller.arm(fd: fd, id: id, interest: interest)
                     },
                     poll: {
                         (
                             _: Clock.Continuous.Deadline?,
-                            output: inout [POSIX.Kernel.Event]
-                        ) throws(POSIX.Kernel.Event.Driver.Error) -> Int in
+                            output: inout [Kernel.Event]
+                        ) throws(Kernel.Event.Driver.Error) -> Int in
                         try controller.poll(into: &output)
                     },
                     close: {
@@ -69,11 +69,11 @@
                     }
                 )
 
-                return POSIX.Kernel.Event.Source(driver: driver, wakeup: fakeWakeup)
+                return Kernel.Event.Source(driver: driver, wakeup: fakeWakeup)
             }
         }
 
-        extension POSIX.Kernel.Event.Fake {
+        extension Kernel.Event.Fake {
 
             final class Controller: @unchecked Sendable {
                 let state: Mutex<State>
@@ -84,12 +84,12 @@
             }
         }
 
-        extension POSIX.Kernel.Event.Fake.Controller {
+        extension Kernel.Event.Fake.Controller {
             struct State {
 
-                var registrations: [POSIX.Kernel.Event.ID: Registration] = [:]
+                var registrations: [Kernel.Event.ID: Registration] = [:]
 
-                var pendingEvents: [POSIX.Kernel.Event] = []
+                var pendingEvents: [Kernel.Event] = []
 
                 var wakeupPending: Bool = false
 
@@ -97,9 +97,9 @@
 
                 var isClosed: Bool = false
 
-                var nextPollError: POSIX.Kernel.Event.Driver.Error?
+                var nextPollError: Kernel.Event.Driver.Error?
 
-                var nextArmError: POSIX.Kernel.Event.Driver.Error?
+                var nextArmError: Kernel.Event.Driver.Error?
 
                 var armCount: Int = 0
 
@@ -108,26 +108,26 @@
 
             struct Registration: Sendable, Equatable {
                 let rawDescriptor: Int32
-                var interest: POSIX.Kernel.Event.Interest
+                var interest: Kernel.Event.Interest
             }
 
-            func registrations() -> [POSIX.Kernel.Event.ID: Registration] {
+            func registrations() -> [Kernel.Event.ID: Registration] {
                 state.withLock { $0.registrations }
             }
 
-            func registration(for id: POSIX.Kernel.Event.ID) -> Registration? {
+            func registration(for id: Kernel.Event.ID) -> Registration? {
                 state.withLock { $0.registrations[id] }
             }
 
-            func isRegistered(_ id: POSIX.Kernel.Event.ID) -> Bool {
+            func isRegistered(_ id: Kernel.Event.ID) -> Bool {
                 registration(for: id) != nil
             }
 
-            func pushEvent(_ event: POSIX.Kernel.Event) {
+            func pushEvent(_ event: Kernel.Event) {
                 state.withLock { $0.pendingEvents.append(event) }
             }
 
-            func pushEvents(_ events: [POSIX.Kernel.Event]) {
+            func pushEvents(_ events: [Kernel.Event]) {
                 state.withLock { $0.pendingEvents.append(contentsOf: events) }
             }
 
@@ -135,11 +135,11 @@
                 state.withLock { $0.isShutdown = true }
             }
 
-            func failNextPoll(with error: POSIX.Kernel.Event.Driver.Error) {
+            func failNextPoll(with error: Kernel.Event.Driver.Error) {
                 state.withLock { $0.nextPollError = error }
             }
 
-            func failNextArm(with error: POSIX.Kernel.Event.Driver.Error) {
+            func failNextArm(with error: Kernel.Event.Driver.Error) {
                 state.withLock { $0.nextArmError = error }
             }
 
@@ -152,12 +152,12 @@
             }
 
             func add(
-                fd: borrowing POSIX.Kernel.Descriptor,
-                id: POSIX.Kernel.Event.ID,
-                interest: POSIX.Kernel.Event.Interest
-            ) throws(POSIX.Kernel.Event.Driver.Error) {
+                fd: borrowing Kernel.Descriptor,
+                id: Kernel.Event.ID,
+                interest: Kernel.Event.Interest
+            ) throws(Kernel.Event.Driver.Error) {
                 let rawFd = fd._rawValue
-                var error: POSIX.Kernel.Event.Driver.Error?
+                var error: Kernel.Event.Driver.Error?
                 state.withLock { state in
                     state.driverCalls += 1
                     guard !state.isShutdown else {
@@ -170,12 +170,12 @@
             }
 
             func modify(
-                fd: borrowing POSIX.Kernel.Descriptor,
-                id: POSIX.Kernel.Event.ID,
-                old: POSIX.Kernel.Event.Interest,
-                new: POSIX.Kernel.Event.Interest
-            ) throws(POSIX.Kernel.Event.Driver.Error) {
-                var error: POSIX.Kernel.Event.Driver.Error?
+                fd: borrowing Kernel.Descriptor,
+                id: Kernel.Event.ID,
+                old: Kernel.Event.Interest,
+                new: Kernel.Event.Interest
+            ) throws(Kernel.Event.Driver.Error) {
+                var error: Kernel.Event.Driver.Error?
                 state.withLock { state in
                     state.driverCalls += 1
                     guard !state.isShutdown else {
@@ -192,10 +192,10 @@
             }
 
             func remove(
-                fd: borrowing POSIX.Kernel.Descriptor,
-                id: POSIX.Kernel.Event.ID
-            ) throws(POSIX.Kernel.Event.Driver.Error) {
-                var error: POSIX.Kernel.Event.Driver.Error?
+                fd: borrowing Kernel.Descriptor,
+                id: Kernel.Event.ID
+            ) throws(Kernel.Event.Driver.Error) {
+                var error: Kernel.Event.Driver.Error?
                 state.withLock { state in
                     state.driverCalls += 1
                     guard !state.isShutdown else {
@@ -208,11 +208,11 @@
             }
 
             func arm(
-                fd: borrowing POSIX.Kernel.Descriptor,
-                id: POSIX.Kernel.Event.ID,
-                interest: POSIX.Kernel.Event.Interest
-            ) throws(POSIX.Kernel.Event.Driver.Error) {
-                var error: POSIX.Kernel.Event.Driver.Error?
+                fd: borrowing Kernel.Descriptor,
+                id: Kernel.Event.ID,
+                interest: Kernel.Event.Interest
+            ) throws(Kernel.Event.Driver.Error) {
+                var error: Kernel.Event.Driver.Error?
                 state.withLock { state in
                     state.driverCalls += 1
                     state.armCount += 1
@@ -232,8 +232,8 @@
                 if let error { throw error }
             }
 
-            func poll(into buffer: inout [POSIX.Kernel.Event]) throws(POSIX.Kernel.Event.Driver.Error) -> Int {
-                var pollError: POSIX.Kernel.Event.Driver.Error?
+            func poll(into buffer: inout [Kernel.Event]) throws(Kernel.Event.Driver.Error) -> Int {
+                var pollError: Kernel.Event.Driver.Error?
                 var idle = false
                 let count = state.withLock { state -> Int in
                     if let error = state.nextPollError {
@@ -253,7 +253,7 @@
                     return count
                 }
                 if let pollError { throw pollError }
-                if idle { POSIX.Kernel.Thread.sleep(.milliseconds(1)) }
+                if idle { Kernel.Thread.sleep(.milliseconds(1)) }
                 return count
             }
 

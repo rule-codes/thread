@@ -4,7 +4,7 @@
         import Memory
         import Pool_Bounded
 
-        extension POSIX.Kernel {
+        extension Kernel {
 
             @safe
             public struct Lease: ~Copyable {
@@ -41,9 +41,9 @@
 
         // swift-linter:disable:next unchecked sendable without reason
         // REASON: a lease is the one owner of its bytes, and it gives them back under the lock of its home, so it can go to another task.
-        extension POSIX.Kernel.Lease: @unchecked Sendable {}
+        extension Kernel.Lease: @unchecked Sendable {}
 
-        extension POSIX.Kernel.Lease {
+        extension Kernel.Lease {
 
             public consuming func release() {}
 
@@ -82,7 +82,7 @@
                 self.count = count
             }
 
-            package var slot: POSIX.Kernel.Completion.Buffer.Registered.Slot? {
+            package var slot: Kernel.Completion.Buffer.Registered.Slot? {
                 switch origin {
                 case .registered(let slot, _): slot
                 case .pool: nil

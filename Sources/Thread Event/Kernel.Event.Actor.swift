@@ -6,7 +6,7 @@
         import Memory
         import Thread_Lease
 
-        extension POSIX.Kernel.Event {
+        extension Kernel.Event {
 
             public actor Actor {
 
@@ -14,19 +14,19 @@
 
                 let state: State
 
-                public init(maxEventsPerPoll: POSIX.Kernel.Event.Count = 256) throws(POSIX.Kernel.Event.Failure) {
-                    let source: POSIX.Kernel.Event.Source
-                    do throws(POSIX.Kernel.Event.Driver.Error) {
-                        source = try POSIX.Kernel.Event.Source.platform()
+                public init(maxEventsPerPoll: Kernel.Event.Count = 256) throws(Kernel.Event.Failure) {
+                    let source: Kernel.Event.Source
+                    do throws(Kernel.Event.Driver.Error) {
+                        source = try Kernel.Event.Source.platform()
                     } catch {
-                        throw .right(POSIX.Kernel.Event.Error(error))
+                        throw .right(Kernel.Event.Error(error))
                     }
                     self.init(source: consume source, maxEventsPerPoll: maxEventsPerPoll)
                 }
 
                 public init(
-                    source: consuming POSIX.Kernel.Event.Source,
-                    maxEventsPerPoll: POSIX.Kernel.Event.Count = 256
+                    source: consuming Kernel.Event.Source,
+                    maxEventsPerPoll: Kernel.Event.Count = 256
                 ) {
                     let state = State()
                     self.state = state
@@ -46,24 +46,24 @@
         extension Thread.Executor.Polling.Outcome {
 
             init(
-                state: POSIX.Kernel.Event.Actor.State,
-                poll: ((Span<POSIX.Kernel.Event>) -> Void) throws(POSIX.Kernel.Event.Driver.Error) -> Void
+                state: Kernel.Event.Actor.State,
+                poll: ((Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) -> Void
             ) {
                 guard state.phase == .running else {
                     self = .rest
                     return
                 }
                 state.cancel()
-                do throws(POSIX.Kernel.Event.Driver.Error) {
+                do throws(Kernel.Event.Driver.Error) {
                     try poll { events in state.dispatch(events) }
                     self = .continue
                 } catch {
-                    switch POSIX.Kernel.Event.Actor.Recovery(for: error) {
+                    switch Kernel.Event.Actor.Recovery(for: error) {
                     case .retry:
                         self = .continue
 
                     case .yieldAndRetry:
-                        POSIX.Kernel.Thread.yield()
+                        Kernel.Thread.yield()
                         self = .continue
 
                     case .halt:
@@ -74,7 +74,7 @@
             }
         }
 
-        extension POSIX.Kernel.Event.Actor {
+        extension Kernel.Event.Actor {
 
             nonisolated public var unownedExecutor: UnownedSerialExecutor {
                 unsafe polling.asUnownedSerialExecutor()
@@ -89,26 +89,26 @@
             }
         }
 
-        extension POSIX.Kernel.Event.Actor {
+        extension Kernel.Event.Actor {
 
-            public static func shared() throws(POSIX.Kernel.Event.Failure) -> POSIX.Kernel.Event.Actor {
+            public static func shared() throws(Kernel.Event.Failure) -> Kernel.Event.Actor {
                 try _shared.get()
             }
 
-            private static let _shared: Result<POSIX.Kernel.Event.Actor, POSIX.Kernel.Event.Failure> = {
-                do throws(POSIX.Kernel.Event.Failure) {
-                    return .success(try POSIX.Kernel.Event.Actor())
+            private static let _shared: Result<Kernel.Event.Actor, Kernel.Event.Failure> = {
+                do throws(Kernel.Event.Failure) {
+                    return .success(try Kernel.Event.Actor())
                 } catch {
                     return .failure(error)
                 }
             }()
         }
 
-        extension POSIX.Kernel.Event.Actor {
+        extension Kernel.Event.Actor {
 
             var phase: State.Phase { state.phase }
 
-            var registrations: [POSIX.Kernel.Event.ID: Pending] { state.registrations }
+            var registrations: [Kernel.Event.ID: Pending] { state.registrations }
 
             public func shutdown() async {
                 if let reserve = state.reserve {
@@ -119,32 +119,32 @@
             }
         }
 
-        extension POSIX.Kernel.Event.Actor {
+        extension Kernel.Event.Actor {
 
             public func pool(count: Memory.Pool.Count, size: Memory.Address.Count) {
-                state.reserve = POSIX.Kernel.Lease.Reserve(count: count, size: size)
+                state.reserve = Kernel.Lease.Reserve(count: count, size: size)
             }
 
             public func lease(
                 minimum: Memory.Address.Count
-            ) async throws(POSIX.Kernel.Lease.Error) -> POSIX.Kernel.Lease {
+            ) async throws(Kernel.Lease.Error) -> Kernel.Lease {
                 guard let reserve = state.reserve else { throw .absent }
                 return try await reserve.lease(minimum: minimum)
             }
         }
 
-        extension POSIX.Kernel.Event.Actor {
+        extension Kernel.Event.Actor {
 
             public func register(
-                _ fd: borrowing POSIX.Kernel.Descriptor,
-                interest: POSIX.Kernel.Event.Interest = [.read, .write]
-            ) throws(POSIX.Kernel.Event.Failure) -> POSIX.Kernel.Event.ID {
+                _ fd: borrowing Kernel.Descriptor,
+                interest: Kernel.Event.Interest = [.read, .write]
+            ) throws(Kernel.Event.Failure) -> Kernel.Event.ID {
 
                 guard state.phase == .running else { throw .left(.shutdown) }
 
-                let duped: POSIX.Kernel.Descriptor
-                do throws(POSIX.Kernel.Descriptor.Duplicate.Error) {
-                    duped = try POSIX.Kernel.Descriptor.Duplicate.duplicate(fd)
+                let duped: Kernel.Descriptor
+                do throws(Kernel.Descriptor.Duplicate.Error) {
+                    duped = try Kernel.Descriptor.Duplicate.duplicate(fd)
                 } catch {
                     switch error {
                     case .handle: throw .right(.invalidDescriptor)
@@ -153,14 +153,14 @@
                     }
                 }
 
-                let id: POSIX.Kernel.Event.ID
-                do throws(POSIX.Kernel.Event.Driver.Error) {
+                let id: Kernel.Event.ID
+                do throws(Kernel.Event.Driver.Error) {
                     id = try polling.source.register(
                         descriptor: consume duped,
                         interest: interest
                     )
                 } catch {
-                    throw .right(POSIX.Kernel.Event.Error(error))
+                    throw .right(Kernel.Event.Error(error))
                 }
 
                 state.registrations[id] = Pending()
@@ -168,16 +168,16 @@
             }
 
             private func arm(
-                id: POSIX.Kernel.Event.ID,
-                interest: POSIX.Kernel.Event.Interest
-            ) throws(POSIX.Kernel.Event.Driver.Error) {
+                id: Kernel.Event.ID,
+                interest: Kernel.Event.Interest
+            ) throws(Kernel.Event.Driver.Error) {
                 try polling.source.arm(id: id, interest: interest)
             }
 
             private func remove(
-                _ sender: Async.Channel<POSIX.Kernel.Event>.Unbounded.Sender,
-                from registrationID: POSIX.Kernel.Event.ID,
-                interest: POSIX.Kernel.Event.Interest
+                _ sender: Async.Channel<Kernel.Event>.Unbounded.Sender,
+                from registrationID: Kernel.Event.ID,
+                interest: Kernel.Event.Interest
             ) {
                 guard var registration = state.registrations[registrationID] else { return }
                 registration.senders.remove(sender, for: interest)
@@ -185,45 +185,45 @@
             }
 
             public func wait(
-                for registrationID: POSIX.Kernel.Event.ID,
-                interest: POSIX.Kernel.Event.Interest
-            ) async throws(POSIX.Kernel.Event.Failure) {
+                for registrationID: Kernel.Event.ID,
+                interest: Kernel.Event.Interest
+            ) async throws(Kernel.Event.Failure) {
 
                 guard state.phase == .running else { throw .left(.shutdown) }
                 if let latched = state.registrations[registrationID]?.latched, !latched.isDisjoint(with: interest) {
                     state.registrations[registrationID]?.latched.subtract(interest)
                     return
                 }
-                let channel = Async.Channel<POSIX.Kernel.Event>.Unbounded()
+                let channel = Async.Channel<Kernel.Event>.Unbounded()
                 let sender = channel.sender
                 state.registrations[registrationID]?.senders.append(sender, for: interest)
 
-                do throws(POSIX.Kernel.Event.Driver.Error) {
+                do throws(Kernel.Event.Driver.Error) {
                     try arm(id: registrationID, interest: interest)
                 } catch {
                     remove(sender, from: registrationID, interest: interest)
-                    throw POSIX.Kernel.Event.Failure.right(POSIX.Kernel.Event.Error(error))
+                    throw Kernel.Event.Failure.right(Kernel.Event.Error(error))
                 }
 
                 let ends = (consume channel).take().ends()
-                let received: POSIX.Kernel.Event?
+                let received: Kernel.Event?
                 do {
                     received = try await ends.receiver.receive()
                 } catch {
                     remove(sender, from: registrationID, interest: interest)
-                    throw POSIX.Kernel.Event.Failure.left(.cancelled)
+                    throw Kernel.Event.Failure.left(.cancelled)
                 }
 
                 guard received != nil else {
                     throw state.phase == .running
-                        ? POSIX.Kernel.Event.Failure.right(.deregistered) : POSIX.Kernel.Event.Failure.left(.shutdown)
+                        ? Kernel.Event.Failure.right(.deregistered) : Kernel.Event.Failure.left(.shutdown)
                 }
             }
 
             public func wait(
-                on fd: borrowing POSIX.Kernel.Descriptor,
-                interest: POSIX.Kernel.Event.Interest
-            ) async throws(POSIX.Kernel.Event.Failure) {
+                on fd: borrowing Kernel.Descriptor,
+                interest: Kernel.Event.Interest
+            ) async throws(Kernel.Event.Failure) {
                 guard Edge.Direction(interest) != nil else {
                     let registrationID = try register(fd, interest: interest)
                     defer { deregister(registrationID) }
@@ -231,8 +231,8 @@
                     return
                 }
                 let registration = try register(lent: fd)
-                let result: Result<Void, POSIX.Kernel.Event.Failure>
-                do throws(POSIX.Kernel.Event.Failure) {
+                let result: Result<Void, Kernel.Event.Failure>
+                do throws(Kernel.Event.Failure) {
                     try await wait(registration, for: interest)
                     result = .success(())
                 } catch {
@@ -242,12 +242,12 @@
                 try result.get()
             }
 
-            public func deregister(_ registrationID: POSIX.Kernel.Event.ID) {
+            public func deregister(_ registrationID: Kernel.Event.ID) {
                 guard let registration = state.registrations.removeValue(forKey: registrationID) else {
                     return
                 }
                 registration.senders.closeAll()
-                do throws(POSIX.Kernel.Event.Driver.Error) {
+                do throws(Kernel.Event.Driver.Error) {
                     try polling.source.deregister(id: registrationID)
                 } catch {
 
@@ -255,17 +255,17 @@
             }
         }
 
-        extension POSIX.Kernel.Event.Actor {
+        extension Kernel.Event.Actor {
 
             public func register(
-                lent fd: borrowing POSIX.Kernel.Descriptor
-            ) throws(POSIX.Kernel.Event.Failure) -> Registration {
+                lent fd: borrowing Kernel.Descriptor
+            ) throws(Kernel.Event.Failure) -> Registration {
                 guard state.phase == .running else { throw .left(.shutdown) }
-                let id: POSIX.Kernel.Event.ID
-                do throws(POSIX.Kernel.Event.Driver.Error) {
+                let id: Kernel.Event.ID
+                do throws(Kernel.Event.Driver.Error) {
                     id = try polling.source.register(lent: fd, interest: [.read, .write])
                 } catch {
-                    throw .right(POSIX.Kernel.Event.Error(error))
+                    throw .right(Kernel.Event.Error(error))
                 }
                 state.edges[id] = Edge()
                 return Registration(id: id)
@@ -273,8 +273,8 @@
 
             public func wait(
                 _ registration: borrowing Registration,
-                for interest: POSIX.Kernel.Event.Interest
-            ) async throws(POSIX.Kernel.Event.Failure) {
+                for interest: Kernel.Event.Interest
+            ) async throws(Kernel.Event.Failure) {
                 guard state.phase == .running else { throw .left(.shutdown) }
                 guard let direction = Edge.Direction(interest) else {
                     throw .right(.platform(.EINVAL))
@@ -317,12 +317,12 @@
 
             public func deregister(
                 _ registration: consuming Registration,
-                lent fd: borrowing POSIX.Kernel.Descriptor
+                lent fd: borrowing Kernel.Descriptor
             ) {
                 let id = registration.id
                 guard let edge = state.edges.removeValue(forKey: id) else { return }
                 edge.end()
-                do throws(POSIX.Kernel.Event.Driver.Error) {
+                do throws(Kernel.Event.Driver.Error) {
                     try polling.source.deregister(id: id, lent: fd)
                 } catch {
 
@@ -331,12 +331,12 @@
         }
 
         #if os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS) || os(Linux)
-            extension POSIX.Kernel.Event.Actor {
+            extension Kernel.Event.Actor {
 
-                public func wait(exit pid: ISO.`9945`.Kernel.Process.ID) async throws(POSIX.Kernel.Event.Failure) {
-                    let process: POSIX.Kernel.Process.Descriptor
-                    do throws(POSIX.Kernel.Process.Descriptor.Error) {
-                        process = try POSIX.Kernel.Process.Descriptor.create(pid: pid)
+                public func wait(exit pid: ISO.`9945`.Kernel.Process.ID) async throws(Kernel.Event.Failure) {
+                    let process: Kernel.Process.Descriptor
+                    do throws(Kernel.Process.Descriptor.Error) {
+                        process = try Kernel.Process.Descriptor.create(pid: pid)
                     } catch {
                         switch error {
                         case .create(let code): throw .right(.platform(code))
@@ -344,14 +344,14 @@
                         }
                     }
                     guard state.phase == .running else { throw .left(.shutdown) }
-                    let registrationID: POSIX.Kernel.Event.ID
-                    do throws(POSIX.Kernel.Event.Driver.Error) {
+                    let registrationID: Kernel.Event.ID
+                    do throws(Kernel.Event.Driver.Error) {
                         registrationID = try polling.source.register(
-                            descriptor: POSIX.Kernel.Descriptor(consume process),
+                            descriptor: Kernel.Descriptor(consume process),
                             interest: .read
                         )
                     } catch {
-                        throw .right(POSIX.Kernel.Event.Error(error))
+                        throw .right(Kernel.Event.Error(error))
                     }
                     state.registrations[registrationID] = Pending()
                     defer { deregister(registrationID) }

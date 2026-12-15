@@ -12,7 +12,7 @@
         import Memory
         import Span
 
-        extension POSIX.Kernel.Completion.Actor {
+        extension Kernel.Completion.Actor {
             @Suite(
                 .disabled(
                     if: Toolchain.hasTaggedMetadataSIGSEGV,
@@ -24,15 +24,15 @@
                 @Suite struct `Unit` {
 
                     @Test func `init with fake kernel boots executor`() async {
-                        let (actor, backend) = POSIX.Kernel.Completion.Actor.fake()
+                        let (actor, backend) = Kernel.Completion.Actor.fake()
                         #expect(!backend.isClosed)
                         _ = actor
                     }
 
                     @Test func `deinit shuts down backend`() async {
-                        let backend: POSIX.Kernel.Completion.Fake
+                        let backend: Kernel.Completion.Fake
                         do {
-                            let (actor, b) = POSIX.Kernel.Completion.Actor.fake()
+                            let (actor, b) = Kernel.Completion.Actor.fake()
                             backend = b
                             #expect(!backend.isClosed)
                             _ = actor
@@ -41,40 +41,40 @@
                     }
 
                     @Test func `submit records in backend`() async throws {
-                        let (actor, backend) = POSIX.Kernel.Completion.Actor.fake()
+                        let (actor, backend) = Kernel.Completion.Actor.fake()
                         backend.reply = { submission in
-                            POSIX.Kernel.Completion.Event(
+                            Kernel.Completion.Event(
                                 token: submission.token,
                                 result: .init(rawValue: 0)
                             )
                         }
-                        let pipe = try POSIX.Kernel.Pipe.pipe()
+                        let pipe = try Kernel.Pipe.pipe()
                         _ = try await actor.ready(from: pipe.read, interest: .read)
                         #expect(backend.submissions.count >= 1)
                     }
 
                     @Test func `flush is called after submit`() async throws {
-                        let (actor, backend) = POSIX.Kernel.Completion.Actor.fake()
+                        let (actor, backend) = Kernel.Completion.Actor.fake()
                         backend.reply = { submission in
-                            POSIX.Kernel.Completion.Event(
+                            Kernel.Completion.Event(
                                 token: submission.token,
                                 result: .init(rawValue: 0)
                             )
                         }
-                        let pipe = try POSIX.Kernel.Pipe.pipe()
+                        let pipe = try Kernel.Pipe.pipe()
                         _ = try await actor.ready(from: pipe.read, interest: .read)
                         #expect(backend.flushes >= 1)
                     }
 
                     @Test func `ID generation is monotonic`() async throws {
-                        let (actor, backend) = POSIX.Kernel.Completion.Actor.fake()
+                        let (actor, backend) = Kernel.Completion.Actor.fake()
                         backend.reply = { submission in
-                            POSIX.Kernel.Completion.Event(
+                            Kernel.Completion.Event(
                                 token: submission.token,
                                 result: .init(rawValue: 0)
                             )
                         }
-                        let pipe = try POSIX.Kernel.Pipe.pipe()
+                        let pipe = try Kernel.Pipe.pipe()
                         _ = try await actor.ready(from: pipe.read, interest: .read)
                         _ = try await actor.ready(from: pipe.read, interest: .read)
                         let subs = backend.submissions
@@ -86,10 +86,10 @@
                 @Suite struct `Edge Case` {
 
                     @Test func `rejected submission throws the kernel error`() async throws {
-                        let (actor, backend) = POSIX.Kernel.Completion.Actor.fake()
+                        let (actor, backend) = Kernel.Completion.Actor.fake()
                         backend.reject(with: .submissionQueueFull)
-                        let pipe = try POSIX.Kernel.Pipe.pipe()
-                        await #expect(throws: POSIX.Kernel.Completion.Failure.kernel(.submissionQueueFull)) {
+                        let pipe = try Kernel.Pipe.pipe()
+                        await #expect(throws: Kernel.Completion.Failure.kernel(.submissionQueueFull)) {
                             try await actor.ready(from: pipe.read, interest: .read)
                         }
                         #expect(backend.submissions.isEmpty)
@@ -97,16 +97,16 @@
 
                     @Test(.timeLimit(.minutes(1)))
                     func `success completion after cancel began reaches the caller`() async throws {
-                        let (actor, backend) = POSIX.Kernel.Completion.Actor.fake()
+                        let (actor, backend) = Kernel.Completion.Actor.fake()
                         backend.response = { submission in
                             guard case .cancel(let target) = submission.opcode else { return [] }
                             return [
-                                POSIX.Kernel.Completion.Event(token: target, result: .init(rawValue: 7)),
-                                POSIX.Kernel.Completion.Event(token: submission.token, result: .init(rawValue: 0)),
+                                Kernel.Completion.Event(token: target, result: .init(rawValue: 7)),
+                                Kernel.Completion.Event(token: submission.token, result: .init(rawValue: 0)),
                             ]
                         }
-                        let call = Task { () async -> Result<Int32, POSIX.Kernel.Completion.Failure> in
-                            do throws(POSIX.Kernel.Completion.Failure) {
+                        let call = Task { () async -> Result<Int32, Kernel.Completion.Failure> in
+                            do throws(Kernel.Completion.Failure) {
                                 return .success(try await actor.submit(.noOperation) { $0.result.rawValue })
                             } catch {
                                 return .failure(error)
@@ -126,16 +126,16 @@
 
                     @Test(.timeLimit(.minutes(1)))
                     func `error completion after cancel began throws cancelled`() async throws {
-                        let (actor, backend) = POSIX.Kernel.Completion.Actor.fake()
+                        let (actor, backend) = Kernel.Completion.Actor.fake()
                         backend.response = { submission in
                             guard case .cancel(let target) = submission.opcode else { return [] }
                             return [
-                                POSIX.Kernel.Completion.Event(token: target, result: .init(rawValue: -125)),
-                                POSIX.Kernel.Completion.Event(token: submission.token, result: .init(rawValue: 0)),
+                                Kernel.Completion.Event(token: target, result: .init(rawValue: -125)),
+                                Kernel.Completion.Event(token: submission.token, result: .init(rawValue: 0)),
                             ]
                         }
-                        let call = Task { () async -> Result<Int32, POSIX.Kernel.Completion.Failure> in
-                            do throws(POSIX.Kernel.Completion.Failure) {
+                        let call = Task { () async -> Result<Int32, Kernel.Completion.Failure> in
+                            do throws(Kernel.Completion.Failure) {
                                 return .success(try await actor.submit(.noOperation) { $0.result.rawValue })
                             } catch {
                                 return .failure(error)
@@ -151,14 +151,14 @@
                     }
 
                     @Test func `error CQE maps to Basic.Error`() async throws {
-                        let (actor, backend) = POSIX.Kernel.Completion.Actor.fake()
+                        let (actor, backend) = Kernel.Completion.Actor.fake()
                         backend.reply = { submission in
-                            POSIX.Kernel.Completion.Event(
+                            Kernel.Completion.Event(
                                 token: submission.token,
                                 result: .init(rawValue: -9)
                             )
                         }
-                        let pipe = try POSIX.Kernel.Pipe.pipe()
+                        let pipe = try Kernel.Pipe.pipe()
                         let readBuf = UnsafeMutableRawBufferPointer.allocate(
                             byteCount: 64,
                             alignment: 1

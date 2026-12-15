@@ -22,8 +22,8 @@
                 @Suite struct `Integration` {
                     @Test func `pipe read/write round-trip`() async throws {
                         let io = try IO.preferred()
-                        let pipe = try POSIX.Kernel.Pipe.pipe()
-                        try POSIX.Kernel.File.Control.set(pipe.read, blocking: .disabled)
+                        let pipe = try Kernel.Pipe.pipe()
+                        try Kernel.File.Control.set(pipe.read, blocking: .disabled)
 
                         let payload: [UInt8] = [0xDE, 0xAD, 0xBE, 0xEF, 0xCA, 0xFE, 0xBA, 0xBE]
 
@@ -54,8 +54,8 @@
 
                     @Test func `ready fires on pre-filled pipe`() async throws {
                         let io = try IO.preferred()
-                        let pipe = try POSIX.Kernel.Pipe.pipe()
-                        try POSIX.Kernel.File.Control.set(pipe.read, blocking: .disabled)
+                        let pipe = try Kernel.Pipe.pipe()
+                        try Kernel.File.Control.set(pipe.read, blocking: .disabled)
 
                         let oneByte = UnsafeMutableRawBufferPointer.allocate(
                             byteCount: 1,
@@ -81,8 +81,8 @@
 
                     @Test func `ready is single-shot across calls`() async throws {
                         let io = try IO.preferred()
-                        let pipe = try POSIX.Kernel.Pipe.pipe()
-                        try POSIX.Kernel.File.Control.set(pipe.read, blocking: .disabled)
+                        let pipe = try Kernel.Pipe.pipe()
+                        try Kernel.File.Control.set(pipe.read, blocking: .disabled)
 
                         let oneByte = UnsafeMutableRawBufferPointer.allocate(
                             byteCount: 1,
@@ -116,8 +116,8 @@
 
                     @Test func `close completes without error`() async throws {
                         let io = try IO.preferred()
-                        let pipe = try POSIX.Kernel.Pipe.pipe()
-                        let duped = try POSIX.Kernel.Descriptor.Duplicate.duplicate(pipe.write)
+                        let pipe = try Kernel.Pipe.pipe()
+                        let duped = try Kernel.Descriptor.Duplicate.duplicate(pipe.write)
                         await io.close(consume duped)
                     }
                 }
@@ -125,17 +125,17 @@
                 @Suite struct `Edge Case` {
                     @Test(.timeLimit(.minutes(1)))
                     func `read returns only after original and cancel CQEs`() async throws {
-                        let (actor, backend) = POSIX.Kernel.Completion.Actor.fake()
+                        let (actor, backend) = Kernel.Completion.Actor.fake()
                         backend.response = { submission in
                             guard case .cancel(let target) = submission.opcode else {
                                 return []
                             }
                             return [
-                                POSIX.Kernel.Completion.Event(
+                                Kernel.Completion.Event(
                                     token: target,
                                     result: .init(rawValue: -125)
                                 ),
-                                POSIX.Kernel.Completion.Event(
+                                Kernel.Completion.Event(
                                     token: submission.token,
                                     result: .init(rawValue: 0)
                                 ),
@@ -144,7 +144,7 @@
                         let io = IO.completions(on: actor)
 
                         let task = Task {
-                            let pipe = try POSIX.Kernel.Pipe.pipe()
+                            let pipe = try Kernel.Pipe.pipe()
                             let readPtr = UnsafeMutableRawBufferPointer.allocate(
                                 byteCount: 16,
                                 alignment: 1
