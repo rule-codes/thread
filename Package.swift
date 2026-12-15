@@ -137,6 +137,7 @@ let package = Package(
                 .product(name: "Async Lifecycle", package: "async"),
                 .product(name: "Async Channel", package: "async"),
                 .product(name: "Memory", package: "memory"),
+                .product(name: "Ownership", package: "ownership"),
                 .product(name: "Either", package: "either"),
                 .product(
                     name: "Linux Kernel",
@@ -186,6 +187,7 @@ let package = Package(
                 .product(name: "Buffer Test Support", package: "buffer"),
                 .product(name: "Memory", package: "memory"),
                 .product(name: "Memory Test Support", package: "memory"),
+                .product(name: "Ownership", package: "ownership"),
                 .product(name: "Span", package: "span"),
                 .product(name: "Benchmark", package: "benchmark"),
                 .product(name: "Benchmark Clock", package: "benchmark"),

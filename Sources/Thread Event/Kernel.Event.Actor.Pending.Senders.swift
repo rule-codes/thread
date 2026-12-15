@@ -1,14 +1,17 @@
 #if Event
     #if !os(Windows)
         import Async_Channel
+        import Ownership
 
         extension Kernel.Event.Actor.Pending {
 
             struct Senders {
-                var read: [Async.Channel<Kernel.Event>.Unbounded.Sender] = []
-                var write: [Async.Channel<Kernel.Event>.Unbounded.Sender] = []
-                var priority: [Async.Channel<Kernel.Event>.Unbounded.Sender] = []
-                var changed: [Async.Channel<Kernel.Event>.Unbounded.Sender] = []
+                typealias Sender = Async.Channel<Kernel.Event, Never>.Sender
+
+                var read: [Ownership.Slot<Sender>] = []
+                var write: [Ownership.Slot<Sender>] = []
+                var priority: [Ownership.Slot<Sender>] = []
+                var changed: [Ownership.Slot<Sender>] = []
             }
         }
 
@@ -26,7 +29,7 @@
         extension Kernel.Event.Actor.Pending.Senders {
 
             mutating func append(
-                _ sender: Async.Channel<Kernel.Event>.Unbounded.Sender,
+                _ sender: Ownership.Slot<Sender>,
                 for interest: Kernel.Event.Interest
             ) {
                 if interest.contains(.read) {
@@ -44,24 +47,24 @@
         extension Kernel.Event.Actor.Pending.Senders {
 
             mutating func remove(
-                _ sender: Async.Channel<Kernel.Event>.Unbounded.Sender,
+                _ sender: Ownership.Slot<Sender>,
                 for interest: Kernel.Event.Interest
             ) {
                 if interest.contains(.read) {
-                    if let index = read.firstIndex(of: sender) {
-                        read.remove(at: index).close()
+                    if let index = read.firstIndex(where: { $0 === sender }) {
+                        read.remove(at: index).take()?.finish()
                     }
                 } else if interest.contains(.write) {
-                    if let index = write.firstIndex(of: sender) {
-                        write.remove(at: index).close()
+                    if let index = write.firstIndex(where: { $0 === sender }) {
+                        write.remove(at: index).take()?.finish()
                     }
                 } else if !interest.isDisjoint(with: Self.changes) {
-                    if let index = changed.firstIndex(of: sender) {
-                        changed.remove(at: index).close()
+                    if let index = changed.firstIndex(where: { $0 === sender }) {
+                        changed.remove(at: index).take()?.finish()
                     }
                 } else {
-                    if let index = priority.firstIndex(of: sender) {
-                        priority.remove(at: index).close()
+                    if let index = priority.firstIndex(where: { $0 === sender }) {
+                        priority.remove(at: index).take()?.finish()
                     }
                 }
             }
@@ -80,7 +83,7 @@
                     interest: matched,
                     flags: event.flags
                 )
-                let senders: [Async.Channel<Kernel.Event>.Unbounded.Sender]
+                let senders: [Ownership.Slot<Sender>]
                 if interest.contains(.read) {
                     senders = read
                     read.removeAll()
@@ -95,12 +98,10 @@
                     priority.removeAll()
                 }
                 guard !senders.isEmpty else { return matched }
-                for sender in senders {
-                    do throws(Async.Channel<Kernel.Event>.Error) {
-                        try sender.send(directed)
-                    } catch {
-
-                    }
+                for slot in senders {
+                    guard let sender = slot.take() else { continue }
+                    _ = sender.offer(directed)
+                    sender.finish()
                 }
                 return []
             }
@@ -109,10 +110,10 @@
         extension Kernel.Event.Actor.Pending.Senders {
 
             func closeAll() {
-                for sender in read { sender.close() }
-                for sender in write { sender.close() }
-                for sender in priority { sender.close() }
-                for sender in changed { sender.close() }
+                for sender in read { sender.take()?.finish() }
+                for sender in write { sender.take()?.finish() }
+                for sender in priority { sender.take()?.finish() }
+                for sender in changed { sender.take()?.finish() }
             }
         }
 

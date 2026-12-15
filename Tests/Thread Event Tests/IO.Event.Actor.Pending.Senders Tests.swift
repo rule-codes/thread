@@ -6,6 +6,7 @@
     import Thread
     #if !os(Windows)
         import Async_Channel
+        import Ownership
         import Testing
 
         @_spi(Syscall) @testable import Thread_Event
@@ -23,14 +24,14 @@
         extension Kernel.Event.Actor.Pending.Senders.Test.Unit {
             @Test
             func `remove closes only the exact sender and preserves ordered survivors`() async throws(Async
-                .Channel<Kernel.Event>.Error)
+                .Channel<Kernel.Event, Never>.Interruption)
             {
-                let firstChannel = Async.Channel<Kernel.Event>.Unbounded()
-                let firstSender = firstChannel.sender
-                let firstEnds = (consume firstChannel).take().ends()
-                let secondChannel = Async.Channel<Kernel.Event>.Unbounded()
-                let secondSender = secondChannel.sender
-                let secondEnds = (consume secondChannel).take().ends()
+                let first = Async.Channel<Kernel.Event, Never>.ends(capacity: 1)
+                let firstSender = Ownership.Slot(first.sender)
+                var firstReceiver = first.receiver
+                let second = Async.Channel<Kernel.Event, Never>.ends(capacity: 1)
+                let secondSender = Ownership.Slot(second.sender)
+                var secondReceiver = second.receiver
                 var senders = Kernel.Event.Actor.Pending.Senders()
 
                 senders.append(firstSender, for: .read)
@@ -38,14 +39,15 @@
                 senders.remove(firstSender, for: .read)
                 senders.remove(firstSender, for: .read)
 
-                #expect(senders.read == [secondSender])
-                let firstEvent = try await firstEnds.receiver.receive()
+                #expect(senders.read.count == 1)
+                #expect(senders.read.first === secondSender)
+                let firstEvent = try await firstReceiver.next()
                 #expect(firstEvent == nil)
 
                 let expected = Kernel.Event(id: Kernel.Event.ID(UInt(0)), interest: .read, flags: [])
                 #expect(senders.drain(event: expected, for: .read).isEmpty)
 
-                let secondEvent = try await secondEnds.receiver.receive()
+                let secondEvent = try await secondReceiver.next()
                 #expect(secondEvent == expected)
                 #expect(senders.read.isEmpty)
             }

@@ -4,6 +4,7 @@
         public import Thread
         import Async_Channel
         import Memory
+        import Ownership
         import Thread_Lease
 
         extension Kernel.Event {
@@ -175,7 +176,7 @@
             }
 
             private func remove(
-                _ sender: Async.Channel<Kernel.Event>.Unbounded.Sender,
+                _ sender: Ownership.Slot<Pending.Senders.Sender>,
                 from registrationID: Kernel.Event.ID,
                 interest: Kernel.Event.Interest
             ) {
@@ -194,8 +195,9 @@
                     state.registrations[registrationID]?.latched.subtract(interest)
                     return
                 }
-                let channel = Async.Channel<Kernel.Event>.Unbounded()
-                let sender = channel.sender
+                let ends = Async.Channel<Kernel.Event, Never>.ends(capacity: 1)
+                let sender = Ownership.Slot(ends.sender)
+                var receiver = ends.receiver
                 state.registrations[registrationID]?.senders.append(sender, for: interest)
 
                 do throws(Kernel.Event.Driver.Error) {
@@ -205,10 +207,9 @@
                     throw Kernel.Event.Failure.right(Kernel.Event.Error(error))
                 }
 
-                let ends = (consume channel).take().ends()
                 let received: Kernel.Event?
-                do {
-                    received = try await ends.receiver.receive()
+                do throws(Async.Channel<Kernel.Event, Never>.Interruption) {
+                    received = try await receiver.next()
                 } catch {
                     remove(sender, from: registrationID, interest: interest)
                     throw Kernel.Event.Failure.left(.cancelled)
