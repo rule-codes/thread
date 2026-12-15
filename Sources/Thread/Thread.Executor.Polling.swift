@@ -67,6 +67,10 @@ import Kernel_Thread
             }
         }
 
+        package func wake() {
+            loop.wake()
+        }
+
         public func asUnownedSerialExecutor() -> UnownedSerialExecutor {
             unsafe UnownedSerialExecutor(ordinary: self)
         }

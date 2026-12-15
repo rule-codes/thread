@@ -1,5 +1,6 @@
 #if Event
     #if !os(Windows)
+        import Synchronization
         import Thread_Lease
 
         extension POSIX.Kernel.Event.Actor {
@@ -12,6 +13,10 @@
                 var edges: [POSIX.Kernel.Event.ID: Edge] = [:]
                 var tokens: UInt64 = 0
                 var reserve: POSIX.Kernel.Lease.Reserve?
+
+                // swift-linter:disable:next lock without reason
+                // REASON: a task's cancellation handler runs on any thread and must not wait; it leaves its cancellation here, and the loop's thread takes them at its next tick.
+                let cancellations = Mutex<[POSIX.Kernel.Event.Actor.Edge.Cancellation]>([])
 
                 init() {}
             }
@@ -27,16 +32,26 @@
                         continue
                     }
                     guard var registration = registrations[event.id] else { continue }
-                    registration.senders.drain(event: event, for: .read)
-                    registration.senders.drain(event: event, for: .write)
-                    registration.senders.drain(event: event, for: .priority)
+                    registration.latched.formUnion(registration.senders.drain(event: event, for: .read))
+                    registration.latched.formUnion(registration.senders.drain(event: event, for: .write))
+                    registration.latched.formUnion(registration.senders.drain(event: event, for: .priority))
                     if !POSIX.Kernel.Event.Actor.Pending.Senders.changes.isEmpty {
-                        registration.senders.drain(
-                            event: event,
-                            for: POSIX.Kernel.Event.Actor.Pending.Senders.changes
+                        registration.latched.formUnion(
+                            registration.senders.drain(
+                                event: event,
+                                for: POSIX.Kernel.Event.Actor.Pending.Senders.changes
+                            )
                         )
                     }
                     registrations[event.id] = registration
+                }
+            }
+
+            func cancel() {
+                var taken: [POSIX.Kernel.Event.Actor.Edge.Cancellation] = []
+                cancellations.withLock { swap(&taken, &$0) }
+                for cancellation in taken {
+                    _ = modify(cancellation.id) { $0[cancellation.direction].cancel(token: cancellation.token) }
                 }
             }
 

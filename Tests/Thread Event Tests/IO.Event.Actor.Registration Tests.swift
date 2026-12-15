@@ -53,11 +53,33 @@
                 await actor.shutdown()
             }
 
+            @Test(.timeLimit(.minutes(1)))
+            func `an event that comes before the first wait is kept for it`() async throws {
+                let controller = POSIX.Kernel.Event.Fake.Controller()
+                let actor = POSIX.Kernel.Event.Actor(source: POSIX.Kernel.Event.Fake.make(controller: controller))
+                let pipe = try POSIX.Kernel.Pipe.pipe()
+                let id = try await actor.register(pipe.read, interest: .read)
+
+                await actor.dispatch(POSIX.Kernel.Event(id: id, interest: .read, flags: []))
+                try await actor.wait(for: id, interest: .read)
+
+                #expect(await actor.registrations[id]?.latched == [])
+                await actor.deregister(id)
+                await actor.shutdown()
+            }
+
             private static func fill(_ descriptor: borrowing POSIX.Kernel.Descriptor) throws(POSIX.Kernel.IO.Write.Error) {
                 let byte = UnsafeMutableRawBufferPointer.allocate(byteCount: 1, alignment: 1)
                 defer { unsafe byte.deallocate() }
                 unsafe byte[0] = 0x42
                 _ = unsafe try POSIX.Kernel.IO.Write.write(descriptor, from: UnsafeRawBufferPointer(byte))
+            }
+        }
+
+        extension POSIX.Kernel.Event.Actor {
+
+            fileprivate func dispatch(_ event: POSIX.Kernel.Event) {
+                state.dispatch([event].span)
             }
         }
     #endif

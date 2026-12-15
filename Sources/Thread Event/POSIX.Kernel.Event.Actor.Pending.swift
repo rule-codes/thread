@@ -5,6 +5,7 @@
 
             struct Pending {
                 var senders: Senders = Senders()
+                var latched: POSIX.Kernel.Event.Interest = []
             }
         }
 

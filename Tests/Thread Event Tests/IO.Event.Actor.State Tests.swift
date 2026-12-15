@@ -62,6 +62,18 @@
                 #expect(state.phase == .shuttingDown)
                 #expect(state.registrations.isEmpty)
             }
+
+            @Test
+            func `an event with no waiter is kept on its registration`() {
+                let state = POSIX.Kernel.Event.Actor.State()
+                let id = POSIX.Kernel.Event.ID(UInt(7))
+                state.registrations[id] = POSIX.Kernel.Event.Actor.Pending()
+                let events = [POSIX.Kernel.Event(id: id, interest: .read, flags: [])]
+
+                state.dispatch(events.span)
+
+                #expect(state.registrations[id]?.latched == .read)
+            }
         }
 
     #endif

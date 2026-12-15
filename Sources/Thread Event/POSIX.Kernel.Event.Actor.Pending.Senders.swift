@@ -72,9 +72,9 @@
             mutating func drain(
                 event: POSIX.Kernel.Event,
                 for interest: POSIX.Kernel.Event.Interest
-            ) {
+            ) -> POSIX.Kernel.Event.Interest {
                 let matched = event.interest.intersection(interest)
-                guard !matched.isEmpty else { return }
+                guard !matched.isEmpty else { return [] }
                 let directed = POSIX.Kernel.Event(
                     id: event.id,
                     interest: matched,
@@ -94,6 +94,7 @@
                     senders = priority
                     priority.removeAll()
                 }
+                guard !senders.isEmpty else { return matched }
                 for sender in senders {
                     do throws(Async.Channel<POSIX.Kernel.Event>.Error) {
                         try sender.send(directed)
@@ -101,6 +102,7 @@
 
                     }
                 }
+                return []
             }
         }
 

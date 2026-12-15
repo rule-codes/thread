@@ -94,7 +94,7 @@ import Stack_Atomic
             wake()
         }
 
-        private func wake() {
+        func wake() {
             waitSource.wakeup.wake()
             idle.withLock {}
             idle.wake.all()

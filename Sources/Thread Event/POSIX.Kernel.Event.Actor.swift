@@ -53,6 +53,7 @@
                     self = .rest
                     return
                 }
+                state.cancel()
                 do throws(POSIX.Kernel.Event.Driver.Error) {
                     try poll { events in state.dispatch(events) }
                     self = .continue
@@ -189,6 +190,10 @@
             ) async throws(POSIX.Kernel.Event.Failure) {
 
                 guard state.phase == .running else { throw .left(.shutdown) }
+                if let latched = state.registrations[registrationID]?.latched, !latched.isDisjoint(with: interest) {
+                    state.registrations[registrationID]?.latched.subtract(interest)
+                    return
+                }
                 let channel = Async.Channel<POSIX.Kernel.Event>.Unbounded()
                 let sender = channel.sender
                 state.registrations[registrationID]?.senders.append(sender, for: interest)
@@ -294,7 +299,8 @@
                         }
                     }
                 } onCancel: {
-                    Task { await self.cancel(id, direction, token: token) }
+                    state.cancellations.withLock { $0.append(Edge.Cancellation(id: id, direction: direction, token: token)) }
+                    self.polling.wake()
                 }
 
                 switch outcome {
@@ -321,10 +327,6 @@
                 } catch {
 
                 }
-            }
-
-            private func cancel(_ id: POSIX.Kernel.Event.ID, _ direction: Edge.Direction, token: UInt64) {
-                _ = state.modify(id) { $0[direction].cancel(token: token) }
             }
         }
 

@@ -43,11 +43,20 @@
                 #expect(firstEvent == nil)
 
                 let expected = POSIX.Kernel.Event(id: POSIX.Kernel.Event.ID(UInt(0)), interest: .read, flags: [])
-                senders.drain(event: expected, for: .read)
+                #expect(senders.drain(event: expected, for: .read).isEmpty)
 
                 let secondEvent = try await secondEnds.receiver.receive()
                 #expect(secondEvent == expected)
                 #expect(senders.read.isEmpty)
+            }
+
+            @Test
+            func `drain gives back the matched interest when no sender waits`() {
+                var senders = POSIX.Kernel.Event.Actor.Pending.Senders()
+                let event = POSIX.Kernel.Event(id: POSIX.Kernel.Event.ID(UInt(0)), interest: [.read, .write], flags: [])
+
+                #expect(senders.drain(event: event, for: .read) == .read)
+                #expect(senders.drain(event: event, for: .priority).isEmpty)
             }
         }
 
