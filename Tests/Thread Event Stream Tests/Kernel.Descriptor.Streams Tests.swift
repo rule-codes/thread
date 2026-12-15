@@ -78,6 +78,21 @@
             }
 
             @Test
+            func `a descriptor is closed when close returns`() async throws {
+                let events = try Kernel.Event.Actor.shared()
+                for _ in 0..<500 {
+                    let pipe = try Kernel.Pipe.pipe()
+                    let ends = pipe.underlying
+                    let reader = try await Kernel.Descriptor.Reader(ends.first, on: events)
+                    var writer = try await Kernel.Descriptor.Writer(ends.second, on: events)
+                    await reader.close()
+                    await #expect(throws: Kernel.Event.Failure.right(.writeClosed)) {
+                        try await writer.write([Byte(bitPattern: 1)].span)
+                    }
+                }
+            }
+
+            @Test
             func `a descriptor number that is used again gets its own events`() async throws {
                 let events = try Kernel.Event.Actor.shared()
                 for round in 0..<2_000 {

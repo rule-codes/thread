@@ -31,7 +31,9 @@
             }
 
             public consuming func close() async {
-                await Kernel.Event.Registration.close(registration)
+                let last = registration
+                _ = consume self
+                await Kernel.Event.Registration.close(last)
             }
         }
     #endif
