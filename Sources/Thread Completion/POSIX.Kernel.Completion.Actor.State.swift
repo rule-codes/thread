@@ -20,6 +20,8 @@
                 var group: POSIX.Kernel.Completion.Buffer.Group = .none
                 #if os(Linux)
                     var series: Streams = Streams()
+                    var notices: Notices = Notices()
+                    var noticed: UInt = 0
                 #endif
 
                 init() {}
@@ -41,6 +43,11 @@
                 typealias Streams = Dictionary::Dictionary<  // swiftlint:disable:this syntactic_sugar
                     POSIX.Kernel.Completion.Token, POSIX.Kernel.Completion.Actor.Series
                 >
+
+                // swift-format-ignore: UseShorthandTypeNames
+                typealias Notices = Dictionary::Dictionary<  // swiftlint:disable:this syntactic_sugar
+                    POSIX.Kernel.Completion.Token, POSIX.Kernel.Completion.Actor.Notice
+                >
             }
         #endif
 
@@ -55,6 +62,9 @@
             func dispatch(_ events: Span<POSIX.Kernel.Completion.Event>) {
                 for index in events.indices {
                     let event = events[index]
+                    #if os(Linux)
+                        if note(event) { continue }
+                    #endif
                     if let entry = entries.remove(forKey: event.token) {
                         if entry.cancelled && !event.result.isSuccess {
                             entry.cancel()
@@ -72,6 +82,21 @@
 
         #if os(Linux)
             extension POSIX.Kernel.Completion.Actor.State {
+
+                func note(_ event: POSIX.Kernel.Completion.Event) -> Bool {
+                    guard let notice = notices.modify(forKey: event.token, { $0 }) else { return false }
+                    if event.flags.contains(.notice) {
+                        _ = notices.remove(forKey: event.token)
+                        noticed &+= 1
+                        notice.arrive()
+                        return true
+                    }
+                    if !event.flags.contains(.more) {
+                        _ = notices.remove(forKey: event.token)
+                        notice.arrive()
+                    }
+                    return false
+                }
 
                 func deliver(_ event: POSIX.Kernel.Completion.Event) {
                     guard let series = series.modify(forKey: event.token, { $0 }) else { return }

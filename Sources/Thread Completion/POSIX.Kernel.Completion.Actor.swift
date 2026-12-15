@@ -76,6 +76,12 @@
             public var submissions: Cardinal {
                 Cardinal(state.submitted)
             }
+
+            #if os(Linux)
+                public var notices: Cardinal {
+                    Cardinal(state.noticed)
+                }
+            #endif
         }
 
         extension POSIX.Kernel.Completion.Actor {
@@ -455,6 +461,51 @@
                         case .absent, .size, .shutdown, .cancelled: throw .kernel(.invalidSlot)
                         }
                     }
+                }
+
+                public func send(
+                    _ lease: inout POSIX.Kernel.Lease,
+                    on descriptor: borrowing POSIX.Kernel.Descriptor
+                ) async throws(POSIX.Kernel.Completion.Failure) -> POSIX.Kernel.Completion.Event {
+                    let id = state.token()
+                    let submission = unsafe POSIX.Kernel.Completion.Submission(
+                        opcode: .send(
+                            address: Memory.Address(lease.base),
+                            length: Memory.Address.Count(UInt(lease.count))
+                        ),
+                        token: id,
+                        flags: .pinned
+                    )
+                    let notice = Notice()
+                    state.notices.insert(key: id, value: notice)
+                    do throws(POSIX.Kernel.Completion.Error) {
+                        try submit(to: completion.kernel, submission, target: descriptor)
+                    } catch {
+                        _ = state.notices.remove(forKey: id)
+                        throw .kernel(error)
+                    }
+
+                    let event: POSIX.Kernel.Completion.Event? = await withTaskCancellationHandler {
+                        await unsafe withUnsafeContinuation {
+                            (continuation: UnsafeContinuation<POSIX.Kernel.Completion.Event?, Never>) in
+                            let entry = unsafe POSIX.Kernel.Completion.Entry(
+                                id: id,
+                                opcode: submission.opcode,
+                                descriptor: nil,
+                                continuation: continuation,
+                                flags: submission.flags
+                            )
+                            self.state.entries.insert(key: id, value: consume entry)
+                        }
+                    } onCancel: {
+                        Task { await self.cancel(id) }
+                    }
+
+                    await notice.wait()
+                    guard let event else {
+                        throw .cancelled
+                    }
+                    return event
                 }
             #endif
         }
