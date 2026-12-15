@@ -1,13 +1,13 @@
 import CPU
 import Executor
-import Kernel_Event
+package import Kernel_Event
 import Stack_Atomic
 #if !os(Windows)
 
     extension Thread.Executor.Polling {
 
         @safe
-        final class Loop {
+        package final class Loop {
 
             let inbox: Executor.Job.Inbox
             var waitSource: Thread.Executor.Wait.Event.Source
@@ -86,6 +86,13 @@ import Stack_Atomic
 
             case .closed:
                 return push(link.take().job)
+            }
+        }
+
+        package func deregister(_ id: Kernel.Event.ID, lent descriptor: borrowing Kernel.Descriptor) {
+            do throws(Kernel.Event.Driver.Error) {
+                try waitSource.source.deregister(id: id, lent: descriptor)
+            } catch {
             }
         }
 

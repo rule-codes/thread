@@ -11,7 +11,7 @@ import Kernel_Thread
         public final class Polling: SerialExecutor, TaskExecutor, @unchecked Sendable {
             public let hops = Executor::Executor.Hop.Count()
 
-            let loop: Loop
+            package let loop: Loop
             private var threadHandle: Kernel.Thread.Handle?
             // swift-linter:disable:next lock without reason
             // REASON: guards only threadHandle, which shutdown takes from any thread; no enqueue takes it.

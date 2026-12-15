@@ -1,0 +1,130 @@
+#if Event
+    #if !os(Windows)
+        import Byte
+        import Clock_Concurrency
+        import Kernel
+        import Stream
+        import Stream_Test_Support
+        import Testing
+        import Thread_Event_Stream
+
+        @Suite(.timeLimit(.minutes(1)))
+        struct `Kernel.Descriptor streams Tests` {
+            typealias Pair = Stream.Laws.Pair<Kernel.Descriptor.Reader, Kernel.Descriptor.Writer>
+
+            static func pipes() async throws(Kernel.Event.Failure) -> Pair {
+                let events = try Kernel.Event.Actor.shared()
+                func pipe() async throws(Kernel.Event.Failure) -> Stream.Duplex<Kernel.Descriptor.Reader, Kernel.Descriptor.Writer> {
+                    let ends: Kernel.Pipe.Descriptors
+                    do throws(Kernel.Pipe.Error) { ends = try Kernel.Pipe.pipe() } catch { throw .right(.invalidDescriptor) }
+                    let descriptors = ends.underlying
+                    let reader = try await Kernel.Descriptor.Reader(descriptors.first, on: events)
+                    let writer = try await Kernel.Descriptor.Writer(descriptors.second, on: events)
+                    return Stream.Duplex(reader: reader, writer: writer)
+                }
+                let forth = try await pipe()
+                let back = try await pipe()
+                return Pair(
+                    first: Stream.Duplex(reader: back.reader, writer: forth.writer),
+                    second: Stream.Duplex(reader: forth.reader, writer: back.writer)
+                )
+            }
+
+            static func kind(_ failure: Kernel.Event.Failure) -> Stream.Laws.Kind {
+                switch failure {
+                case .left(.cancelled): .cancelled
+                case .right(.writeClosed): .closed
+                default: .other
+                }
+            }
+
+            @Test
+            func `pipes keep every law of a stream`() async {
+                let violations = await Stream.Laws.violations(
+                    traits: Stream.Laws.Traits<Kernel.Descriptor.Reader, Kernel.Descriptor.Writer>(
+                        tellsCut: false,
+                        stall: 1 << 20,
+                        read: Self.kind,
+                        write: Self.kind
+                    ),
+                    of: Self.pipes
+                )
+                #expect(violations.isEmpty, "\(violations)")
+            }
+
+            @Test
+            func `many tasks that write to one full descriptor are all woken`() async throws {
+                let events = try Kernel.Event.Actor.shared()
+                let pipe = try Kernel.Pipe.pipe()
+                let ends = pipe.underlying
+                var reader = try await Kernel.Descriptor.Reader(ends.first, on: events)
+                let writing = try await events.register(ends.second, for: .write)
+                let total = try await withThrowingTaskGroup(of: Int.self) { group in
+                    for seed in 0..<8 {
+                        group.addTask {
+                            for _ in 0..<20 { try await writing.write(Stream.Laws.pattern(10_000, seed: seed + 1).span) }
+                            return 0
+                        }
+                    }
+                    var received = 0
+                    while received < 1_600_000 {
+                        received += try await Stream.Laws.read(once: &reader, maximum: 4096).bytes.count
+                    }
+                    try await group.waitForAll()
+                    return received
+                }
+                #expect(total == 1_600_000)
+                await reader.close()
+            }
+
+            @Test
+            func `a descriptor number that is used again gets its own events`() async throws {
+                let events = try Kernel.Event.Actor.shared()
+                for round in 0..<2_000 {
+                    let pipe = try Kernel.Pipe.pipe()
+                    let ends = pipe.underlying
+                    var reader = try await Kernel.Descriptor.Reader(ends.first, on: events)
+                    var writer = try await Kernel.Descriptor.Writer(ends.second, on: events)
+                    let byte = Byte(bitPattern: UInt8(truncatingIfNeeded: round))
+                    async let sent: Void = writer.write([byte].span)
+                    let got = try await Stream.Laws.read(once: &reader, maximum: 8)
+                    try await sent
+                    #expect(got.bytes == [byte])
+                    if round.isMultiple(of: 2) { await reader.close() }
+                }
+            }
+
+            @Test
+            func `a deadline ends a read that waits, and the reader is usable after it`() async throws {
+                var pair = try await Self.pipes()
+                await #expect(throws: Clock.Interruption<Kernel.Event.Failure>.expired(.left(.cancelled))) {
+                    _ = try await ContinuousClock().within(.milliseconds(20)) { () async throws(Kernel.Event.Failure) in
+                        try await Stream.Laws.read(once: &pair.second.reader, maximum: 8).bytes
+                    }
+                }
+                try await pair.first.writer.write([Byte(bitPattern: 7)].span)
+                let got = try await Stream.Laws.read(once: &pair.second.reader, maximum: 8)
+                #expect(got.bytes == [Byte(bitPattern: 7)])
+            }
+
+            @Test
+            func `the end of the loop ends a read that waits`() async throws {
+                let events = try Kernel.Event.Actor()
+                let pipe = try Kernel.Pipe.pipe()
+                let ends = pipe.underlying
+                let reading = try await events.register(ends.first, for: .read)
+                let task = Task { () async -> Kernel.Event.Failure? in
+                    do throws(Kernel.Event.Failure) {
+                        let _: Void = try await reading.perform(for: .read) { _ in nil }
+                        return nil
+                    } catch {
+                        return error
+                    }
+                }
+                try await Task.sleep(for: .milliseconds(20))
+                await events.shutdown()
+                #expect(await task.value == .left(.shutdown))
+            }
+        }
+    #endif
+#endif

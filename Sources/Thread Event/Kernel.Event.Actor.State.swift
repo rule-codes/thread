@@ -1,6 +1,7 @@
 #if Event
     #if !os(Windows)
         import Synchronization
+        import Thread
         import Thread_Lease
 
         extension Kernel.Event.Actor {
@@ -11,12 +12,18 @@
                 var phase: Phase = .running
                 var registrations: [Kernel.Event.ID: Pending] = [:]
                 var edges: [Kernel.Event.ID: Edge] = [:]
+                var watched: [Kernel.Event.ID: Kernel.Event.Registration.Watched] = [:]
+                unowned var loop: Thread.Executor.Polling.Loop?
                 var tokens: UInt64 = 0
                 var reserve: Kernel.Lease.Reserve?
 
                 // swift-linter:disable:next lock without reason
                 // REASON: a task's cancellation handler runs on any thread and must not wait; it leaves its cancellation here, and the loop's thread takes them at its next tick.
                 let cancellations = Mutex<[Kernel.Event.Actor.Edge.Cancellation]>([])
+
+                // swift-linter:disable:next lock without reason
+                // REASON: a cancelled task and the last release of a registration run on any thread and must not wait; they leave a message here, and the loop's thread takes it at its next tick.
+                let messages = Mutex<[Kernel.Event.Registration.Message]>([])
 
                 init() {}
             }
@@ -27,6 +34,10 @@
             func dispatch(_ events: Span<Kernel.Event>) {
                 for index in events.indices {
                     let event = events[index]
+                    if let index = watched.index(forKey: event.id) {
+                        watched.values[index].signal(event)
+                        continue
+                    }
                     if let edge = edges.index(forKey: event.id) {
                         edges.values[edge].signal(event)
                         continue
@@ -55,6 +66,21 @@
                 }
             }
 
+            func receive() {
+                var taken: [Kernel.Event.Registration.Message] = []
+                messages.withLock { swap(&taken, &$0) }
+                for message in taken {
+                    switch message {
+                    case .cancel(let id, let token):
+                        watched[id]?.cancel(token: token)
+
+                    case .remove(let id):
+                        guard let removed = watched.removeValue(forKey: id) else { continue }
+                        loop?.deregister(id, lent: removed.entry.descriptor)
+                    }
+                }
+            }
+
             func modify<R>(
                 _ id: Kernel.Event.ID,
                 _ body: (inout Kernel.Event.Actor.Edge) -> R
@@ -74,6 +100,10 @@
                     edge.end()
                 }
                 edges.removeAll()
+                for (_, entry) in watched {
+                    entry.end()
+                }
+                watched.removeAll()
             }
         }
 

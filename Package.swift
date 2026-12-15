@@ -14,6 +14,7 @@ let package = Package(
     products: [
         .library(name: "Thread", targets: ["Thread"]),
         .library(name: "Thread Event", targets: ["Thread Event"]),
+        .library(name: "Thread Event Stream", targets: ["Thread Event Stream"]),
         .library(name: "Thread Completion", targets: ["Thread Completion"]),
         .library(name: "Thread Factory", targets: ["Thread Factory"]),
     ],
@@ -77,6 +78,8 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/linux-kernel", branch: "main"),
         .package(url: "https://github.com/rule-codes/apple-darwin", branch: "main"),
         .package(url: "https://github.com/rule-codes/span", branch: "main", traits: ["Byte"]),
+        .package(url: "https://github.com/rule-codes/byte", branch: "main"),
+        .package(url: "https://github.com/rule-codes/stream", branch: "main"),
         .package(url: "https://github.com/rule-codes/benchmark", branch: "main", traits: ["Clock"]),
     ],
     targets: [
@@ -149,6 +152,28 @@ let package = Package(
                     package: "apple-darwin",
                     condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS])
                 ),
+            ]
+        ),
+        .target(
+            name: "Thread Event Stream",
+            dependencies: [
+                .target(name: "Thread Event"),
+                .product(name: "Byte", package: "byte"),
+                .product(name: "Cardinal", package: "cardinal"),
+                .product(name: "Kernel", package: "kernel"),
+                .product(name: "Stream", package: "stream"),
+            ]
+        ),
+        .testTarget(
+            name: "Thread Event Stream Tests",
+            dependencies: [
+                .target(name: "Thread Event"),
+                .target(name: "Thread Event Stream"),
+                .product(name: "Byte", package: "byte"),
+                .product(name: "Clock Concurrency", package: "clock"),
+                .product(name: "Kernel", package: "kernel"),
+                .product(name: "Stream", package: "stream"),
+                .product(name: "Stream Test Support", package: "stream"),
             ]
         ),
         .target(

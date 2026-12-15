@@ -11,7 +11,7 @@
 
             public actor Actor {
 
-                nonisolated private let polling: Thread.Executor.Polling
+                nonisolated let polling: Thread.Executor.Polling
 
                 let state: State
 
@@ -36,6 +36,7 @@
                         maxEventsPerPoll: maxEventsPerPoll.underlying,
                         tick: { poll in .init(state: state, poll: poll) }
                     )
+                    state.loop = polling.loop
                 }
 
                 deinit {
@@ -55,6 +56,7 @@
                     return
                 }
                 state.cancel()
+                state.receive()
                 do throws(Kernel.Event.Driver.Error) {
                     try poll { events in state.dispatch(events) }
                     self = .continue
