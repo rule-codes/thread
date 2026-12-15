@@ -72,11 +72,12 @@ extension Thread.Executor.Stealing.Crew {
         if signal { idle.wake() }
     }
 
-    func sleep(until deadline: Clock.Continuous.Deadline, unless found: () -> Bool) -> Bool {
+    func sleep(until wake: @autoclosure () -> Clock.Continuous.Deadline, unless found: () -> Bool) -> Bool {
         sleepers.value.add(1, ordering: .sequentiallyConsistent)
         atomicMemoryFence(ordering: .sequentiallyConsistent)
         defer { sleepers.value.subtract(1, ordering: .sequentiallyConsistent) }
         if shutdown.isSet || found() { return false }
+        let deadline = wake()
         idle.withLock {
             asleep += 1
             while permits == 0 && !shutdown.isSet {
