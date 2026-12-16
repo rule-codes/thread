@@ -81,6 +81,55 @@
                     #expect(error.code == .ECONNRESET, "the connection was never accepted, so closing the listener resets it")
                 }
             }
+
+            @Test(.timeLimit(.minutes(1)))
+            func `a shutdown ends every wait and refuses new ones, and a series is still given up`() async throws {
+                let actor = try Kernel.Completion.Actor()
+                let listener = try Self.listener()
+                let series = try await actor.start(.accept, on: listener)
+                let accepting = Task { () async -> Kernel.Completion.Failure? in
+                    do throws(Kernel.Completion.Failure) {
+                        _ = try await actor.next(series)
+                        return nil
+                    } catch { return error }
+                }
+                let end = Reading(try Kernel.Pipe.pipe())
+                let reading = Task { () async -> Kernel.Completion.Failure? in
+                    do throws(Kernel.Completion.Failure) {
+                        try await actor.submit(.readiness(events: .read), on: end.pipe.read) { _ in }
+                        return nil
+                    } catch { return error }
+                }
+                while await actor.submissions < 2 { await Task.yield() }
+                await actor.shutdown()
+                #expect(await accepting.value == .shutdown)
+                #expect(await reading.value == .shutdown)
+                await #expect(throws: Kernel.Completion.Failure.shutdown) {
+                    try await actor.submit(.noOperation) { _ in }
+                }
+                await actor.abandon(series)
+            }
+
+            @Test(.timeLimit(.minutes(1)))
+            func `more operations in one turn than the queue holds all complete`() async throws {
+                let actor = try Kernel.Completion.Actor()
+                let count = try await Task(executorPreference: actor.executor) {
+                    try await withThrowingTaskGroup(of: Void.self, returning: Int.self) { group in
+                        for _ in 0..<1000 {
+                            group.addTask { try await actor.submit(.noOperation) { _ in } }
+                        }
+                        var count = 0
+                        for try await _ in group { count += 1 }
+                        return count
+                    }
+                }.value
+                #expect(count == 1000)
+            }
+
+            final class Reading: Sendable {
+                let pipe: Kernel.Pipe.Descriptors
+                init(_ pipe: consuming Kernel.Pipe.Descriptors) { self.pipe = pipe }
+            }
         }
     #endif
 #endif

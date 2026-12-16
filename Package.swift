@@ -16,6 +16,7 @@ let package = Package(
         .library(name: "Thread Event", targets: ["Thread Event"]),
         .library(name: "Thread Event Stream", targets: ["Thread Event Stream"]),
         .library(name: "Thread Completion", targets: ["Thread Completion"]),
+        .library(name: "Thread Lease", targets: ["Thread Lease"]),
         .library(name: "Thread Factory", targets: ["Thread Factory"]),
     ],
     traits: [

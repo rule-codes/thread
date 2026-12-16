@@ -102,6 +102,7 @@
                     guard let series = series.modify(forKey: event.token, { $0 }) else { return }
                     if series.abandoned {
                         discard(event, of: series)
+                        if !event.flags.contains(.more) { series.finish() }
                     } else {
                         series.deliver(event)
                     }

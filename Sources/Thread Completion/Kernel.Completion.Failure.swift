@@ -7,6 +7,8 @@
 
                 case cancelled
 
+                case shutdown
+
                 case invalidDescriptor
 
                 case tooManyOpen

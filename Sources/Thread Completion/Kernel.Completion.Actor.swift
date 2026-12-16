@@ -9,6 +9,7 @@
         import Buffer
         import Buffer_Linear
         import Storage
+        import Synchronization
         import Thread_Lease
 
         extension Kernel.Completion {
@@ -18,6 +19,8 @@
                 nonisolated let completion: Thread.Executor.Completion
 
                 let state: State
+
+                nonisolated let stopped = Atomic<Bool>(false)
 
                 public init(
                     maxCompletionsPerPoll: Kernel.Completion.Event.Count = 256
@@ -106,7 +109,12 @@
                 _ submission: Kernel.Completion.Submission,
                 target: borrowing Kernel.Descriptor
             ) throws(Kernel.Completion.Error) {
-                try kernel.submit(submission, target: target)
+                do throws(Kernel.Completion.Error) {
+                    try kernel.submit(submission, target: target)
+                } catch .submissionQueueFull {
+                    _ = try kernel.flush()
+                    try kernel.submit(submission, target: target)
+                }
                 state.submitted &+= 1
             }
 
@@ -114,7 +122,12 @@
                 to kernel: borrowing Kernel.Completion,
                 _ submission: Kernel.Completion.Submission
             ) throws(Kernel.Completion.Error) {
-                try kernel.submit(submission)
+                do throws(Kernel.Completion.Error) {
+                    try kernel.submit(submission)
+                } catch .submissionQueueFull {
+                    _ = try kernel.flush()
+                    try kernel.submit(submission)
+                }
                 state.submitted &+= 1
             }
 
@@ -164,6 +177,7 @@
                 flags: Kernel.Completion.Submission.Options = [],
                 mapEvent: (Kernel.Completion.Event) throws(Kernel.Completion.Failure) -> R
             ) async throws(Kernel.Completion.Failure) -> R {
+                guard !isShutdown else { throw .shutdown }
                 let id = state.token()
                 var submitError: Kernel.Completion.Error? = nil
 
@@ -192,30 +206,21 @@
                     throw .kernel(submitError)
                 }
                 guard let event else {
-                    throw .cancelled
+                    throw isShutdown ? .shutdown : .cancelled
                 }
                 return try mapEvent(event)
             }
 
-            private func cancel(_ target: Kernel.Completion.Token) async {
+            private func cancel(_ target: Kernel.Completion.Token) {
                 guard state.entries.modify(forKey: target, { $0.cancelled = true }) != nil else { return }
-                await submit(cancel: target)
+                submit(cancel: target)
             }
 
-            private func submit(cancel target: Kernel.Completion.Token) async {
-                let id = state.token()
-                let _: Kernel.Completion.Event? = await unsafe withUnsafeContinuation {
-                    (continuation: UnsafeContinuation<Kernel.Completion.Event?, Never>) in
-                    let entry = unsafe Kernel.Completion.Entry(
-                        id: id,
-                        opcode: .cancel(target: target),
-                        descriptor: nil,
-                        continuation: continuation
-                    )
-                    do throws(Kernel.Completion.Error) {
-                        try self.submit(consume entry)
-                    } catch {
-                    }
+            private func submit(cancel target: Kernel.Completion.Token) {
+                let submission = Kernel.Completion.Submission(opcode: .cancel(target: target), token: state.token())
+                do throws(Kernel.Completion.Error) {
+                    try submit(to: completion.kernel, submission)
+                } catch {
                 }
             }
         }
@@ -229,6 +234,7 @@
                 flags: Kernel.Completion.Submission.Options = [],
                 mapEvent: (Kernel.Completion.Event) throws(Kernel.Completion.Failure) -> R
             ) async throws(Kernel.Completion.Failure) -> R {
+                guard !isShutdown else { throw .shutdown }
                 let id = state.token()
                 let submission = Kernel.Completion.Submission(
                     opcode: opcode,
@@ -260,7 +266,7 @@
                 }
 
                 guard let event else {
-                    throw .cancelled
+                    throw isShutdown ? .shutdown : .cancelled
                 }
                 return try mapEvent(event)
             }
@@ -275,6 +281,7 @@
                     group: Kernel.Completion.Buffer.Group = .none,
                     flags: Kernel.Completion.Submission.Options = []
                 ) throws(Kernel.Completion.Failure) -> Series {
+                    guard !isShutdown else { throw .shutdown }
                     let token = state.token()
                     let submission = Kernel.Completion.Submission(
                         opcode: opcode,
@@ -296,6 +303,7 @@
                     _ series: Series
                 ) async throws(Kernel.Completion.Failure) -> Kernel.Completion.Event? {
                     while true {
+                        guard !isShutdown else { throw .shutdown }
                         if let event = series.take() {
                             if series.cancelled && !event.flags.contains(.more) && !event.result.isSuccess {
                                 throw .cancelled
@@ -313,10 +321,10 @@
                     }
                 }
 
-                public func cancel(_ series: Series) async {
+                public func cancel(_ series: Series) {
                     guard !series.delivered, !series.cancelled else { return }
                     series.cancelled = true
-                    await submit(cancel: series.token)
+                    submit(cancel: series.token)
                 }
 
                 public func abandon(_ series: Series) async {
@@ -324,7 +332,16 @@
                     while let event = series.take() {
                         state.discard(event, of: series)
                     }
-                    await cancel(series)
+                    cancel(series)
+                    while !series.delivered {
+                        await unsafe withUnsafeContinuation { (continuation: UnsafeContinuation<Void, Never>) in
+                            unsafe series.waiters.append(continuation)
+                        }
+                    }
+                }
+
+                nonisolated public func release(_ series: Series) {
+                    Task { await self.abandon(series) }
                 }
             }
         #endif
@@ -335,11 +352,27 @@
                 state.reserve = Kernel.Lease.Reserve(count: count, size: size)
             }
 
+            nonisolated public var isShutdown: Bool { stopped.load(ordering: .acquiring) }
+
             public func shutdown() async {
+                stopped.store(true, ordering: .releasing)
+                var waiting: [Kernel.Completion.Token] = []
+                state.entries.forEach { token, _ in waiting.append(token) }
+                for token in waiting { cancel(token) }
+                #if os(Linux)
+                    var series: [Series] = []
+                    state.series.forEach { _, each in series.append(each) }
+                    for each in series {
+                        cancel(each)
+                        each.wake()
+                    }
+                #endif
                 guard let reserve = state.reserve else { return }
                 state.reserve = nil
                 await reserve.shutdown()
             }
+
+            public var group: Kernel.Completion.Buffer.Group { state.group }
 
             public func provide(
                 group: Kernel.Completion.Buffer.Group,
@@ -467,6 +500,7 @@
                     _ lease: inout Kernel.Lease,
                     on descriptor: borrowing Kernel.Descriptor
                 ) async throws(Kernel.Completion.Failure) -> Kernel.Completion.Event {
+                    guard !isShutdown else { throw .shutdown }
                     let id = state.token()
                     let submission = unsafe Kernel.Completion.Submission(
                         opcode: .send(
@@ -503,7 +537,7 @@
 
                     await notice.wait()
                     guard let event else {
-                        throw .cancelled
+                        throw isShutdown ? .shutdown : .cancelled
                     }
                     return event
                 }

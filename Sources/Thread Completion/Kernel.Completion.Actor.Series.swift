@@ -41,13 +41,21 @@
 
             func deliver(_ event: Kernel.Completion.Event) {
                 events.append(event)
-                if !event.flags.contains(.more) { delivered = true }
-                if delivered {
-                    while let waiter = unsafe waiters.popLast() {
-                        unsafe waiter.resume()
-                    }
+                if !event.flags.contains(.more) {
+                    finish()
                 } else if unsafe !waiters.isEmpty {
                     unsafe waiters.removeFirst().resume()
+                }
+            }
+
+            func finish() {
+                delivered = true
+                wake()
+            }
+
+            func wake() {
+                while let waiter = unsafe waiters.popLast() {
+                    unsafe waiter.resume()
                 }
             }
 

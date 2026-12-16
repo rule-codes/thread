@@ -17,6 +17,9 @@
                 case .cancelled:
                     self = .cancelled
 
+                case .shutdown:
+                    self = .shutdown
+
                 case .invalidDescriptor:
                     self = .platform(.EBADF)
 

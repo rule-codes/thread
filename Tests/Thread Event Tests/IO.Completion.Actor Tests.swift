@@ -85,14 +85,30 @@
 
                 @Suite struct `Edge Case` {
 
-                    @Test func `rejected submission throws the kernel error`() async throws {
+                    @Test(.timeLimit(.minutes(1)))
+                    func `rejected submission throws the kernel error`() async throws {
                         let (actor, backend) = Kernel.Completion.Actor.fake()
-                        backend.reject(with: .submissionQueueFull)
+                        backend.reject(with: .invalidDescriptor)
                         let pipe = try Kernel.Pipe.pipe()
-                        await #expect(throws: Kernel.Completion.Failure.kernel(.submissionQueueFull)) {
+                        await #expect(throws: Kernel.Completion.Failure.kernel(.invalidDescriptor)) {
                             try await actor.ready(from: pipe.read, interest: .read)
                         }
                         #expect(backend.submissions.isEmpty)
+                    }
+
+                    @Test(.timeLimit(.minutes(1)))
+                    func `a full submission queue is flushed and the submission tried again`() async throws {
+                        let (actor, backend) = Kernel.Completion.Actor.fake()
+                        backend.reply = { submission in
+                            Kernel.Completion.Event(
+                                token: submission.token,
+                                result: .init(rawValue: 0)
+                            )
+                        }
+                        backend.reject(with: .submissionQueueFull)
+                        let pipe = try Kernel.Pipe.pipe()
+                        _ = try await actor.ready(from: pipe.read, interest: .read)
+                        #expect(backend.submissions.count == 1)
                     }
 
                     @Test(.timeLimit(.minutes(1)))
