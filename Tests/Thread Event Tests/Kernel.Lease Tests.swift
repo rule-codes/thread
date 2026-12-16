@@ -194,6 +194,49 @@
             }
 
             @Test(.timeLimit(.minutes(1)))
+            func `shutdown does not wait for a lease that is out, and the lease stays usable`() async throws {
+                let completion = try Kernel.Completion.Actor()
+                await completion.pool(count: 1, size: 64)
+                let events = try Kernel.Event.Actor()
+                await events.pool(count: 1, size: 64)
+
+                var first = try await completion.lease(minimum: 1)
+                var second = try await events.lease(minimum: 1)
+                await completion.shutdown()
+                await events.shutdown()
+                first.fill { output in output.append(Self.message[0]) }
+                second.fill { output in output.append(Self.message[1]) }
+                #expect(Self.bytes(of: first) == [Self.message[0]])
+                #expect(Self.bytes(of: second) == [Self.message[1]])
+                first.release()
+                second.release()
+                await #expect(throws: Kernel.Lease.Error.shutdown) {
+                    _ = try await completion.lease(minimum: 1)
+                }
+                await #expect(throws: Kernel.Lease.Error.shutdown) {
+                    _ = try await events.lease(minimum: 1)
+                }
+            }
+
+            @Test(.timeLimit(.minutes(1)))
+            func `an actor freed without shutdown, or given a second pool, frees its buffers`() async throws {
+                do {
+                    let completion = try Kernel.Completion.Actor()
+                    await completion.pool(count: 2, size: 64)
+                    try await completion.lease(minimum: 1).release()
+                    await completion.pool(count: 2, size: 64)
+                    try await completion.lease(minimum: 1).release()
+                }
+                do {
+                    let events = try Kernel.Event.Actor()
+                    await events.pool(count: 2, size: 64)
+                    try await events.lease(minimum: 1).release()
+                    await events.pool(count: 2, size: 64)
+                    try await events.lease(minimum: 1).release()
+                }
+            }
+
+            @Test(.timeLimit(.minutes(1)))
             func `a lease from the pool of the event loop is filled, read and given back`() async throws {
                 let actor = try Kernel.Event.Actor()
                 await #expect(throws: Kernel.Lease.Error.absent) {

@@ -66,8 +66,9 @@
                 }
             }
 
-            package func shutdown() async {
-                await pool.shutdown()
+            package func close() {
+                let pool = pool
+                Task { await pool.shutdown() }
             }
         }
     #endif

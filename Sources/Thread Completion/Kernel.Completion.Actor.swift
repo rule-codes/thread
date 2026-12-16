@@ -43,6 +43,7 @@
                 }
 
                 deinit {
+                    state.reserve?.close()
                     completion.shutdown()
                 }
             }
@@ -358,6 +359,7 @@
         extension Kernel.Completion.Actor {
 
             public func pool(count: Memory.Pool.Count, size: Memory.Address.Count) {
+                state.reserve?.close()
                 state.reserve = Kernel.Lease.Reserve(count: count, size: size)
             }
 
@@ -376,9 +378,8 @@
                         each.wake()
                     }
                 #endif
-                guard let reserve = state.reserve else { return }
+                state.reserve?.close()
                 state.reserve = nil
-                await reserve.shutdown()
             }
 
             public var group: Kernel.Completion.Buffer.Group { state.group }
@@ -407,6 +408,7 @@
             public func lease(
                 minimum: Memory.Address.Count
             ) async throws(Kernel.Lease.Error) -> Kernel.Lease {
+                guard !isShutdown else { throw .shutdown }
                 guard let reserve = state.reserve else { throw .absent }
                 return try await reserve.lease(minimum: minimum)
             }

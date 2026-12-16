@@ -40,6 +40,7 @@
                 }
 
                 deinit {
+                    state.reserve?.close()
                     polling.shutdown()
                 }
             }
@@ -114,10 +115,8 @@
             var registrations: [Kernel.Event.ID: Pending] { state.registrations }
 
             public func shutdown() async {
-                if let reserve = state.reserve {
-                    state.reserve = nil
-                    await reserve.shutdown()
-                }
+                state.reserve?.close()
+                state.reserve = nil
                 state.cleanup()
             }
         }
@@ -125,12 +124,14 @@
         extension Kernel.Event.Actor {
 
             public func pool(count: Memory.Pool.Count, size: Memory.Address.Count) {
+                state.reserve?.close()
                 state.reserve = Kernel.Lease.Reserve(count: count, size: size)
             }
 
             public func lease(
                 minimum: Memory.Address.Count
             ) async throws(Kernel.Lease.Error) -> Kernel.Lease {
+                guard state.phase == .running else { throw .shutdown }
                 guard let reserve = state.reserve else { throw .absent }
                 return try await reserve.lease(minimum: minimum)
             }
