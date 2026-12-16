@@ -33,7 +33,7 @@
             public consuming func close() async {
                 let last = registration
                 _ = consume self
-                await Kernel.Event.Registration.close(last)
+                await Kernel.Event.Registration.close(consume last)
             }
         }
     #endif
