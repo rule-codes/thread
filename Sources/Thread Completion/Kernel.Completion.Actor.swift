@@ -311,6 +311,7 @@
                             return event
                         }
                         if series.delivered { return nil }
+                        if reap() { continue }
                         await withTaskCancellationHandler {
                             await unsafe withUnsafeContinuation { (continuation: UnsafeContinuation<Void, Never>) in
                                 unsafe series.waiters.append(continuation)
@@ -319,6 +320,14 @@
                             Task { await self.cancel(series) }
                         }
                     }
+                }
+
+                private func reap() -> Bool {
+                    var events: [Kernel.Completion.Event] = []
+                    _ = completion.kernel.drain { events.append($0) }
+                    guard !events.isEmpty else { return false }
+                    state.dispatch(events.span)
+                    return true
                 }
 
                 public func cancel(_ series: Series) {
