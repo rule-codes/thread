@@ -119,6 +119,7 @@ let package = Package(
             dependencies: [
                 .target(name: "Thread"),
                 .target(name: "Thread Factory"),
+                .product(name: "Kernel Thread", package: "kernel"),
             ]
         ),
         .target(
@@ -137,6 +138,7 @@ let package = Package(
                 .target(name: "Thread"),
                 .target(name: "Thread Lease"),
                 .product(name: "Kernel", package: "kernel"),
+                .product(name: "Kernel Event", package: "kernel"),
                 .product(name: "IO", package: "io"),
                 .product(name: "Async Lifecycle", package: "async"),
                 .product(name: "Async Channel", package: "async"),
@@ -162,6 +164,7 @@ let package = Package(
                 .product(name: "Byte", package: "byte"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Kernel", package: "kernel"),
+                .product(name: "Kernel Event", package: "kernel"),
                 .product(name: "Stream", package: "stream"),
             ]
         ),
@@ -173,6 +176,7 @@ let package = Package(
                 .product(name: "Byte", package: "byte"),
                 .product(name: "Clock Concurrency", package: "clock"),
                 .product(name: "Kernel", package: "kernel"),
+                .product(name: "Kernel Event", package: "kernel"),
                 .product(name: "Stream", package: "stream"),
                 .product(name: "Stream Test Support", package: "stream"),
             ]
@@ -206,6 +210,8 @@ let package = Package(
                 .target(name: "Thread Completion"),
                 .product(name: "Kernel", package: "kernel"),
                 .product(name: "Kernel Completion", package: "kernel"),
+                .product(name: "Kernel Event", package: "kernel"),
+                .product(name: "Kernel Thread", package: "kernel"),
                 .product(name: "IO Test Support", package: "io"),
                 .product(name: "Async Channel", package: "async"),
                 .product(name: "Synchronizer", package: "synchronizer"),
@@ -237,6 +243,9 @@ let package = Package(
                 .product(name: "Clock Concurrency", package: "clock"),
                 .product(name: "Either", package: "either"),
                 .product(name: "Kernel", package: "kernel"),
+                .product(name: "Kernel Completion", package: "kernel"),
+                .product(name: "Kernel Event", package: "kernel"),
+                .product(name: "Kernel Thread", package: "kernel"),
                 .product(name: "Kernel Test Support", package: "kernel"),
                 .product(name: "Benchmark", package: "benchmark"),
                 .product(name: "Benchmark Clock", package: "benchmark"),

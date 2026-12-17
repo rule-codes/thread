@@ -1,3 +1,4 @@
+import Kernel_Event
 #if Event && Completion
     #if !os(Windows)
         @_spi(Syscall) import Kernel

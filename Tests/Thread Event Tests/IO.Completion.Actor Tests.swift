@@ -1,3 +1,4 @@
+import Kernel_Event
 #if Event && Completion
     import Buffer
     import Kernel

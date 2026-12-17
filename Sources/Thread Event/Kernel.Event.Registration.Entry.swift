@@ -1,3 +1,4 @@
+import Kernel_Event
 #if Event
     #if !os(Windows)
         import Kernel

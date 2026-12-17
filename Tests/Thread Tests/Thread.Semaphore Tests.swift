@@ -1,5 +1,7 @@
 import Kernel
+import Kernel_Thread
 import Testing
+
 @testable import Thread
 
 enum `Thread.Semaphore Tests` {}

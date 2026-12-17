@@ -1,4 +1,5 @@
 import Kernel_Test_Support
+import Kernel_Thread
 import Testing
 
 @testable import Thread

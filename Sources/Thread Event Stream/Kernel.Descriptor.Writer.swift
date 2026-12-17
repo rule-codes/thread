@@ -1,7 +1,8 @@
+public import Kernel_Event
 #if Event
     #if !os(Windows)
         public import Byte
-        public import Kernel
+        import Kernel
         public import Stream
         public import Thread_Event
 

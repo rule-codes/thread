@@ -1,5 +1,7 @@
 import Dispatch
+import Kernel_Event
 import Kernel_Test_Support
+import Kernel_Thread
 import Synchronization
 import Testing
 

@@ -5,6 +5,7 @@ enum Fixture {}
     @_spi(ExperimentalCustomExecutors) import _Concurrency
     import Thread
     import Thread_Factory
+    import Kernel_Thread
 
     extension Fixture {
 
