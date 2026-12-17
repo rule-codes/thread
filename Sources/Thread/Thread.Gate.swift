@@ -27,7 +27,7 @@ extension Thread.Gate {
     }
 
     public func wait(timeout: Swift.Duration) -> Bool {
-        state.wait(until: .after(timeout, from: Clock.Continuous.now)) { isOpen in isOpen ? true : nil } ?? false
+        state.wait(until: .after(timeout, from: Clock.Continuous.now)) { isOpen, _ in isOpen ? true : nil } ?? false
     }
 
     public var isOpen: Bool {

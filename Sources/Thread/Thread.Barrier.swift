@@ -21,7 +21,7 @@ extension Thread.Barrier {
         let target = self.target
         var counted = false
         var released = false
-        let result = state.wait(until: .after(timeout, from: Clock.Continuous.now)) { arrived -> Bool? in
+        let result = state.wait(until: .after(timeout, from: Clock.Continuous.now)) { arrived, _ -> Bool? in
             if !counted {
                 counted = true
                 arrived += 1

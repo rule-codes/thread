@@ -38,23 +38,20 @@ extension Thread.Semaphore {
         let acquired = try state.wait(
             condition: Condition.available.ordinal,
             until: .after(duration, from: Clock.Continuous.now)
-        ) { (state: inout State) throws(Error) -> Bool? in
+        ) { (state: inout State, expired: Bool) throws(Error) -> Bool? in
             state.resume(&waiting)
             try state.admit()
             if state.take() {
                 return true
             }
+            if expired {
+                state.metrics.timeouts += 1
+                return nil
+            }
             state.suspend(&waiting)
             return nil
         }
-        if let acquired {
-            return acquired
-        }
-        state.synchronize { state in
-            state.resume(&waiting)
-            state.metrics.timeouts += 1
-        }
-        return false
+        return acquired ?? false
     }
 
     @usableFromInline
@@ -64,7 +61,7 @@ extension Thread.Semaphore {
             let acquired: Void? = try state.wait(
                 condition: Condition.available.ordinal,
                 until: .after(interval, from: Clock.Continuous.now)
-            ) { (state: inout State) throws(Error) -> Void? in
+            ) { (state: inout State, _: Bool) throws(Error) -> Void? in
                 state.resume(&waiting)
                 try state.admit()
                 if token.isCancelled {
