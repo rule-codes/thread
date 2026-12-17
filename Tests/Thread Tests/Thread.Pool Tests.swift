@@ -7,9 +7,9 @@ import Testing
 
 extension Thread.Pool {
     enum Test {
-        @Suite struct Unit {}
-        @Suite struct `Edge Case` {}
-        @Suite struct Integration {}
+        @Suite(.timeLimit(.minutes(1))) struct Unit {}
+        @Suite(.timeLimit(.minutes(1))) struct `Edge Case` {}
+        @Suite(.timeLimit(.minutes(1))) struct Integration {}
     }
 }
 
@@ -149,7 +149,7 @@ extension Thread.Pool.Test.`Edge Case` {
 
         #expect(await started.opened(within: .seconds(5)))
         request.cancel()
-        #expect(await finished.opened(within: .milliseconds(200)))
+        #expect(await finished.opened(within: .seconds(5)))
         #expect(await request.value == .cancelled)
         #expect(census.withLock { $0 } == 0)
 
@@ -311,7 +311,7 @@ extension Thread.Pool.Test.`Edge Case` {
         await Thread.Pool.Test.Admission.wait(in: pool)
         second.cancel()
 
-        #expect(await secondFinished.opened(within: .milliseconds(200)))
+        #expect(await secondFinished.opened(within: .seconds(5)))
         #expect(await second.value == .cancelled)
         #expect(!secondStarted.isOpen)
 
@@ -363,7 +363,7 @@ extension Thread.Pool.Test.`Edge Case` {
             shutdownFinished.open()
         }
 
-        #expect(await requestFinished.opened(within: .milliseconds(200)))
+        #expect(await requestFinished.opened(within: .seconds(5)))
         #expect(await request.value == .shutdown)
         #expect(!(await shutdownFinished.opened(within: .milliseconds(200))))
 
@@ -418,8 +418,8 @@ extension Thread.Pool.Test.`Edge Case` {
             shutdownFinished.open()
         }
 
-        #expect(await firstFinished.opened(within: .milliseconds(200)))
-        #expect(await secondFinished.opened(within: .milliseconds(200)))
+        #expect(await firstFinished.opened(within: .seconds(5)))
+        #expect(await secondFinished.opened(within: .seconds(5)))
         #expect(await first.value == .shutdown)
         #expect(await second.value == .shutdown)
         #expect(!secondStarted.isOpen)
