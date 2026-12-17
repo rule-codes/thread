@@ -27,7 +27,7 @@ extension Thread.Executor {
                 followsOverride: options.override == .tracked
             )
             self.crew = crew
-            crew.pool = self
+            unsafe crew.executor = UnownedTaskExecutor(ordinary: self)
             for worker in crew.workers {
                 worker.start(crew: crew)
             }
@@ -35,9 +35,16 @@ extension Thread.Executor {
 
         deinit {
             crew.end()
-            for worker in crew.workers {
-                worker.detach()
+            let current = crew.local.value
+            current?.drain(crew: crew)
+            for worker in crew.workers where worker !== current {
+
+                do throws(Kernel.Thread.Error) {
+                    try worker.join()
+                } catch {
+                }
             }
+            current?.detach()
         }
     }
 }
@@ -111,11 +118,7 @@ extension Thread.Executor.Stealing {
     }
 
     func run(_ job: UnownedJob) {
-        unsafe Thread.Executor.runJob(
-            job,
-            onTask: asUnownedTaskExecutor(),
-            followsOverride: crew.followsOverride
-        )
+        crew.run(job)
     }
 }
 

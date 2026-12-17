@@ -233,7 +233,10 @@ extension Thread.Executor.Stealing.Worker {
                 if let job = found { crew.run(job) }
             }
         }
+        drain(crew: crew)
+    }
 
+    func drain(crew: Thread.Executor.Stealing.Crew) {
         while true {
             if let job = next(crew: crew) {
                 crew.run(job)

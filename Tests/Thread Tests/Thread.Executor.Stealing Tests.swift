@@ -344,3 +344,64 @@ extension Thread.Executor.Stealing.Test.Unit {
         }
     }
 }
+
+// swift-linter:disable:next unchecked sendable without reason
+// REASON: its one stored property is a let; it holds the pool without a retain so that the jobs it forwards do not keep the pool alive.
+@safe private final class Forward: TaskExecutor, @unchecked Sendable {
+    let pool: Unmanaged<Thread.Executor.Stealing>
+
+    init(_ pool: Thread.Executor.Stealing) {
+        unsafe self.pool = Unmanaged.passUnretained(pool)
+    }
+
+    func enqueue(_ job: consuming ExecutorJob) {
+        let job = UnownedJob(job)
+        unsafe pool._withUnsafeGuaranteedRef { $0.enqueue(job) }
+    }
+}
+
+private final class Dropped: Sendable {
+    let flag = Atomic<Bool>(false)
+}
+
+extension Thread.Executor.Stealing.Test.Unit {
+    fileprivate static func drain(on pool: Thread.Executor.Stealing, holding dropped: Dropped?) -> [Task<Void, Never>] {
+        let forward = Forward(pool)
+        if let dropped {
+            Task(executorPreference: pool) {
+                while !dropped.flag.load(ordering: .acquiring) { await Task.yield() }
+            }
+        }
+        return (0..<16).map { _ in
+            Task(executorPreference: forward) {
+                for _ in 0..<8 { await Task.yield() }
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(5)))
+    func `a pool whose last reference goes while its jobs still drain ends without a trap`() async {
+        for round in 0..<1000 {
+            let dropped = Dropped()
+            var pool: Thread.Executor.Stealing? = Thread.Executor.Stealing(.init(count: 4))
+            let draining = pool.map { Self.drain(on: $0, holding: round.isMultiple(of: 2) ? dropped : nil) } ?? []
+            pool = nil
+            dropped.flag.store(true, ordering: .releasing)
+            for task in draining { await task.value }
+        }
+    }
+}
+
+extension Thread.Executor.Stealing.Test.Unit {
+    @Test(.timeLimit(.minutes(1)))
+    func `a pool whose last reference goes off its workers has stopped each worker when that ends`() {
+        for round in 0..<100 {
+            var pool: Thread.Executor.Stealing? = Thread.Executor.Stealing(.init(count: 4))
+            let crew = pool?.crew
+            pool = nil
+            let stopped = crew?.workers.allSatisfy { $0.exited.isSet } == true
+            #expect(stopped, "round \(round): a worker still ran after the pool's deinit")
+            if !stopped { break }
+        }
+    }
+}

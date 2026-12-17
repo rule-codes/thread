@@ -6,6 +6,7 @@ import Synchronization
 
 extension Thread.Executor.Stealing {
 
+    @safe
     final class Crew {
         let workers: [Worker]
         let inbox: Executor.Job.Inbox
@@ -23,7 +24,7 @@ extension Thread.Executor.Stealing {
         private var asleep: Int
         private var permits: Int
 
-        unowned var pool: Thread.Executor.Stealing?
+        var executor: UnownedTaskExecutor?
 
         init(workers: [Worker], count: Kernel.Thread.Count, timed: Thread.Executor.Timed.Count, followsOverride: Bool) {
             self.workers = workers
@@ -42,7 +43,7 @@ extension Thread.Executor.Stealing {
             self.idle = .init()
             self.asleep = 0
             self.permits = 0
-            self.pool = nil
+            unsafe self.executor = nil
         }
     }
 }
@@ -55,7 +56,10 @@ extension Thread.Executor.Stealing.Crew {
     }
 
     func run(_ job: UnownedJob) {
-        pool?.run(job)
+        guard let executor = unsafe executor else {
+            preconditionFailure("Thread.Executor.Stealing: a job reached a crew that no pool runs")
+        }
+        unsafe Thread.Executor.runJob(job, onTask: executor, followsOverride: followsOverride)
     }
 }
 
