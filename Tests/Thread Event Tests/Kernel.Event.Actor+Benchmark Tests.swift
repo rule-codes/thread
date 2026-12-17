@@ -15,6 +15,10 @@ import Kernel_Event
             func touch() {}
         }
 
+        extension Kernel.Completion.Actor {
+            func touch() {}
+        }
+
         extension Kernel.Event.Actor.Test {
             @Suite(.serialized)
             struct Performance {}
@@ -89,6 +93,24 @@ import Kernel_Event
                             do { try await io.rounds(operations) } catch { Issue.record(error) }
                         }
                     }
+                    #expect(receipt.measurement.values.count == 10)
+                }
+
+                @Test(.timeLimit(.minutes(2)))
+                func `benchmark: 8 producers call the completion loop's actor`() async throws {
+                    let actor = try Kernel.Completion.Actor()
+                    let receipt = try await Measure.run("completion loop executor, 8 producers", operations: 8_000) {
+                        Measure.block {
+                            await withTaskGroup(of: Void.self) { group in
+                                for _ in 0..<8 {
+                                    group.addTask {
+                                        for _ in 0..<1_000 { await actor.touch() }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    await actor.shutdown()
                     #expect(receipt.measurement.values.count == 10)
                 }
             }
