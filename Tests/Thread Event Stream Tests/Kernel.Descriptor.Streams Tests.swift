@@ -2,11 +2,19 @@
     #if !os(Windows)
         import Byte
         import Clock_Concurrency
-        import Kernel
+        @_spi(Syscall) import Kernel
         import Stream
         import Stream_Test_Support
         import Testing
         import Thread_Event_Stream
+
+        #if canImport(Darwin)
+            import Darwin
+        #elseif canImport(Glibc)
+            import Glibc
+        #elseif canImport(Musl)
+            import Musl
+        #endif
 
         @Suite(.timeLimit(.minutes(1)))
         struct `Kernel.Descriptor streams Tests` {
@@ -83,12 +91,14 @@
                 for _ in 0..<500 {
                     let pipe = try Kernel.Pipe.pipe()
                     let ends = pipe.underlying
+                    let number = ends.first._rawValue
+                    let open = Self.file(number)
                     let reader = try await Kernel.Descriptor.Reader(ends.first, on: events)
-                    var writer = try await Kernel.Descriptor.Writer(ends.second, on: events)
+                    let writer = try await Kernel.Descriptor.Writer(ends.second, on: events)
                     await reader.close()
-                    await #expect(throws: Kernel.Event.Failure.right(.writeClosed)) {
-                        try await writer.write([Byte(bitPattern: 1)].span)
-                    }
+                    #expect(open != nil)
+                    #expect(Self.file(number) != open)
+                    await writer.close()
                 }
             }
 
@@ -139,6 +149,20 @@
                 try await Task.sleep(for: .milliseconds(20))
                 await events.shutdown()
                 #expect(await task.value == .left(.shutdown))
+            }
+        }
+
+        extension `Kernel.Descriptor streams Tests` {
+
+            struct File: Equatable {
+                let device: UInt64
+                let inode: UInt64
+            }
+
+            static func file(_ number: Int32) -> File? {
+                var status = stat()
+                guard unsafe fstat(number, &status) == 0 else { return nil }
+                return File(device: UInt64(truncatingIfNeeded: status.st_dev), inode: UInt64(truncatingIfNeeded: status.st_ino))
             }
         }
     #endif
