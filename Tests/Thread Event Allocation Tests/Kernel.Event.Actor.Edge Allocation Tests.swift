@@ -26,7 +26,10 @@
             }
         }
 
-        extension `Kernel.Event.Actor.Edge Tests`.Integration {
+        @Suite(.serialized)
+        struct `Kernel.Event.Actor.Edge Allocation Tests` {}
+
+        extension `Kernel.Event.Actor.Edge Allocation Tests` {
 
             @Test(.timeLimit(.minutes(1)))
             func `an edge and the wait it ends allocate nothing`() async throws {
