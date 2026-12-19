@@ -96,6 +96,14 @@ import Kernel_Event
 
         extension Kernel.Event.Actor {
 
+            @_spi(Testing)
+            public func deliver(_ events: Span<Kernel.Event>) {
+                state.dispatch(events)
+            }
+        }
+
+        extension Kernel.Event.Actor {
+
             public static func shared() throws(Kernel.Event.Failure) -> Kernel.Event.Actor {
                 try _shared.get()
             }

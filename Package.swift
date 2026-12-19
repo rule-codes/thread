@@ -228,27 +228,6 @@ let package = Package(
                     package: "linux-kernel",
                     condition: .when(platforms: [.linux])
                 ),
-                .product(
-                    name: "Linux Kernel Memory Standard",
-                    package: "linux-kernel",
-                    condition: .when(platforms: [.linux])
-                ),
-            ]
-        ),
-        .testTarget(
-            name: "Thread Event Allocation Tests",
-            dependencies: [
-                .target(name: "Thread"),
-                .target(name: "Thread Event"),
-                .target(name: "Thread Completion"),
-                .product(name: "Cardinal", package: "cardinal"),
-                .product(name: "Kernel", package: "kernel"),
-                .product(name: "Kernel Event", package: "kernel"),
-                .product(
-                    name: "Linux Kernel Memory Standard",
-                    package: "linux-kernel",
-                    condition: .when(platforms: [.linux])
-                ),
             ]
         ),
         .testTarget(
