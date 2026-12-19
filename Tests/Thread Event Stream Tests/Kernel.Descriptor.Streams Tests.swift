@@ -52,7 +52,7 @@ import Kernel_Event
                 let violations = await Stream.Laws.violations(
                     traits: Stream.Laws.Traits<Kernel.Descriptor.Reader, Kernel.Descriptor.Writer>(
                         tellsCut: false,
-                        stall: 1 << 20,
+                        stall: 1_048_576,
                         read: Self.kind,
                         write: Self.kind
                     ),
@@ -69,7 +69,7 @@ import Kernel_Event
                 var reader = try await Kernel.Descriptor.Reader(ends.first, on: events)
                 let writing = try await events.register(ends.second, for: .write)
                 let total = try await withThrowingTaskGroup(of: Int.self) { group in
-                    for seed in 0..<8 {
+                    for seed in UInt(0)..<8 {
                         group.addTask {
                             for _ in 0..<20 { try await writing.write(Stream.Laws.pattern(10_000, seed: seed + 1).span) }
                             return 0
