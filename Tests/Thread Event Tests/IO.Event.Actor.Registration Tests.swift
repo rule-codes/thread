@@ -15,8 +15,8 @@ import Kernel_Event
                 let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
                 let pipe = try Kernel.Pipe.pipe()
 
-                let first = try await actor.register(pipe.read)
-                let second = try await actor.register(pipe.read)
+                let first = try await actor.register(Kernel.Descriptor.Duplicate.duplicate(pipe.read), interest: [.read, .write])
+                let second = try await actor.register(Kernel.Descriptor.Duplicate.duplicate(pipe.read), interest: [.read, .write])
 
                 #expect(first != second)
                 #expect(await actor.registrations.count == 2)
@@ -59,7 +59,7 @@ import Kernel_Event
                 let controller = Kernel.Event.Fake.Controller()
                 let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
                 let pipe = try Kernel.Pipe.pipe()
-                let id = try await actor.register(pipe.read, interest: .read)
+                let id = try await actor.register(Kernel.Descriptor.Duplicate.duplicate(pipe.read), interest: .read)
 
                 await actor.dispatch(Kernel.Event(id: id, interest: .read, flags: []))
                 try await actor.wait(for: id, interest: .read)

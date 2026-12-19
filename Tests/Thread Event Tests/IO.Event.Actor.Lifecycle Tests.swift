@@ -43,7 +43,7 @@ import Kernel_Event
 
                 let pipe = try Kernel.Pipe.pipe()
                 await #expect(throws: Kernel.Event.Failure.left(.shutdown)) {
-                    _ = try await actor.register(pipe.read)
+                    _ = try await actor.register(Kernel.Descriptor.Duplicate.duplicate(pipe.read), interest: [.read, .write])
                 }
             }
 
@@ -88,7 +88,7 @@ import Kernel_Event
                 #expect(state == .shuttingDown)
                 let pipe = try Kernel.Pipe.pipe()
                 await #expect(throws: Kernel.Event.Failure.left(.shutdown)) {
-                    _ = try await actor.register(pipe.read)
+                    _ = try await actor.register(Kernel.Descriptor.Duplicate.duplicate(pipe.read), interest: [.read, .write])
                 }
                 await #expect(throws: Kernel.Event.Failure.left(.shutdown)) {
                     try await actor.wait(for: Kernel.Event.ID(UInt(0)), interest: .read)
@@ -101,7 +101,7 @@ import Kernel_Event
                     let controller = Kernel.Event.Fake.Controller()
                     let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
                     let pipe = try Kernel.Pipe.pipe()
-                    let id = try await actor.register(pipe.read)
+                    let id = try await actor.register(Kernel.Descriptor.Duplicate.duplicate(pipe.read), interest: [.read, .write])
                     controller.failNextArm(with: .invalidDescriptor)
 
                     let failure: Kernel.Event.Failure?
@@ -124,7 +124,7 @@ import Kernel_Event
                     let controller = Kernel.Event.Fake.Controller()
                     let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
                     let pipe = try Kernel.Pipe.pipe()
-                    let id = try await actor.register(pipe.read)
+                    let id = try await actor.register(Kernel.Descriptor.Duplicate.duplicate(pipe.read), interest: [.read, .write])
                     let cancelled = Task { () async -> Kernel.Event.Failure? in
                         do throws(Kernel.Event.Failure) {
                             try await actor.wait(for: id, interest: .read)
@@ -163,7 +163,7 @@ import Kernel_Event
                     let controller = Kernel.Event.Fake.Controller()
                     let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
                     let pipe = try Kernel.Pipe.pipe()
-                    let id = try await actor.register(pipe.read)
+                    let id = try await actor.register(Kernel.Descriptor.Duplicate.duplicate(pipe.read), interest: [.read, .write])
                     let waiter = Task { () async -> Kernel.Event.Failure? in
                         do throws(Kernel.Event.Failure) {
                             try await actor.wait(for: id, interest: .read)
@@ -188,7 +188,7 @@ import Kernel_Event
                     let controller = Kernel.Event.Fake.Controller()
                     let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
                     let pipe = try Kernel.Pipe.pipe()
-                    let id = try await actor.register(pipe.read)
+                    let id = try await actor.register(Kernel.Descriptor.Duplicate.duplicate(pipe.read), interest: [.read, .write])
                     let waiter = Task { () async -> Kernel.Event.Failure? in
                         do throws(Kernel.Event.Failure) {
                             try await actor.wait(for: id, interest: .read)
@@ -214,7 +214,7 @@ import Kernel_Event
                     let controller = Kernel.Event.Fake.Controller()
                     let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
                     let pipe = try Kernel.Pipe.pipe()
-                    let id = try await actor.register(pipe.read)
+                    let id = try await actor.register(Kernel.Descriptor.Duplicate.duplicate(pipe.read), interest: [.read, .write])
                     let waiter = Task { () async -> Kernel.Event.Failure? in
                         do throws(Kernel.Event.Failure) {
                             try await actor.wait(for: id, interest: .read)

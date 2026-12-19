@@ -25,7 +25,7 @@ import Kernel_Event
 
         extension Kernel.Event.Actor.`Concurrent Ready` {
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `two concurrent awaits on the same registration ID`() async throws {
                 let actor = try Kernel.Event.Actor()
                 let io = IO.events(on: actor)
@@ -42,7 +42,7 @@ import Kernel_Event
                     from: UnsafeRawBufferPointer(one)
                 )
 
-                let registrationID = try await actor.register(pipe.read)
+                let registrationID = try await actor.register(Kernel.Descriptor.Duplicate.duplicate(pipe.read), interest: [.read, .write])
 
                 async let first: Void = actor.wait(for: registrationID, interest: .read)
                 async let second: Void = actor.wait(for: registrationID, interest: .read)
@@ -53,7 +53,7 @@ import Kernel_Event
 
         extension Kernel.Event.Actor.`Concurrent Ready` {
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `sequential io.ready calls on the same fd`() async throws {
                 let actor = try Kernel.Event.Actor()
                 let io = IO.events(on: actor)

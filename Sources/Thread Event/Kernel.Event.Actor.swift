@@ -148,30 +148,34 @@ import Kernel_Event
 
         extension Kernel.Event.Actor {
 
-            public func register(
-                _ fd: borrowing Kernel.Descriptor,
-                interest: Kernel.Event.Interest = [.read, .write]
+            func register(
+                _ descriptor: consuming Kernel.Descriptor,
+                interest: Kernel.Event.Interest
             ) throws(Kernel.Event.Failure) -> Kernel.Event.ID {
 
                 guard state.phase == .running else { throw .left(.shutdown) }
 
-                let duped: Kernel.Descriptor
-                do throws(Kernel.Descriptor.Duplicate.Error) {
-                    duped = try Kernel.Descriptor.Duplicate.duplicate(fd)
+                let id: Kernel.Event.ID
+                do throws(Kernel.Event.Driver.Error) {
+                    id = try polling.source.register(descriptor: consume descriptor, interest: interest)
                 } catch {
-                    switch error {
-                    case .handle: throw .right(.invalidDescriptor)
-                    case .tooManyOpen: throw .right(.platform(.EMFILE))
-                    case .platform(let e): throw .right(.platform(e.code))
-                    }
+                    throw .right(Kernel.Event.Error(error))
                 }
+
+                state.registrations[id] = Pending()
+                return id
+            }
+
+            func register(
+                lent fd: borrowing Kernel.Descriptor,
+                interest: Kernel.Event.Interest
+            ) throws(Kernel.Event.Failure) -> Kernel.Event.ID {
+
+                guard state.phase == .running else { throw .left(.shutdown) }
 
                 let id: Kernel.Event.ID
                 do throws(Kernel.Event.Driver.Error) {
-                    id = try polling.source.register(
-                        descriptor: consume duped,
-                        interest: interest
-                    )
+                    id = try polling.source.register(lent: fd, interest: interest)
                 } catch {
                     throw .right(Kernel.Event.Error(error))
                 }
@@ -197,7 +201,7 @@ import Kernel_Event
                 state.registrations[registrationID] = registration
             }
 
-            public func wait(
+            func wait(
                 for registrationID: Kernel.Event.ID,
                 interest: Kernel.Event.Interest
             ) async throws(Kernel.Event.Failure) {
@@ -238,9 +242,16 @@ import Kernel_Event
                 interest: Kernel.Event.Interest
             ) async throws(Kernel.Event.Failure) {
                 guard Edge.Direction(interest) != nil else {
-                    let registrationID = try register(fd, interest: interest)
-                    defer { deregister(registrationID) }
-                    try await wait(for: registrationID, interest: interest)
+                    let registrationID = try register(lent: fd, interest: interest)
+                    let result: Result<Void, Kernel.Event.Failure>
+                    do throws(Kernel.Event.Failure) {
+                        try await wait(for: registrationID, interest: interest)
+                        result = .success(())
+                    } catch {
+                        result = .failure(error)
+                    }
+                    deregister(registrationID, lent: fd)
+                    try result.get()
                     return
                 }
                 let registration = try register(lent: fd)
@@ -255,13 +266,25 @@ import Kernel_Event
                 try result.get()
             }
 
-            public func deregister(_ registrationID: Kernel.Event.ID) {
+            func deregister(_ registrationID: Kernel.Event.ID) {
                 guard let registration = state.registrations.removeValue(forKey: registrationID) else {
                     return
                 }
                 registration.senders.closeAll()
                 do throws(Kernel.Event.Driver.Error) {
                     try polling.source.deregister(id: registrationID)
+                } catch {
+
+                }
+            }
+
+            func deregister(_ registrationID: Kernel.Event.ID, lent fd: borrowing Kernel.Descriptor) {
+                guard let registration = state.registrations.removeValue(forKey: registrationID) else {
+                    return
+                }
+                registration.senders.closeAll()
+                do throws(Kernel.Event.Driver.Error) {
+                    try polling.source.deregister(id: registrationID, lent: fd)
                 } catch {
 
                 }
@@ -356,17 +379,7 @@ import Kernel_Event
                         case .interrupted: throw .left(.cancelled)
                         }
                     }
-                    guard state.phase == .running else { throw .left(.shutdown) }
-                    let registrationID: Kernel.Event.ID
-                    do throws(Kernel.Event.Driver.Error) {
-                        registrationID = try polling.source.register(
-                            descriptor: Kernel.Descriptor(consume process),
-                            interest: .read
-                        )
-                    } catch {
-                        throw .right(Kernel.Event.Error(error))
-                    }
-                    state.registrations[registrationID] = Pending()
+                    let registrationID = try register(Kernel.Descriptor(consume process), interest: .read)
                     defer { deregister(registrationID) }
                     try await wait(for: registrationID, interest: .read)
                 }
