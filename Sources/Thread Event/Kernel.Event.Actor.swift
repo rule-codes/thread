@@ -1,4 +1,4 @@
-public import Kernel_Event
+import Kernel_Event
 #if Event
     #if !os(Windows)
         @_spi(Syscall) import Kernel
