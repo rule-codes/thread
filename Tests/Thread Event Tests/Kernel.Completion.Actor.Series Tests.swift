@@ -14,7 +14,7 @@ import Kernel_Event
 
                 let descriptor: Kernel.Descriptor
 
-                init(port: UInt16) throws {
+                init(port: IETF.RFC.`768`.Port) throws {
                     let socket = try Kernel.Socket.Create.create(domain: .inet, kind: .stream)
                     try Kernel.Socket.Connect.connect(
                         socket,
@@ -31,7 +31,7 @@ import Kernel_Event
                 return listener
             }
 
-            static func port(of listener: borrowing Kernel.Descriptor) throws -> UInt16 {
+            static func port(of listener: borrowing Kernel.Descriptor) throws -> IETF.RFC.`768`.Port {
                 try #require(try Kernel.Socket.Name.local(listener).address.ipv4?.port)
             }
 
