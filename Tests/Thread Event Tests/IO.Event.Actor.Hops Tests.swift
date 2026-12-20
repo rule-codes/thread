@@ -1,6 +1,7 @@
 #if Event && Completion
     #if !os(Windows) && !DEBUG
         @_spi(Syscall) import Kernel
+        import Kernel_Event
         import Testing
 
         @testable import Thread_Event
