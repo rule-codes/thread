@@ -75,6 +75,25 @@ extension `Thread.Timeout Tests` {
         }
 
         @Test
+        func `past the limit the wait returns while the operation still runs, and it runs on to its end`() async {
+            let (release, releasing) = AsyncStream<Void>.makeStream()
+            let (ended, ending) = AsyncStream<Void>.makeStream()
+            let finished = Count()
+            let answer = await Thread.Timeout.answer(within: .milliseconds(50)) { () async -> Int in
+                for await _ in release { break }
+                finished.add()
+                ending.yield()
+                return 1
+            }
+            #expect(answer == nil)
+            #expect(finished.total == 0)
+            releasing.yield()
+            var iterator = ended.makeAsyncIterator()
+            await iterator.next()
+            #expect(finished.total == 1)
+        }
+
+        @Test
         func `a limit of no time ends the wait at once and starts nothing`() async {
             let (expired, started) = (Count(), Count())
             let answer = await Thread.Timeout.answer(
