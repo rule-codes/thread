@@ -1,4 +1,4 @@
-import Kernel_Event
+public import Kernel_Event
 #if Event
     #if !os(Windows)
         public import Either
