@@ -16,7 +16,7 @@
 
         static var allocations: Swift.UInt {
             #if os(macOS)
-                Apple_Darwin::Darwin.Memory.Allocation.Count.capture().calls.rawValue
+                Apple.Darwin.Memory.Allocation.Count.capture().calls.rawValue
             #else
                 Linux.Memory.Allocation.Count.capture().calls.rawValue
             #endif
