@@ -6,15 +6,13 @@ import Kernel_Thread
     extension Thread.Executor {
 
         @safe
-        // swift-linter:disable:next unchecked sendable without reason
-        // REASON: loop is let and its inbox is lock-free; threadHandle is written in init before the executor is shared, then taken only while handleLock is held, or in deinit, when no other reference is left.
+        // SAFETY: loop is let and its inbox is lock-free; threadHandle is written in init before the executor is shared, then taken only while handleLock is held, or in deinit, when no other reference is left.
         public final class Completion: SerialExecutor, TaskExecutor, @unchecked Sendable {
             public let hops = Executor::Executor.Hop.Count()
 
             let loop: Loop
             private var threadHandle: Kernel.Thread.Handle?
-            // swift-linter:disable:next lock without reason
-            // REASON: guards only threadHandle, which shutdown takes from any thread; no enqueue takes it.
+            // SAFETY: guards only threadHandle, which shutdown takes from any thread; no enqueue takes it.
             private let handleLock: Kernel.Thread.Mutex
 
             public init(
@@ -106,8 +104,6 @@ import Kernel_Thread
             return Thread.Executor.Current.slot.value === loop
         }
 
-        // swift-linter:disable:next compound identifier
-        // REASON: witness of SerialExecutor.checkIsolated(), a requirement of the standard library.
         public func checkIsolated() {
             guard isIsolatingCurrentContext() == true else {
                 preconditionFailure(

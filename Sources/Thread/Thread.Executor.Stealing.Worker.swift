@@ -10,8 +10,7 @@ import Stack_Atomic
 
 extension Thread.Executor.Stealing {
 
-    // swift-linter:disable:next unchecked sendable without reason
-    // REASON: the deques, the owner's handles, served, schedules and rngState are used only on the worker's own thread; the thieves are lock-free and Sendable; handle is written by start(crew:) and taken once at the end; exited is atomic.
+    // SAFETY: the deques, the owner's handles, served, schedules and rngState are used only on the worker's own thread; the thieves are lock-free and Sendable; handle is written by start(crew:) and taken once at the end; exited is atomic.
     package final class Worker: @unchecked Sendable {
         let id: Index<Kernel.Thread>
         let deques: InlineArray<5, Queue::Queue<UnownedJob>.DoubleEnded.Stealing>

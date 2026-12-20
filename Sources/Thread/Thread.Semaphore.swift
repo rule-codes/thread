@@ -1,8 +1,7 @@
 extension Thread {
 
     public final class Semaphore: Sendable {
-        // swift-linter:disable:next lock without reason
-        // REASON: an acquire with no permit left, and shutdown.wait(), park the calling thread until a release or the close, and only a blocking synchronizer's condition can park a thread; a Mutex has no condition to wait on. It holds a condition for each: available and shutdown.
+        // SAFETY: an acquire with no permit left, and shutdown.wait(), park the calling thread until a release or the close, and only a blocking synchronizer's condition can park a thread; a Mutex has no condition to wait on. It holds a condition for each: available and shutdown.
         @usableFromInline
         let state: Synchronizer.Owning<2, State>
 

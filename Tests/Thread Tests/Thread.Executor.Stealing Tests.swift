@@ -327,7 +327,7 @@ extension Thread.Executor.Stealing.Test.Unit {
         let pool = Thread.Executor.Stealing(.init(count: 2))
         #expect(pool.isIsolatingCurrentContext() == false)
         let inside = await Task(executorPreference: pool) { () -> Bool? in
-            pool.checkIsolated()
+            pool.require()
             return pool.isIsolatingCurrentContext()
         }.value
         #expect(inside == true)
@@ -335,18 +335,17 @@ extension Thread.Executor.Stealing.Test.Unit {
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func `checkIsolated off a worker thread traps`() async {
+    func `require off a worker thread traps`() async {
         await Thread.Executor.Test.Turn.exit.take()
         defer { Thread.Executor.Test.Turn.exit.give() }
 
         await #expect(processExitsWith: .failure) {
-            Thread.Executor.Stealing(.init(count: 1)).checkIsolated()
+            Thread.Executor.Stealing(.init(count: 1)).require()
         }
     }
 }
 
-// swift-linter:disable:next unchecked sendable without reason
-// REASON: its one stored property is a let; it holds the pool without a retain so that the jobs it forwards do not keep the pool alive.
+// SAFETY: its one stored property is a let; it holds the pool without a retain so that the jobs it forwards do not keep the pool alive.
 @safe private final class Forward: TaskExecutor, @unchecked Sendable {
     let pool: Unmanaged<Thread.Executor.Stealing>
 

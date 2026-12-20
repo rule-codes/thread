@@ -3,8 +3,7 @@ import Synchronization
 
 extension Thread {
 
-    // swift-linter:disable:next unchecked sendable without reason
-    // REASON: loop is let and its inbox is lock-free; threadHandle is written in init before the executor is shared, then taken only while the lock of loop.inbox.wait is held, or in deinit, when no other reference is left.
+    // SAFETY: loop is let and its inbox is lock-free; threadHandle is written in init before the executor is shared, then taken only while the lock of loop.inbox.wait is held, or in deinit, when no other reference is left.
     public final class Executor: SerialExecutor, TaskExecutor, @unchecked Sendable {
         public let hops = Executor::Executor.Hop.Count()
 
@@ -80,8 +79,6 @@ extension Thread.Executor {
         return Thread.Executor.Current.slot.value === loop
     }
 
-    // swift-linter:disable:next compound identifier
-    // REASON: witness of SerialExecutor.checkIsolated(), a requirement of the standard library.
     public func checkIsolated() {
         guard isIsolatingCurrentContext() == true else {
             preconditionFailure(

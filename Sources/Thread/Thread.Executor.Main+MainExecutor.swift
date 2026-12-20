@@ -3,8 +3,6 @@
 
     @_spi(ExperimentalCustomExecutors) extension Thread.Executor.Main: MainExecutor {
 
-        // swift-linter:disable:next compound identifier
-        // REASON: witness of RunLoopExecutor.runUntil(_:), a requirement of the standard library.
         public func runUntil(_ condition: () -> Bool) {
             run(until: condition)
         }

@@ -2,8 +2,7 @@ import Stack_Atomic
 
 extension Thread.Executor.Timed {
 
-    // swift-linter:disable:next unchecked sendable without reason
-    // REASON: a node is written once before its push and read once after its take; the stack's release and acquire order the two.
+    // SAFETY: a node is written once before its push and read once after its take; the stack's release and acquire order the two.
     @safe struct Link: @unchecked Sendable {
         let node: Unmanaged<Node>
 

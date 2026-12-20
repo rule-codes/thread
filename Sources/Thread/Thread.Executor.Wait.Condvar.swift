@@ -3,8 +3,7 @@ internal import Synchronizer
 extension Thread.Executor.Wait {
 
     public final class Condvar: Sendable {
-        // swift-linter:disable:next lock without reason
-        // REASON: the condition variable is the lock a loop sleeps on; its waits and wakes are the only use, and a loop takes it only on its way to sleep or to wake.
+        // SAFETY: the condition variable is the lock a loop sleeps on; its waits and wakes are the only use, and a loop takes it only on its way to sleep or to wake.
         internal let sync: Synchronizer.Blocking<1>
 
         public init() {

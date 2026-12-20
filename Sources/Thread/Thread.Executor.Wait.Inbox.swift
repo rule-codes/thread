@@ -6,8 +6,7 @@ extension Thread.Executor.Wait {
     struct Inbox: ~Copyable, Sendable {
         let jobs: Executor.Job.Inbox
         let timed: Thread.Executor.Timed.Inbox
-        // swift-linter:disable:next lock without reason
-        // REASON: a loop with no job must block; the lock guards only the way to sleep and a wake, and an enqueue takes it only when its push found the loop parked.
+        // SAFETY: a loop with no job must block; the lock guards only the way to sleep and a wake, and an enqueue takes it only when its push found the loop parked.
         let wait: Condvar
 
         init() {

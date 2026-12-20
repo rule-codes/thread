@@ -6,8 +6,7 @@
 
             // SAFETY: each continuation it holds is resumed once: it leaves `waiters` when it is resumed.
             @safe
-            // swift-linter:disable:next unchecked sendable without reason
-            // REASON: only the completion thread touches its state: the loop's tick delivers to it there, and every method of the actor that reads it runs on that loop.
+            // SAFETY: only the completion thread touches its state: the loop's tick delivers to it there, and every method of the actor that reads it runs on that loop.
             public final class Series: @unchecked Sendable {
 
                 public let token: Kernel.Completion.Token

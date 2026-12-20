@@ -1,8 +1,7 @@
 extension Thread {
 
     public final class Gate: Sendable {
-        // swift-linter:disable:next lock without reason
-        // REASON: wait() parks the calling thread until open() is called, and only a blocking synchronizer's condition can park a thread; a Mutex has no condition to wait on, and an actor cannot be awaited from a thread that must block.
+        // SAFETY: wait() parks the calling thread until open() is called, and only a blocking synchronizer's condition can park a thread; a Mutex has no condition to wait on, and an actor cannot be awaited from a thread that must block.
         private let state = Synchronizer.Owning<1, Bool>(false)
 
         public init() {}

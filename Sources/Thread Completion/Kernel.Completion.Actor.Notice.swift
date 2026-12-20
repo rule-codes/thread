@@ -6,8 +6,7 @@
 
             // SAFETY: the continuation it holds is resumed once: it leaves `waiter` when it is resumed.
             @safe
-            // swift-linter:disable:next unchecked sendable without reason
-            // REASON: only the completion thread touches it: the actor's methods and the loop's tick both run there.
+            // SAFETY: only the completion thread touches it: the actor's methods and the loop's tick both run there.
             final class Notice: @unchecked Sendable {
 
                 private var arrived = false

@@ -3,8 +3,7 @@ public import Kernel_Thread
 extension Thread {
 
     public final class Barrier: Sendable {
-        // swift-linter:disable:next lock without reason
-        // REASON: arrive(timeout:) parks the calling thread until the last party arrives, and only a blocking synchronizer's condition can park a thread; a Mutex has no condition to wait on. The value is the count of parties that arrived.
+        // SAFETY: arrive(timeout:) parks the calling thread until the last party arrives, and only a blocking synchronizer's condition can park a thread; a Mutex has no condition to wait on. The value is the count of parties that arrived.
         private let state = Synchronizer.Owning<1, Int>(0)
         private let target: Int
 

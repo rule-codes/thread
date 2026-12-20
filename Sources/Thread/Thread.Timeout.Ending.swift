@@ -2,8 +2,7 @@ import Synchronization
 
 extension Thread.Timeout {
     final class Ending<Answer>: Sendable {
-        // swift-linter:disable:next lock without reason
-        // REASON: the waiter and the answer meet once; the lock is held only to hand the one continuation or the one answer over, never across a suspension.
+        // SAFETY: the waiter and the answer meet once; the lock is held only to hand the one continuation or the one answer over, never across a suspension.
         let state = Mutex<State>(State())
     }
 }

@@ -14,11 +14,9 @@ extension Thread.Executor {
         private let closed: Atomic<Bool>
         private let stopped: Atomic<Bool>
         private let running: Atomic<Bool>
-        // swift-linter:disable:next lock without reason
-        // REASON: the queue outlives one run(until:); only the one thread that runs it takes the lock, never around a job, so it is not contended.
+        // SAFETY: the queue outlives one run(until:); only the one thread that runs it takes the lock, never around a job, so it is not contended.
         private let queue: Mutex<Executor.Job.Priority>
-        // swift-linter:disable:next lock without reason
-        // REASON: the schedules outlive one run(until:) as the queue does; the thread that runs the executor takes the lock, and a timed enqueue on that thread, never around a job.
+        // SAFETY: the schedules outlive one run(until:) as the queue does; the thread that runs the executor takes the lock, and a timed enqueue on that thread, never around a job.
         private let schedules: Mutex<Thread.Executor.Timed.Schedules>
         let timed: Thread.Executor.Timed.Count
 

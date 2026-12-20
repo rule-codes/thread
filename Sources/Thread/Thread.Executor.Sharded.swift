@@ -42,9 +42,7 @@ extension Thread.Executor.Sharded {
         return false
     }
 
-    // swift-linter:disable:next compound identifier
-    // REASON: the same check as SerialExecutor.checkIsolated(), the standard library's name, which each shard implements; the pool keeps the name so that it reads as its shards do.
-    public func checkIsolated() {
+    public func require() {
         guard isIsolatingCurrentContext() == true else {
             preconditionFailure(
                 "Thread.Executor.Sharded: current thread is not a shard thread"

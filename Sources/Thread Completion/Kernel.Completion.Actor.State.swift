@@ -9,8 +9,7 @@
 
         extension Kernel.Completion.Actor {
 
-            // swift-linter:disable:next unchecked sendable without reason
-            // REASON: only the completion thread touches it: the loop's tick runs there, and so does every method of the actor, whose executor is that loop.
+            // SAFETY: only the completion thread touches it: the loop's tick runs there, and so does every method of the actor, whose executor is that loop.
             final class State: @unchecked Sendable {
                 var entries: Registry = Registry()
                 var next: UInt64 = 1

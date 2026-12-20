@@ -9,8 +9,7 @@ import Tagged
 
 extension Thread.Executor {
 
-    // swift-linter:disable:next unchecked sendable without reason
-    // REASON: every stored property is let; crew is not Sendable itself, but its inbox and its workers' thieves' handles are lock-free, each owner's handle is used only on its worker's thread, and its flags are atomic.
+    // SAFETY: every stored property is let; crew is not Sendable itself, but its inbox and its workers' thieves' handles are lock-free, each owner's handle is used only on its worker's thread, and its flags are atomic.
     public final class Stealing: TaskExecutor, @unchecked Sendable {
         public let hops = Executor::Executor.Hop.Count()
 
@@ -128,9 +127,7 @@ extension Thread.Executor.Stealing {
         crew.local.value != nil
     }
 
-    // swift-linter:disable:next compound identifier
-    // REASON: the same check as SerialExecutor.checkIsolated(), the standard library's name, which the serial executors implement; the pool keeps the name so that it reads as they do.
-    public func checkIsolated() {
+    public func require() {
         guard isIsolatingCurrentContext() == true else {
             preconditionFailure(
                 "Thread.Executor.Stealing: current thread is not a worker thread of the pool"

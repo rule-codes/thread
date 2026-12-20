@@ -6,12 +6,10 @@
 
         extension Kernel.Lease {
 
-            // swift-linter:disable:next unchecked sendable without reason
-            // REASON: a lease is given back from any task, and the ring and the slots are not safe to share; every take and every give-back runs under `lock`.
+            // SAFETY: a lease is given back from any task, and the ring and the slots are not safe to share; every take and every give-back runs under `lock`.
             package final class Home: @unchecked Sendable {
 
-                // swift-linter:disable:next lock without reason
-                // REASON: a lease is given back from any task, in a deinit that cannot await, so an actor cannot guard the ring and the slots; they are ~Copyable and not Sendable, so they stay beside the lock.
+                // SAFETY: a lease is given back from any task, in a deinit that cannot await, so an actor cannot guard the ring and the slots; they are ~Copyable and not Sendable, so they stay beside the lock.
                 private let lock = Mutex<Void>(())
 
                 private var supply: Kernel.Completion.Buffer.Supply?

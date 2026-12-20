@@ -3,8 +3,7 @@ internal import Synchronizer
 extension Thread.Pool {
 
     @usableFromInline final class Lifecycle: Sendable {
-        // swift-linter:disable:next lock without reason
-        // REASON: wait() parks the thread that shuts the pool down until the count of running operations is zero, and only a blocking synchronizer's condition can park a thread; a Mutex has no condition to wait on.
+        // SAFETY: wait() parks the thread that shuts the pool down until the count of running operations is zero, and only a blocking synchronizer's condition can park a thread; a Mutex has no condition to wait on.
         private let state = Synchronizer.Owning<1, State>(State())
         private let maximum: Int
 

@@ -18,8 +18,7 @@ extension Thread.Executor.Stealing {
         let followsOverride: Bool
 
         private let sleepers: CPU.Cache.Padded<Atomic<Int>>
-        // swift-linter:disable:next lock without reason
-        // REASON: a worker with no job must block; the lock guards only asleep and permits on the way to sleep and on a wake, and an enqueue takes it only when sleepers says a worker sleeps.
+        // SAFETY: a worker with no job must block; the lock guards only asleep and permits on the way to sleep and on a wake, and an enqueue takes it only when sleepers says a worker sleeps.
         private let idle: Thread.Executor.Wait.Condvar
         private var asleep: Int
         private var permits: Int

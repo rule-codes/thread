@@ -39,8 +39,7 @@
             }
         }
 
-        // swift-linter:disable:next unchecked sendable without reason
-        // REASON: a lease is the one owner of its bytes, and it gives them back under the lock of its home, so it can go to another task.
+        // SAFETY: a lease is the one owner of its bytes, and it gives them back under the lock of its home, so it can go to another task.
         extension Kernel.Lease: @unchecked Sendable {}
 
         extension Kernel.Lease {

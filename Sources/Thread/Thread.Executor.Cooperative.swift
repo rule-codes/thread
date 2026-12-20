@@ -79,8 +79,6 @@ extension Thread.Executor.Cooperative {
         donated.isIsolating(self)
     }
 
-    // swift-linter:disable:next compound identifier
-    // REASON: witness of SerialExecutor.checkIsolated(), a requirement of the standard library.
     public func checkIsolated() {
         guard isIsolatingCurrentContext() == true else {
             preconditionFailure(

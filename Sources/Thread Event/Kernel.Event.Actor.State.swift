@@ -7,8 +7,7 @@ import Kernel_Event
 
         extension Kernel.Event.Actor {
 
-            // swift-linter:disable:next unchecked sendable without reason
-            // REASON: only the polling thread touches it: the loop's tick runs there, and so does every method of the actor, whose executor is that loop.
+            // SAFETY: only the polling thread touches it: the loop's tick runs there, and so does every method of the actor, whose executor is that loop.
             final class State: @unchecked Sendable {
                 var phase: Phase = .running
                 var registrations: [Kernel.Event.ID: Pending] = [:]
@@ -18,12 +17,10 @@ import Kernel_Event
                 var tokens: UInt64 = 0
                 var reserve: Kernel.Lease.Reserve?
 
-                // swift-linter:disable:next lock without reason
-                // REASON: a task's cancellation handler runs on any thread and must not wait; it leaves its cancellation here, and the loop's thread takes them at its next tick.
+                // SAFETY: a task's cancellation handler runs on any thread and must not wait; it leaves its cancellation here, and the loop's thread takes them at its next tick.
                 let cancellations = Mutex<[Kernel.Event.Actor.Edge.Cancellation]>([])
 
-                // swift-linter:disable:next lock without reason
-                // REASON: a cancelled task and the last release of a registration run on any thread and must not wait; they leave a message here, and the loop's thread takes it at its next tick.
+                // SAFETY: a cancelled task and the last release of a registration run on any thread and must not wait; they leave a message here, and the loop's thread takes it at its next tick.
                 let messages = Mutex<[Kernel.Event.Registration.Message]>([])
 
                 init() {}
