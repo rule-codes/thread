@@ -400,7 +400,7 @@ extension `Thread.Semaphore Tests`.Test {
 
             let t2 = try Kernel.Thread.spawn {
                 do throws(Thread.Semaphore.Error) {
-                    let cancellable = semaphore.run.cancellable(token).poll(.milliseconds(5))
+                    let cancellable = semaphore.run.cancellable(token).poll(.seconds(30))
                     _ = try cancellable {}
                 } catch {
                     box.error = error
