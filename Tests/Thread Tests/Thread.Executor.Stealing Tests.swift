@@ -327,7 +327,7 @@ extension Thread.Executor.Stealing.Test.Unit {
         let pool = Thread.Executor.Stealing(.init(count: 2))
         #expect(pool.isIsolatingCurrentContext() == false)
         let inside = await Task(executorPreference: pool) { () -> Bool? in
-            pool.require()
+            pool.checkIsolated()
             return pool.isIsolatingCurrentContext()
         }.value
         #expect(inside == true)
@@ -335,12 +335,12 @@ extension Thread.Executor.Stealing.Test.Unit {
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func `require off a worker thread traps`() async {
+    func `checkIsolated off a worker thread traps`() async {
         await Thread.Executor.Test.Turn.exit.take()
         defer { Thread.Executor.Test.Turn.exit.give() }
 
         await #expect(processExitsWith: .failure) {
-            Thread.Executor.Stealing(.init(count: 1)).require()
+            Thread.Executor.Stealing(.init(count: 1)).checkIsolated()
         }
     }
 }

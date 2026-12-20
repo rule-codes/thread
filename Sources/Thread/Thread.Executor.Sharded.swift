@@ -42,7 +42,7 @@ extension Thread.Executor.Sharded {
         return false
     }
 
-    public func require() {
+    public func checkIsolated() {
         guard isIsolatingCurrentContext() == true else {
             preconditionFailure(
                 "Thread.Executor.Sharded: current thread is not a shard thread"
