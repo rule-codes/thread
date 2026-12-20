@@ -3,6 +3,7 @@
     import Thread_Event
     import Thread_Completion
     import Kernel
+    import Kernel_Thread
     import Memory
     import Span
     import Synchronization
