@@ -89,7 +89,7 @@ import Testing
 
     extension Thread.Executor.Completion.Test.`Edge Case` {
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `enqueue during shutdown drain never overlaps a still-draining job`() async throws {
             struct State {
                 var job1Running = false
@@ -142,7 +142,7 @@ import Testing
     }
 
     extension Thread.Executor.Completion.Test.Unit {
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `each completion executor's thread lives while it is held and ends when its last reference goes, without shutdown`() async {
             let ended = DispatchSemaphore(value: 0)
             var held = (0..<50).map { _ in
@@ -210,7 +210,7 @@ import Testing
     }
 
     extension Thread.Executor.Completion.Test.Unit {
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `isolation holds on the executor's thread only, and is unknown after shutdown`() async {
             let executor = Thread.Executor.Completion(
                 kernel: Thread.Executor.Completion.Test.syntheticKernel()
@@ -238,7 +238,7 @@ import Testing
             }
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `a job on the executor reads and modifies its kernel`() async {
             let executor = Thread.Executor.Completion(
                 kernel: Thread.Executor.Completion.Test.syntheticKernel()

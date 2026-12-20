@@ -23,7 +23,7 @@ import Kernel_Event
         }
 
         extension Kernel.Event.Actor.Test {
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `pipe round-trip: write then read returns the bytes written`() async throws {
                 let actor = try Kernel.Event.Actor()
                 let io = IO.events(on: actor)
@@ -59,7 +59,7 @@ import Kernel_Event
         }
 
         extension Kernel.Event.Actor.Test {
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `ready on a pipe write-end returns immediately when writable`() async throws {
                 let actor = try Kernel.Event.Actor()
                 let io = IO.events(on: actor)
@@ -71,7 +71,7 @@ import Kernel_Event
                 try await io.ready(from: pipe.write, interest: .write)
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `ready then write+read composes: explicit readiness before syscall`() async throws {
                 let actor = try Kernel.Event.Actor()
                 let io = IO.events(on: actor)
@@ -109,7 +109,7 @@ import Kernel_Event
         }
 
         extension Kernel.Event.Actor.Test {
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `IO.events witness carries a non-default unownedExecutor`() async throws {
                 let actor = try Kernel.Event.Actor()
                 let io = IO.events(on: actor)
@@ -117,7 +117,7 @@ import Kernel_Event
                 _ = unsafe io.unownedExecutor
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `two IO.events witnesses from the same Events share a reactor thread`() async throws {
                 let actor = try Kernel.Event.Actor()
                 let ioA = IO.events(on: actor)

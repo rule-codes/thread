@@ -26,7 +26,7 @@ extension Thread.Actor.Test {
         #expect(actor.executor.isIsolatingCurrentContext() == false)
     }
 
-    @Test func `an isolated function runs on the executor's thread`() async {
+    @Test(.timeLimit(.minutes(1))) func `an isolated function runs on the executor's thread`() async {
         let actor = Thread.Actor(executor: Thread.Executor())
         let tally = Tally()
         let onThread = await increment(tally, on: actor)
@@ -37,14 +37,14 @@ extension Thread.Actor.Test {
 private struct Refused: Swift.Error, Equatable {}
 
 extension Thread.Actor.Test {
-    @Test func `run gives the operation's value from the executor's thread`() async throws {
+    @Test(.timeLimit(.minutes(1))) func `run gives the operation's value from the executor's thread`() async throws {
         let actor = Thread.Actor(executor: Thread.Executor())
         let onThread = try await actor.run { actor in actor.executor.isIsolatingCurrentContext() }
         #expect(onThread == true)
         actor.executor.shutdown()
     }
 
-    @Test func `run throws shutdown once the executor no longer runs`() async {
+    @Test(.timeLimit(.minutes(1))) func `run throws shutdown once the executor no longer runs`() async {
         let executor = Thread.Executor()
         let actor = Thread.Actor(executor: executor)
         executor.shutdown()
@@ -53,7 +53,7 @@ extension Thread.Actor.Test {
         }
     }
 
-    @Test func `a throwing run gives the operation's error on the right and shutdown on the left`() async {
+    @Test(.timeLimit(.minutes(1))) func `a throwing run gives the operation's error on the right and shutdown on the left`() async {
         let executor = Thread.Executor()
         let actor = Thread.Actor(executor: executor)
         do throws(Either<Thread.Actor.Error, Refused>) {
@@ -71,7 +71,7 @@ extension Thread.Actor.Test {
         }
     }
 
-    @Test func `shutdown waits for a run that was admitted before it`() async throws {
+    @Test(.timeLimit(.minutes(1))) func `shutdown waits for a run that was admitted before it`() async throws {
         let executor = Thread.Executor()
         let actor = Thread.Actor(executor: executor)
         #expect(executor.hold())

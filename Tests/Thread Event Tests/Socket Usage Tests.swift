@@ -89,7 +89,7 @@
 
     extension Socket.Test.Integration {
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `client-style socket sequence: connect, send, recv, close`() async throws {
             let recorder = Recorder()
             let io = fake(recorder: recorder)
@@ -111,7 +111,7 @@
             )
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `accept returns a fresh descriptor — no ready+raw_accept pattern`() async throws {
             let recorder = Recorder()
             let io = fake(recorder: recorder)

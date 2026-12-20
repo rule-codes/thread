@@ -24,7 +24,7 @@ extension Thread.Executor.Test.Unit {
         executor.shutdown()
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `executor conforms to TaskExecutor`() async {
         let executor = Thread.Executor()
 
@@ -82,7 +82,7 @@ extension Thread.Executor.Test.Unit {
 
 extension Thread.Executor.Test.`Edge Case` {
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `enqueue during shutdown drain never overlaps a still-draining job`() async throws {
         struct State {
             var job1Running = false
@@ -133,7 +133,7 @@ extension Thread.Executor.Test.`Edge Case` {
 }
 
 extension Thread.Executor.Test.Integration {
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `task executor preference executes on thread`() async {
         let executor = Thread.Executor()
 
@@ -145,7 +145,7 @@ extension Thread.Executor.Test.Integration {
         executor.shutdown()
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `multiple tasks execute sequentially on same executor`() async {
         let executor = Thread.Executor()
 
@@ -219,7 +219,7 @@ extension Thread.Executor.Test.Integration {
     }
 
     extension Thread.Executor.Test.Integration {
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `each executor's thread lives while it is held and ends when its last reference goes, without shutdown`() async {
             let ended = DispatchSemaphore(value: 0)
             var held = (0..<50).map { _ in Thread.Executor() }
@@ -240,7 +240,7 @@ private actor Owner {
 }
 
 extension Thread.Executor.Test.`Edge Case` {
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `an executor that its own job frees outlives the enqueue that sent the job`() async {
         await withTaskGroup(of: Void.self) { group in
             for _ in 0..<8 {
@@ -264,7 +264,7 @@ private actor Counted {
 }
 
 extension Thread.Executor.Test.Integration {
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `each call to an actor on the executor is one hop`() async {
         let counted = Counted()
         let earlier = counted.executor.hops.capture()
@@ -274,7 +274,7 @@ extension Thread.Executor.Test.Integration {
         #expect(hops <= 1_000)
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `a lent body on the executor is one hop`() async {
         let counted = Counted()
         let earlier = counted.executor.hops.capture()
@@ -304,7 +304,7 @@ extension Thread.Executor.Test.Unit {
 
 extension Thread.Executor.Test.Unit {
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `isolation holds on the executor's thread only, and is unknown after shutdown`() async {
         let executor = Thread.Executor()
         #expect(executor.isIsolatingCurrentContext() == false)

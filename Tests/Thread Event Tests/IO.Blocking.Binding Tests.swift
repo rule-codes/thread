@@ -20,7 +20,7 @@
     }
 
     extension Basic.BindingTest.`Mandatory Binding` {
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `read survives Task.sleep — actor isolation pins to executor`() async throws {
 
             let io = IO.blocking()
@@ -45,7 +45,7 @@
             #expect(unsafe ptr[0] == 2)
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `many concurrent IOs with Task.sleep all progress`() async throws {
             let count = 16
             try await withThrowingTaskGroup(of: Void.self) { group in
@@ -122,7 +122,7 @@
     }
 
     extension Basic.BindingTest.`Shared Executor` {
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `two IOs on the same executor — both ops land on the SAME OS thread`() async throws {
             let executor = Thread.Executor()
             defer { executor.shutdown() }
@@ -150,7 +150,7 @@
             )
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `two IOs on DIFFERENT executors land on DIFFERENT OS threads (control)`() async throws {
 
             let executorA = Thread.Executor()
@@ -220,7 +220,7 @@
     }
 
     extension Basic.BindingTest.`Zero Hop` {
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `actor sharing IO's executor lands on the SAME OS thread as a probe IO`() async throws {
             let executor = Thread.Executor()
             defer { executor.shutdown() }
@@ -258,7 +258,7 @@
     }
 
     extension Basic.BindingTest.`Head Of Line` {
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `ops on a single .blocking() IO serialize on the actor`() async throws {
 
             let io = IO.blocking()

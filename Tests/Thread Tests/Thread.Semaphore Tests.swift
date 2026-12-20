@@ -14,7 +14,7 @@ extension `Thread.Semaphore Tests` {
         @Suite
         struct `Unit` {
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `acquire succeeds when capacity available`() throws {
                 let semaphore = Thread.Semaphore(capacity: 2)
 
@@ -25,7 +25,7 @@ extension `Thread.Semaphore Tests` {
                 #expect(semaphore.metrics.releases == 1)
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `multiple acquires within capacity`() throws {
                 let semaphore = Thread.Semaphore(capacity: 3)
 
@@ -77,7 +77,7 @@ extension `Thread.Semaphore Tests` {
                 try t3.join()
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `permit conservation`() throws {
                 let semaphore = Thread.Semaphore(capacity: 5)
 
@@ -91,7 +91,7 @@ extension `Thread.Semaphore Tests` {
                 #expect(m.releases == 100)
             }
 
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `throwing body returns Result`() throws {
                 let semaphore = Thread.Semaphore(capacity: 1)
 
@@ -118,7 +118,7 @@ extension `Thread.Semaphore Tests`.Test {
     @Suite
     struct `Blocking` {
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `acquire blocks when exhausted then succeeds on release`() throws {
             let semaphore = Thread.Semaphore(capacity: 1)
             let firstAcquired = Thread.Gate()
@@ -166,7 +166,7 @@ extension `Thread.Semaphore Tests`.Test {
     @Suite
     struct `Timeout` {
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `timeout returns nil after duration`() throws {
             let semaphore = Thread.Semaphore(capacity: 1)
             let holding = Thread.Gate()
@@ -196,7 +196,7 @@ extension `Thread.Semaphore Tests`.Test {
             try t1.join()
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `acquisition succeeds if permit available at deadline`() throws {
             let semaphore = Thread.Semaphore(capacity: 1)
 
@@ -210,7 +210,7 @@ extension `Thread.Semaphore Tests`.Test {
     @Suite
     struct `Shutdown` {
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `shutdown rejects new runs`() throws {
             let semaphore = Thread.Semaphore(capacity: 1)
 
@@ -223,7 +223,7 @@ extension `Thread.Semaphore Tests`.Test {
             #expect(semaphore.metrics.rejected == 1)
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `shutdown.wait returns when outstanding reaches zero`() throws {
             let semaphore = Thread.Semaphore(capacity: 1)
             let acquired = Thread.Gate()
@@ -258,7 +258,7 @@ extension `Thread.Semaphore Tests`.Test {
             try t2.join()
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `shutdown wakes blocked waiters`() throws {
             let semaphore = Thread.Semaphore(capacity: 1)
             let acquired = Thread.Gate()
@@ -309,7 +309,7 @@ extension `Thread.Semaphore Tests`.Test {
     @Suite
     struct `Cancellation` {
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `cancellation while waiting returns cancelled`() throws {
             let semaphore = Thread.Semaphore(capacity: 1)
             let token = Thread.Semaphore.Cancellation()
@@ -359,7 +359,7 @@ extension `Thread.Semaphore Tests`.Test {
             try t2.join()
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `cancellation after body returns cancelled`() throws {
             let semaphore = Thread.Semaphore(capacity: 1)
             let token = Thread.Semaphore.Cancellation()
@@ -374,7 +374,7 @@ extension `Thread.Semaphore Tests`.Test {
             }
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `shutdown dominates cancellation`() throws {
             let semaphore = Thread.Semaphore(capacity: 1)
             let token = Thread.Semaphore.Cancellation()
@@ -426,7 +426,7 @@ extension `Thread.Semaphore Tests`.Test {
     @Suite
     struct `Metrics` {
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `metrics track acquisitions and releases`() throws {
             let semaphore = Thread.Semaphore(capacity: 3)
 
@@ -441,7 +441,7 @@ extension `Thread.Semaphore Tests`.Test {
             #expect(m.available == 3)
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `peak tracks maximum outstanding`() throws {
             let semaphore = Thread.Semaphore(capacity: 3)
             let gate1 = Thread.Gate()

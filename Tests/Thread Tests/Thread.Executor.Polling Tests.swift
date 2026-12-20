@@ -63,14 +63,14 @@ import Testing
     }
 
     extension Thread.Executor.Polling.Test.Unit {
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `construct and shutdown with the platform source completes`() throws {
             let executor = Thread.Executor.Polling(source: try Kernel.Event.Source.platform()) { _ in .continue }
             executor.shutdown()
             executor.shutdown()
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `a task on the platform source runs and gives its value`() async throws {
             let executor = Thread.Executor.Polling(source: try Kernel.Event.Source.platform()) { _ in .continue }
             let value = await Task(executorPreference: executor) { 42 }.value
@@ -81,7 +81,7 @@ import Testing
 
     extension Thread.Executor.Polling.Test.`Edge Case` {
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `enqueue during shutdown drain never overlaps a still-draining job`() async throws {
             struct State {
                 var job1Running = false
@@ -134,7 +134,7 @@ import Testing
     }
 
     extension Thread.Executor.Polling.Test.Unit {
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `each polling executor's thread lives while it is held and ends when its last reference goes, without shutdown`() async {
             let ended = DispatchSemaphore(value: 0)
             var held = (0..<50).map { _ in
@@ -188,7 +188,7 @@ import Testing
     }
 
     extension Thread.Executor.Polling.Test.Unit {
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `isolation holds on the executor's thread only, and is unknown after shutdown`() async {
             let executor = Thread.Executor.Polling(
                 source: Thread.Executor.Polling.Test.syntheticSource()
@@ -216,7 +216,7 @@ import Testing
             }
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `a job on the executor reads and modifies its source`() async {
             let executor = Thread.Executor.Polling(
                 source: Thread.Executor.Polling.Test.syntheticSource()

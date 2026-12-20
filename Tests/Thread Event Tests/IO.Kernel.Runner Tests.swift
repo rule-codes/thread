@@ -28,7 +28,7 @@
 
     extension `Runner Tests`.Unit {
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `Runner stores the backend actor and the shutdown closure`() async {
             let counter = Counter()
             let backend = Backend()
@@ -60,7 +60,7 @@
             #expect(retained == nil)
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `each shutdown call reaches the supplied implementation`() async {
             let counter = Counter()
             let runner = IO<Int>.Runner(

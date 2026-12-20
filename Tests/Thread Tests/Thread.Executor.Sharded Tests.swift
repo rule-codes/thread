@@ -78,7 +78,7 @@ extension Thread.Executor.Sharded.Test.Unit {
         #expect(options.override == .ignored)
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `tracked priority runs jobs correctly`() async {
         let pool = Thread.Executor.Sharded(
             .init(count: 2, override: .tracked)
@@ -97,7 +97,7 @@ extension Thread.Executor.Sharded.Test.Unit {
         pool.shutdown()
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `isIsolatingCurrentContext returns true from shard thread`() async {
         let pool = Thread.Executor.Sharded(.init(count: 2))
         let shard = pool.next()
@@ -140,7 +140,7 @@ extension Thread.Executor.Sharded.Test.Integration {
         pool.shutdown()
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `tasks on different executors run independently`() async {
         let pool = Thread.Executor.Sharded(.init(count: 2))
 

@@ -23,7 +23,7 @@ import Kernel_Event
         }
 
         extension Kernel.Event.Actor.Pending.Senders.Test.Unit {
-            @Test
+            @Test(.timeLimit(.minutes(1)))
             func `remove closes only the exact sender and preserves ordered survivors`() async throws(Async
                 .Channel<Kernel.Event, Never>.Interruption)
             {

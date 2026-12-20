@@ -103,7 +103,7 @@
 
     extension File.Test.Integration {
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `full read lifecycle: open → read → close`() async throws {
             let recorder = Recorder()
             let io = fake(recorder: recorder)
@@ -124,7 +124,7 @@
             )
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `path-based ops are first-class — no fd involved`() async throws {
             let recorder = Recorder()
             let io = fake(recorder: recorder)

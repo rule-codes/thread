@@ -134,7 +134,7 @@ extension Thread.Executor.Cooperative.Test.Integration {
         }
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `run returns on shutdown from another thread`() async {
         let executor = Thread.Executor.Cooperative()
 
@@ -151,7 +151,7 @@ extension Thread.Executor.Cooperative.Test.Integration {
         }
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `stop causes run to return`() async {
         let executor = Thread.Executor.Cooperative()
 
@@ -170,7 +170,7 @@ extension Thread.Executor.Cooperative.Test.Integration {
         executor.shutdown()
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `stop from another thread causes run(until:) to return`() async {
         let executor = Thread.Executor.Cooperative()
 
@@ -188,7 +188,7 @@ extension Thread.Executor.Cooperative.Test.Integration {
         executor.shutdown()
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `actor method runs on donated thread`() async {
         let executor = Thread.Executor.Cooperative()
         let helper = Cooperator(executor)
@@ -245,7 +245,7 @@ extension Thread.Executor.Cooperative.Test.Integration {
         }
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `shutdown dominates stop`() async {
         let executor = Thread.Executor.Cooperative()
 

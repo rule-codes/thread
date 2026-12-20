@@ -21,7 +21,7 @@ import Kernel_Event
             )
             struct Witness {
                 @Suite struct `Integration` {
-                    @Test func `pipe read/write round-trip`() async throws {
+                    @Test(.timeLimit(.minutes(1))) func `pipe read/write round-trip`() async throws {
                         let io = try IO.preferred()
                         let pipe = try Kernel.Pipe.pipe()
                         try Kernel.File.Control.set(pipe.read, blocking: .disabled)
@@ -53,7 +53,7 @@ import Kernel_Event
                         #expect(received == payload)
                     }
 
-                    @Test func `ready fires on pre-filled pipe`() async throws {
+                    @Test(.timeLimit(.minutes(1))) func `ready fires on pre-filled pipe`() async throws {
                         let io = try IO.preferred()
                         let pipe = try Kernel.Pipe.pipe()
                         try Kernel.File.Control.set(pipe.read, blocking: .disabled)
@@ -80,7 +80,7 @@ import Kernel_Event
                         #expect(unsafe oneByte[0] == 0x42)
                     }
 
-                    @Test func `ready is single-shot across calls`() async throws {
+                    @Test(.timeLimit(.minutes(1))) func `ready is single-shot across calls`() async throws {
                         let io = try IO.preferred()
                         let pipe = try Kernel.Pipe.pipe()
                         try Kernel.File.Control.set(pipe.read, blocking: .disabled)
@@ -115,7 +115,7 @@ import Kernel_Event
                         )
                     }
 
-                    @Test func `close completes without error`() async throws {
+                    @Test(.timeLimit(.minutes(1))) func `close completes without error`() async throws {
                         let io = try IO.preferred()
                         let pipe = try Kernel.Pipe.pipe()
                         let duped = try Kernel.Descriptor.Duplicate.duplicate(pipe.write)

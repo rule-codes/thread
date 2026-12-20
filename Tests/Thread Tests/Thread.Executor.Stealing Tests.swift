@@ -90,7 +90,7 @@ extension Thread.Executor.Stealing.Test.Unit {
         #expect(options.override == .ignored)
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `tracked priority runs jobs correctly`() async {
         let pool = Thread.Executor.Stealing(
             .init(count: 2, override: .tracked)
@@ -125,7 +125,7 @@ extension Thread.Executor.Stealing.Test.Unit {
             }
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `each stealing pool's threads live while it is held and end when its last reference goes, without shutdown`() async {
             let ended = DispatchSemaphore(value: 0)
             var held = (0..<10).map { _ in Thread.Executor.Stealing(.init(count: 4)) }

@@ -24,13 +24,13 @@ import Kernel_Event
 
                 @Suite struct `Unit` {
 
-                    @Test func `init with fake kernel boots executor`() async {
+                    @Test(.timeLimit(.minutes(1))) func `init with fake kernel boots executor`() async {
                         let (actor, backend) = Kernel.Completion.Actor.fake()
                         #expect(!backend.isClosed)
                         _ = actor
                     }
 
-                    @Test func `deinit shuts down backend`() async {
+                    @Test(.timeLimit(.minutes(1))) func `deinit shuts down backend`() async {
                         let backend: Kernel.Completion.Fake
                         do {
                             let (actor, b) = Kernel.Completion.Actor.fake()
@@ -41,7 +41,7 @@ import Kernel_Event
                         #expect(backend.closed(timeout: .seconds(2)))
                     }
 
-                    @Test func `submit records in backend`() async throws {
+                    @Test(.timeLimit(.minutes(1))) func `submit records in backend`() async throws {
                         let (actor, backend) = Kernel.Completion.Actor.fake()
                         backend.reply = { submission in
                             Kernel.Completion.Event(
@@ -54,7 +54,7 @@ import Kernel_Event
                         #expect(backend.submissions.count >= 1)
                     }
 
-                    @Test func `flush is called after submit`() async throws {
+                    @Test(.timeLimit(.minutes(1))) func `flush is called after submit`() async throws {
                         let (actor, backend) = Kernel.Completion.Actor.fake()
                         backend.reply = { submission in
                             Kernel.Completion.Event(
@@ -67,7 +67,7 @@ import Kernel_Event
                         #expect(backend.flushes >= 1)
                     }
 
-                    @Test func `ID generation is monotonic`() async throws {
+                    @Test(.timeLimit(.minutes(1))) func `ID generation is monotonic`() async throws {
                         let (actor, backend) = Kernel.Completion.Actor.fake()
                         backend.reply = { submission in
                             Kernel.Completion.Event(
@@ -167,7 +167,7 @@ import Kernel_Event
                         #expect(backend.submissions.count == 2)
                     }
 
-                    @Test func `error CQE maps to Basic.Error`() async throws {
+                    @Test(.timeLimit(.minutes(1))) func `error CQE maps to Basic.Error`() async throws {
                         let (actor, backend) = Kernel.Completion.Actor.fake()
                         backend.reply = { submission in
                             Kernel.Completion.Event(

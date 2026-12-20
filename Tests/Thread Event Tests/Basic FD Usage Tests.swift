@@ -80,7 +80,7 @@
 
     extension BasicFD.Test.Integration {
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `consumer performs the basic fd byte-ops sequence`() async throws {
             let recorder = Recorder()
             let io = fake(recorder: recorder)
@@ -101,7 +101,7 @@
             )
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `typed errors propagate through the capability surface`() async {
             let caps = BasicFD.Capabilities(
                 read: { _, _ throws(BasicFD.Error) in throw .wouldBlock },

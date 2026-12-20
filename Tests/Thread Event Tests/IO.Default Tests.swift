@@ -17,14 +17,14 @@
         )
     )
     private struct `Default Tests` {
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `IO.default() returns an IO with a non-default executor`() async throws {
             let io = IO.default()
 
             _ = unsafe io.unownedExecutor
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `IO.default() round-trips bytes through a pipe`() async throws {
             let io = IO.default()
             let pipe = try Kernel.Pipe.pipe()
