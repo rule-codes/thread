@@ -228,6 +228,21 @@ let package = Package(
                     package: "linux-kernel",
                     condition: .when(platforms: [.linux])
                 ),
+                .product(
+                    name: "Linux Kernel Memory Standard",
+                    package: "linux-kernel",
+                    condition: .when(platforms: [.linux])
+                ),
+                .product(
+                    name: "Apple Darwin",
+                    package: "apple-darwin",
+                    condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS])
+                ),
+                .product(
+                    name: "Apple Darwin Memory",
+                    package: "apple-darwin",
+                    condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS])
+                ),
             ]
         ),
         .testTarget(
