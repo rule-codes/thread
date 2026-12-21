@@ -101,7 +101,7 @@ import Kernel_Event
                         return nil
                     } catch { return error }
                 }
-                while await actor.submissions < 2 { await Task.yield() }
+                while await actor.submissions < 2 { try await Task.sleep(for: .milliseconds(1)) }
                 await actor.shutdown()
                 #expect(await accepting.value == .shutdown)
                 #expect(await reading.value == .shutdown)
