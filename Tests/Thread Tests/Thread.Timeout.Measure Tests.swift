@@ -17,7 +17,7 @@ extension `Thread.Timeout Tests` {
         @Test
         func `an answer within a limit the kernel measures is what the wait gives, and the limit never expires`() async {
             let expired = Count()
-            let answer = await Thread.Timeout.answer(within: .milliseconds(200), measured: .kernel, expired: { expired.add() }) { 42 }
+            let answer = await Thread.Timeout.answer(within: .milliseconds(200), measured: .kernel, expired: { expired.add() }, { 42 })
             #expect(answer == 42)
             await Thread.Timeout.pause(.milliseconds(300), measured: .kernel)
             #expect(expired.total == 0)
@@ -26,10 +26,15 @@ extension `Thread.Timeout Tests` {
         @Test
         func `an answer that never comes ends at a limit the kernel measures`() async {
             let expired = Count()
-            let answer: Int? = await Thread.Timeout.answer(within: .milliseconds(100), measured: .kernel, expired: { expired.add() }) {
-                await Thread.Timeout.pause(.seconds(5))
-                return 1
-            }
+            let answer: Int? = await Thread.Timeout.answer(
+                within: .milliseconds(100),
+                measured: .kernel,
+                expired: { expired.add() },
+                {
+                    await Thread.Timeout.pause(.seconds(5))
+                    return 1
+                }
+            )
             #expect(answer == nil)
             #expect(expired.total == 1)
         }
