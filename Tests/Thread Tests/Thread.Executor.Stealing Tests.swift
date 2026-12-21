@@ -102,18 +102,16 @@ extension Thread.Executor.Stealing.Test.Unit {
 }
 
 #if !os(Windows)
-    import Dispatch
-
     extension Thread.Executor.Stealing.Test.Unit {
-        static func plant(on pool: Thread.Executor.Stealing, count: Int, _ ended: DispatchSemaphore) async -> Int {
-            let arrived = DispatchSemaphore(value: 0)
-            let gate = DispatchSemaphore(value: 0)
+        static func plant(on pool: Thread.Executor.Stealing, count: Int, _ ended: Thread.Executor.Test.Ended) async -> Int {
+            let arrived = Thread.Executor.Test.Ended()
+            let gate = Thread.Executor.Test.Ended()
             return await withTaskGroup(of: Bool.self) { group in
                 for _ in 0..<count {
                     group.addTask(executorPreference: pool) {
                         let planted = Thread.Executor.Test.Ending.plant(ended)
                         arrived.signal()
-                        return planted && gate.wait(timeout: .now() + 10) == .success
+                        return planted && gate.wait(within: 10)
                     }
                 }
                 if Thread.Executor.Test.Ending.count(arrived, count, within: 10) == count {
@@ -127,7 +125,7 @@ extension Thread.Executor.Stealing.Test.Unit {
 
         @Test(.timeLimit(.minutes(1)))
         func `each stealing pool's threads live while it is held and end when its last reference goes, without shutdown`() async {
-            let ended = DispatchSemaphore(value: 0)
+            let ended = Thread.Executor.Test.Ended()
             var held = (0..<10).map { _ in Thread.Executor.Stealing(.init(count: 4)) }
             for pool in held {
                 #expect(await Self.plant(on: pool, count: 4, ended) == 4)

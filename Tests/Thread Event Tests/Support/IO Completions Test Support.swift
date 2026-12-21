@@ -39,6 +39,7 @@ import Kernel_Event
 
             final class Fake: @unchecked Sendable {
 
+                // SAFETY: `drainCompletions` parks the driver thread until a completion arrives, and a `Mutex` cannot wait.
                 private let sync: Synchronizer.Blocking<1> = .init()
 
                 private var _submissions: [Kernel.Completion.Submission] = []

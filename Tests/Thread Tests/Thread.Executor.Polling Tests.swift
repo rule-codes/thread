@@ -136,7 +136,7 @@ import Testing
     extension Thread.Executor.Polling.Test.Unit {
         @Test(.timeLimit(.minutes(1)))
         func `each polling executor's thread lives while it is held and ends when its last reference goes, without shutdown`() async {
-            let ended = DispatchSemaphore(value: 0)
+            let ended = Thread.Executor.Test.Ended()
             var held = (0..<50).map { _ in
                 Thread.Executor.Polling(source: Thread.Executor.Polling.Test.syntheticSource()) { _ in .continue }
             }

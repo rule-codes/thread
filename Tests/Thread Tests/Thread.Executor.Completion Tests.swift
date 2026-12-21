@@ -144,7 +144,7 @@ import Testing
     extension Thread.Executor.Completion.Test.Unit {
         @Test(.timeLimit(.minutes(1)))
         func `each completion executor's thread lives while it is held and ends when its last reference goes, without shutdown`() async {
-            let ended = DispatchSemaphore(value: 0)
+            let ended = Thread.Executor.Test.Ended()
             var held = (0..<50).map { _ in
                 Thread.Executor.Completion(kernel: Thread.Executor.Completion.Test.syntheticKernel()) { _ in .continue }
             }

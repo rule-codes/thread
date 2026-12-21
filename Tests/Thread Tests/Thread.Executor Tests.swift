@@ -168,13 +168,36 @@ extension Thread.Executor.Test.Integration {
     #elseif canImport(Musl)
         import Musl
     #endif
-    import Dispatch
+    import Synchronization
 
     extension Thread.Executor.Test {
-        final class Ending: Sendable {
-            let ended: DispatchSemaphore
+        final class Ended: Sendable {
+            // SAFETY: a thread's end and the test's poll run on different threads; the count is the only state they share.
+            private let pending = Mutex<Int>(0)
 
-            init(_ ended: DispatchSemaphore) {
+            func signal() {
+                pending.withLock { $0 += 1 }
+            }
+
+            func wait(within seconds: Double) -> Bool {
+                let deadline = ContinuousClock.now + .seconds(seconds)
+                while ContinuousClock.now < deadline {
+                    let taken = pending.withLock { count -> Bool in
+                        guard count > 0 else { return false }
+                        count -= 1
+                        return true
+                    }
+                    if taken { return true }
+                    usleep(1_000)
+                }
+                return false
+            }
+        }
+
+        final class Ending: Sendable {
+            let ended: Thread.Executor.Test.Ended
+
+            init(_ ended: Thread.Executor.Test.Ended) {
                 self.ended = ended
             }
 
@@ -200,20 +223,26 @@ extension Thread.Executor.Test.Integration {
             return key
         }()
 
-        static func plant(_ ended: DispatchSemaphore) -> Bool {
+        static func plant(_ ended: Thread.Executor.Test.Ended) -> Bool {
             guard unsafe pthread_getspecific(key) == nil else { return false }
             _ = unsafe pthread_setspecific(key, Unmanaged.passRetained(Self(ended)).toOpaque())
             return true
         }
 
-        static func plant(on executor: any TaskExecutor, _ ended: DispatchSemaphore) async -> Bool {
+        static func plant(on executor: any TaskExecutor, _ ended: Thread.Executor.Test.Ended) async -> Bool {
             await Task(executorPreference: executor) { plant(ended) }.value
         }
 
-        static func count(_ ended: DispatchSemaphore, _ count: Int, within seconds: Double) -> Int {
-            let deadline = DispatchTime.now() + seconds
+        static func count(_ ended: Thread.Executor.Test.Ended, _ count: Int, within seconds: Double) -> Int {
+            let deadline = ContinuousClock.now + .seconds(seconds)
             var seen = 0
-            while seen < count, ended.wait(timeout: deadline) == .success { seen += 1 }
+            while seen < count {
+                let left = deadline - ContinuousClock.now
+                guard left > .zero else { break }
+                let seconds = Double(left.components.seconds) + Double(left.components.attoseconds) / 1e18
+                guard ended.wait(within: seconds) else { break }
+                seen += 1
+            }
             return seen
         }
     }
@@ -221,7 +250,7 @@ extension Thread.Executor.Test.Integration {
     extension Thread.Executor.Test.Integration {
         @Test(.timeLimit(.minutes(1)))
         func `each executor's thread lives while it is held and ends when its last reference goes, without shutdown`() async {
-            let ended = DispatchSemaphore(value: 0)
+            let ended = Thread.Executor.Test.Ended()
             var held = (0..<50).map { _ in Thread.Executor() }
             for executor in held {
                 #expect(await Thread.Executor.Test.Ending.plant(on: executor, ended))

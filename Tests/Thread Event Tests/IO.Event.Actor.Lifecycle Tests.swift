@@ -19,13 +19,11 @@ import Kernel_Event
         extension Kernel.Event.Actor.`Edge Case` {
 
             private enum Sink {
-                // SAFETY: every read and write of `actors` happens inside `lock.withLock`.
-                nonisolated(unsafe) static var actors: [Kernel.Event.Actor] = []
-                // SAFETY: allocated once and never mutated after init; the mutex synchronizes itself.
-                static let lock = Kernel.Thread.Mutex()
+                // SAFETY: tests run in parallel and each appends to the one list that keeps its actor alive.
+                static let actors = Mutex<[Kernel.Event.Actor]>([])
 
                 static func retain(_ actor: Kernel.Event.Actor) {
-                    lock.withLock { unsafe actors.append(actor) }
+                    actors.withLock { $0.append(actor) }
                 }
             }
 
