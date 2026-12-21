@@ -1,5 +1,5 @@
-public import Kernel_Event
 #if Event
+    public import Kernel_Event
     #if !os(Windows)
         import Kernel
 
