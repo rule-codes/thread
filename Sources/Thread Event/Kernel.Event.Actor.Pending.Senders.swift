@@ -7,8 +7,6 @@ import Kernel_Event
         extension Kernel.Event.Actor.Pending {
 
             struct Senders {
-                typealias Sender = Async.Channel<Kernel.Event, Never>.Sender
-
                 var read: [Ownership.Slot<Sender>] = []
                 var write: [Ownership.Slot<Sender>] = []
                 var priority: [Ownership.Slot<Sender>] = []
@@ -17,6 +15,8 @@ import Kernel_Event
         }
 
         extension Kernel.Event.Actor.Pending.Senders {
+
+            typealias Sender = Async.Channel<Kernel.Event, Never>.Sender
 
             static var changes: Kernel.Event.Interest {
                 #if os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)

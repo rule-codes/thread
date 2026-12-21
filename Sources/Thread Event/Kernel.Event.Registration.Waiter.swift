@@ -11,10 +11,13 @@ import Kernel_Event
                 let interest: Kernel.Event.Interest
                 let token: UInt64
                 let continuation: UnsafeContinuation<Kernel.Event.Actor.Edge.Outcome, Never>
+            }
+        }
 
-                func resume(_ outcome: Kernel.Event.Actor.Edge.Outcome) {
-                    unsafe continuation.resume(returning: outcome)
-                }
+        extension Kernel.Event.Registration.Waiter {
+
+            func resume(_ outcome: Kernel.Event.Actor.Edge.Outcome) {
+                unsafe continuation.resume(returning: outcome)
             }
         }
 
