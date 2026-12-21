@@ -49,7 +49,7 @@ import Kernel_Event
                 let operations = 1_000
                 let receipt = try await Measure.run("event loop, write and read", operations: operations) {
                     Measure.block {
-                        do { try await io.rounds(operations) } catch { Issue.record(error) }
+                        await #expect(throws: Never.self) { try await io.rounds(operations) }
                     }
                 }
                 await actor.shutdown()
@@ -90,7 +90,7 @@ import Kernel_Event
                     let operations = 1_000
                     let receipt = try await Measure.run("completion loop, write and read", operations: operations) {
                         Measure.block {
-                            do { try await io.rounds(operations) } catch { Issue.record(error) }
+                            await #expect(throws: Never.self) { try await io.rounds(operations) }
                         }
                     }
                     #expect(receipt.measurement.values.count == 10)

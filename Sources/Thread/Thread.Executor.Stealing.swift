@@ -127,7 +127,7 @@ extension Thread.Executor.Stealing {
         crew.local.value != nil
     }
 
-    public func checkIsolated() {
+    public func check() {
         guard isIsolatingCurrentContext() == true else {
             preconditionFailure(
                 "Thread.Executor.Stealing: current thread is not a worker thread of the pool"

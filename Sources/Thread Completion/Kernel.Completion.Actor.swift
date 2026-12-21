@@ -40,6 +40,7 @@
                         maxCompletionsPerPoll: maxCompletionsPerPoll.underlying,
                         tick: { poll in .init(state: state, poll: poll) }
                     )
+                    state.completion = completion
                 }
 
                 deinit {
@@ -59,6 +60,7 @@
                     try poll { events in state.dispatch(events) }
                 } catch {
                 }
+                state.receive()
                 self = .continue
             }
         }
@@ -120,19 +122,6 @@
             }
 
             private func submit(
-                to kernel: borrowing Kernel.Completion,
-                _ submission: Kernel.Completion.Submission
-            ) throws(Kernel.Completion.Error) {
-                do throws(Kernel.Completion.Error) {
-                    try kernel.submit(submission)
-                } catch .submissionQueueFull {
-                    _ = try kernel.flush()
-                    try kernel.submit(submission)
-                }
-                state.submitted &+= 1
-            }
-
-            private func submit(
                 _ entry: consuming Kernel.Completion.Entry
             ) throws(Kernel.Completion.Error) {
                 let id = entry.id
@@ -154,7 +143,7 @@
                     entry.descriptor = consume descriptor
                 } else {
                     do throws(Kernel.Completion.Error) {
-                        try submit(to: completion.kernel, submission)
+                        try state.submit(submission, to: completion.kernel)
                     } catch let e {
                         submitError = e
                     }
@@ -200,7 +189,7 @@
                         }
                     }
                 } onCancel: {
-                    Task { await self.cancel(id) }
+                    post(.cancel(id))
                 }
 
                 if let submitError {
@@ -212,17 +201,9 @@
                 return try mapEvent(event)
             }
 
-            private func cancel(_ target: Kernel.Completion.Token) {
-                guard state.entries.modify(forKey: target, { $0.cancelled = true }) != nil else { return }
-                submit(cancel: target)
-            }
-
-            private func submit(cancel target: Kernel.Completion.Token) {
-                let submission = Kernel.Completion.Submission(opcode: .cancel(target: target), token: state.token())
-                do throws(Kernel.Completion.Error) {
-                    try submit(to: completion.kernel, submission)
-                } catch {
-                }
+            nonisolated private func post(_ message: Message) {
+                state.messages.withLock { $0.append(message) }
+                completion.wake()
             }
         }
 
@@ -263,7 +244,7 @@
                         self.state.entries.insert(key: id, value: consume entry)
                     }
                 } onCancel: {
-                    Task { await self.cancel(id) }
+                    post(.cancel(id))
                 }
 
                 guard let event else {
@@ -318,7 +299,7 @@
                                 unsafe series.waiters.append(continuation)
                             }
                         } onCancel: {
-                            Task { await self.cancel(series) }
+                            post(.stop(series))
                         }
                     }
                 }
@@ -332,17 +313,11 @@
                 }
 
                 public func cancel(_ series: Series) {
-                    guard !series.delivered, !series.cancelled else { return }
-                    series.cancelled = true
-                    submit(cancel: series.token)
+                    state.cancel(series)
                 }
 
                 public func abandon(_ series: Series) async {
-                    series.abandoned = true
-                    while let event = series.take() {
-                        state.discard(event, of: series)
-                    }
-                    cancel(series)
+                    state.abandon(series)
                     while !series.delivered {
                         await unsafe withUnsafeContinuation { (continuation: UnsafeContinuation<Void, Never>) in
                             unsafe series.waiters.append(continuation)
@@ -351,7 +326,7 @@
                 }
 
                 nonisolated public func release(_ series: Series) {
-                    Task { await self.abandon(series) }
+                    post(.abandon(series))
                 }
             }
         #endif
@@ -369,7 +344,7 @@
                 stopped.store(true, ordering: .releasing)
                 var waiting: [Kernel.Completion.Token] = []
                 state.entries.forEach { token, _ in waiting.append(token) }
-                for token in waiting { cancel(token) }
+                for token in waiting { state.cancel(token) }
                 #if os(Linux)
                     var series: [Series] = []
                     state.series.forEach { _, each in series.append(each) }
@@ -543,7 +518,7 @@
                             self.state.entries.insert(key: id, value: consume entry)
                         }
                     } onCancel: {
-                        Task { await self.cancel(id) }
+                        post(.cancel(id))
                     }
 
                     await notice.wait()

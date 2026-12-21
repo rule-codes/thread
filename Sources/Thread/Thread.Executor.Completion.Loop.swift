@@ -93,9 +93,13 @@ import Stack_Atomic
             }
         }
 
+        func wake() {
+            kernelWakeup.wake()
+        }
+
         func end() {
             shutdown.set()
-            kernelWakeup.wake()
+            wake()
         }
 
         func run() {
