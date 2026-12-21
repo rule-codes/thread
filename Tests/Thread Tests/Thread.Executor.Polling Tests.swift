@@ -316,6 +316,7 @@ import Testing
             ) { _ in .continue }
             let producers = 8
             let perProducer = 500
+            // SAFETY: a Mutex, not an actor: it guards only short appends and reads of this record, none across an await; no atomic holds a collection.
             let runs = Mutex([Int](repeating: 0, count: producers * perProducer))
             await withTaskGroup(of: Void.self) { group in
                 for producer in 0..<producers {

@@ -74,6 +74,7 @@
     }
 
     private final class ThreadRecorder: Sendable {
+        // SAFETY: a Mutex, not an actor: it guards only short appends and reads of this record, none across an await; no atomic holds a collection.
         private let storage = Mutex<[Kernel.Thread.ID]>([])
     }
 
@@ -83,6 +84,7 @@
     }
 
     private final class OrderCounter: Sendable {
+        // SAFETY: a Mutex, not an actor: it guards only short appends and reads of this record, none across an await; no atomic holds a collection.
         private let storage = Mutex<[Int]>([])
     }
 

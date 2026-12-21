@@ -8,6 +8,7 @@
     private final class Parked: Swift.Sendable {
         let started = Atomic<Swift.Bool>(false)
         let released = Atomic<Swift.Bool>(false)
+        // SAFETY: this lock is what the test exercises, so no actor or atomic can take its place.
         let wait = Thread.Executor.Wait.Condvar()
     }
 

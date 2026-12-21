@@ -5,6 +5,7 @@ import Synchronization
 extension Thread.Executor.Test {
 
     final class Order: Sendable {
+        // SAFETY: a Mutex, not an actor: it guards only short appends and reads of this record, none across an await; no atomic holds a collection.
         private let log = Mutex<[Int]>([])
         private let held = Atomic<Bool>(false)
         private let released = Atomic<Bool>(false)

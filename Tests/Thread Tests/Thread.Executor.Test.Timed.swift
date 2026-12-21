@@ -33,6 +33,7 @@ extension Thread.Executor.Test {
             _ schedule: @escaping @Sendable (UnownedJob, Duration, Duration) -> Void
         ) async -> [Duration] {
             let start = ContinuousClock.now
+            // SAFETY: a Mutex, not an actor: it guards only short appends and reads of this record, none across an await; no atomic holds a collection.
             let ran = Mutex<[Duration]>(Array(repeating: .zero, count: delays.count))
             await withTaskGroup(of: Void.self) { group in
                 for (index, delay) in delays.enumerated() {
