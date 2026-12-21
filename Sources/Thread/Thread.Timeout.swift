@@ -26,6 +26,17 @@ extension Thread.Timeout {
         }
     }
 
+    public static func answer<Answer>(
+        within limit: Swift.Duration,
+        measured measure: Measure,
+        expired: (@Sendable () -> Void)? = nil,
+        _ operation: @escaping @Sendable @isolated(any) () async -> sending Answer
+    ) async -> sending Answer? {
+        await wait(within: limit, expired: expired, arm: measure.arm(limit)) { ending in
+            Task { _ = ending.end(with: await operation()) }
+        }
+    }
+
     public static func answer<Answer, Kept: Clock.Nonsending<Swift.Duration>>(
         within limit: Swift.Duration,
         clock: Kept,
@@ -76,11 +87,18 @@ extension Thread.Timeout {
         }
     }
 
-    public static func pause(_ limit: Swift.Duration) async {
+    public static func pause(_ limit: Swift.Duration, measured measure: Measure = .continuous) async {
         guard limit > .zero else { return }
         let ending = Ending<Never>()
-        let timer = Timer(after: limit) { _ = ending.end(with: nil) }
-        defer { timer.cancel() }
+        let fire: @Sendable () -> Void = { _ = ending.end(with: nil) }
+        let disarm: @Sendable () -> Void
+        if let arm = measure.arm(limit) {
+            disarm = arm(fire)
+        } else {
+            let timer = Timer(after: limit, fire)
+            disarm = { timer.cancel() }
+        }
+        defer { disarm() }
         _ = await withTaskCancellationHandler {
             await withCheckedContinuation { ending.begin($0) }
         } onCancel: {
