@@ -93,6 +93,7 @@ extension `Thread.Semaphore Tests` {
 
             @Test(.timeLimit(.minutes(1)))
             func `throwing body returns Result`() throws {
+                // SAFETY: this lock is what the test exercises, so no actor or atomic can take its place.
                 let semaphore = Thread.Semaphore(capacity: 1)
 
                 struct Fault: Swift.Error {}
@@ -120,6 +121,7 @@ extension `Thread.Semaphore Tests`.Test {
 
         @Test(.timeLimit(.minutes(1)))
         func `acquire blocks when exhausted then succeeds on release`() throws {
+            // SAFETY: this lock is what the test exercises, so no actor or atomic can take its place.
             let semaphore = Thread.Semaphore(capacity: 1)
             let firstAcquired = Thread.Gate()
             let allowRelease = Thread.Gate()
@@ -168,6 +170,7 @@ extension `Thread.Semaphore Tests`.Test {
 
         @Test(.timeLimit(.minutes(1)))
         func `timeout returns nil after duration`() throws {
+            // SAFETY: this lock is what the test exercises, so no actor or atomic can take its place.
             let semaphore = Thread.Semaphore(capacity: 1)
             let holding = Thread.Gate()
             let released = Thread.Gate()
@@ -198,6 +201,7 @@ extension `Thread.Semaphore Tests`.Test {
 
         @Test(.timeLimit(.minutes(1)))
         func `acquisition succeeds if permit available at deadline`() throws {
+            // SAFETY: this lock is what the test exercises, so no actor or atomic can take its place.
             let semaphore = Thread.Semaphore(capacity: 1)
 
             let timeout = semaphore.run.timeout(.milliseconds(100))
@@ -212,6 +216,7 @@ extension `Thread.Semaphore Tests`.Test {
 
         @Test(.timeLimit(.minutes(1)))
         func `shutdown rejects new runs`() throws {
+            // SAFETY: this lock is what the test exercises, so no actor or atomic can take its place.
             let semaphore = Thread.Semaphore(capacity: 1)
 
             semaphore.shutdown()
@@ -225,6 +230,7 @@ extension `Thread.Semaphore Tests`.Test {
 
         @Test(.timeLimit(.minutes(1)))
         func `shutdown.wait returns when outstanding reaches zero`() throws {
+            // SAFETY: this lock is what the test exercises, so no actor or atomic can take its place.
             let semaphore = Thread.Semaphore(capacity: 1)
             let acquired = Thread.Gate()
             let canRelease = Thread.Gate()
@@ -260,6 +266,7 @@ extension `Thread.Semaphore Tests`.Test {
 
         @Test(.timeLimit(.minutes(1)))
         func `shutdown wakes blocked waiters`() throws {
+            // SAFETY: this lock is what the test exercises, so no actor or atomic can take its place.
             let semaphore = Thread.Semaphore(capacity: 1)
             let acquired = Thread.Gate()
             let waiterDone = Thread.Gate()
@@ -311,6 +318,7 @@ extension `Thread.Semaphore Tests`.Test {
 
         @Test(.timeLimit(.minutes(1)))
         func `cancellation while waiting returns cancelled`() throws {
+            // SAFETY: this lock is what the test exercises, so no actor or atomic can take its place.
             let semaphore = Thread.Semaphore(capacity: 1)
             let token = Thread.Semaphore.Cancellation()
             let acquired = Thread.Gate()
@@ -361,6 +369,7 @@ extension `Thread.Semaphore Tests`.Test {
 
         @Test(.timeLimit(.minutes(1)))
         func `cancellation after body returns cancelled`() throws {
+            // SAFETY: this lock is what the test exercises, so no actor or atomic can take its place.
             let semaphore = Thread.Semaphore(capacity: 1)
             let token = Thread.Semaphore.Cancellation()
 
@@ -376,6 +385,7 @@ extension `Thread.Semaphore Tests`.Test {
 
         @Test(.timeLimit(.minutes(1)))
         func `shutdown dominates cancellation`() throws {
+            // SAFETY: this lock is what the test exercises, so no actor or atomic can take its place.
             let semaphore = Thread.Semaphore(capacity: 1)
             let token = Thread.Semaphore.Cancellation()
             let acquired = Thread.Gate()

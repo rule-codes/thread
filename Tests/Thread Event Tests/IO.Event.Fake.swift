@@ -77,6 +77,7 @@ import Kernel_Event
         extension Kernel.Event.Fake {
 
             final class Controller: @unchecked Sendable {
+                // SAFETY: a Mutex, not an actor: these fields change together in one step with no await inside; no atomic holds them.
                 let state: Mutex<State>
 
                 init() {

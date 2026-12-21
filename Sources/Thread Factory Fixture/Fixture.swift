@@ -32,9 +32,9 @@ enum Fixture {}
             let isOnWorker = await isOnWorker()
             precondition(isOnWorker, "a Task does not run on a Stealing worker")
             print("Task: on a Thread.Executor.Stealing worker of \(Int(Thread.Executor.Factory.stealing.count))")
-            let (before, after) = await sleep()
-            precondition(after > before, "Task.sleep was not served by Stealing's schedules")
-            print("Task.sleep: served by Thread.Executor.Stealing's schedules")
+            let (before, after) = await sleep(on: ContinuousClock())
+            precondition(after > before, "the sleep was not served by Stealing's schedules")
+            print("sleep: served by Thread.Executor.Stealing's schedules")
         }
 
         @concurrent
@@ -43,12 +43,12 @@ enum Fixture {}
         }
 
         @concurrent
-        static func sleep() async -> (before: Int, after: Int) {
+        static func sleep(on clock: some Swift.Clock<Swift.Duration>) async -> (before: Int, after: Int) {
             let before = Thread.Executor.Factory.stealing.timed.jobs
             do {
-                try await Task.sleep(for: .milliseconds(10))
+                try await clock.sleep(for: .milliseconds(10))
             } catch {
-                preconditionFailure("Task.sleep was cancelled")
+                preconditionFailure("the sleep was cancelled")
             }
             return (before, Thread.Executor.Factory.stealing.timed.jobs)
         }

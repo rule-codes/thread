@@ -6,19 +6,10 @@
 
         extension Kernel.Lease {
 
-            // SAFETY: a lease is given back from any task, and the ring and the slots are not safe to share; every take and every give-back runs under `lock`.
-            package final class Home: @unchecked Sendable {
+            package final class Home: Sendable {
 
-                // SAFETY: a lease is given back from any task, in a deinit that cannot await, so an actor cannot guard the ring and the slots; they are ~Copyable and not Sendable, so they stay beside the lock.
-                private let lock = Mutex<Void>(())
-
-                private var supply: Kernel.Completion.Buffer.Supply?
-
-                private var slots: Kernel.Completion.Buffer.Registered?
-
-                private var ring = 0
-
-                private var size: Memory.Address.Count = .zero
+                // SAFETY: a lease is given back from any task, in a deinit that cannot await, so an actor cannot guard the ring and the slots.
+                private let state = Mutex<State>(State())
 
                 package init() {}
             }
@@ -29,18 +20,18 @@
             package func hold(_ supply: consuming Kernel.Completion.Buffer.Supply) {
                 let size = Int(bitPattern: supply.size)
                 var incoming: Kernel.Completion.Buffer.Supply? = consume supply
-                lock.withLock { _ in
-                    self.supply = incoming.take()
-                    self.ring = size
+                state.withLock { state in
+                    unsafe state.supply = incoming.take()
+                    state.ring = size
                 }
             }
 
             package func hold(_ slots: consuming Kernel.Completion.Buffer.Registered) {
                 let size = slots.size
                 var incoming: Kernel.Completion.Buffer.Registered? = consume slots
-                lock.withLock { _ in
-                    self.slots = incoming.take()
-                    self.size = size
+                state.withLock { state in
+                    unsafe state.slots = incoming.take()
+                    state.size = size
                 }
             }
         }
@@ -50,24 +41,24 @@
             package func slot(
                 minimum: Memory.Address.Count
             ) throws(Kernel.Lease.Error) -> (Kernel.Completion.Buffer.Registered.Slot, Memory.Address, Int) {
-                try lock.withLock { _ throws(Kernel.Lease.Error) in
-                    guard size > .zero else { throw .absent }
-                    guard minimum <= size else { throw .size }
+                try state.withLock { state throws(Kernel.Lease.Error) in
+                    guard state.size > .zero else { throw .absent }
+                    guard minimum <= state.size else { throw .size }
                     let slot: Kernel.Completion.Buffer.Registered.Slot?
                     do throws(Memory.Pool.Error) {
-                        slot = try slots?.allocate()
+                        slot = try unsafe state.slots?.allocate()
                     } catch {
                         throw .exhausted
                     }
-                    guard let slot, let pointer = unsafe slots?.pointer(at: slot) else { throw .absent }
-                    return unsafe (slot, Memory.Address(pointer), Int(bitPattern: size))
+                    guard let slot, let pointer = unsafe state.slots?.pointer(at: slot) else { throw .absent }
+                    return unsafe (slot, Memory.Address(pointer), Int(bitPattern: state.size))
                 }
             }
 
             package func free(_ slot: Kernel.Completion.Buffer.Registered.Slot) {
-                lock.withLock { _ in
+                state.withLock { state in
                     do throws(Memory.Pool.Error) {
-                        try slots?.deallocate(at: slot)
+                        try unsafe state.slots?.deallocate(at: slot)
                     } catch {
                         preconditionFailure("a lease holds a slot that its home allocated")
                     }
@@ -81,11 +72,11 @@
                 _ event: Kernel.Completion.Event
             ) throws(Kernel.Lease.Error) -> Kernel.Lease? {
                 var lease: Kernel.Lease? = nil
-                try lock.withLock { _ throws(Kernel.Lease.Error) in
-                    guard ring > 0 else { throw .absent }
+                try state.withLock { state throws(Kernel.Lease.Error) in
+                    guard state.ring > 0 else { throw .absent }
                     var buffer: Kernel.Completion.Buffer.Provided?
                     do throws(Kernel.Completion.Error) {
-                        buffer = try supply?.take(event)
+                        buffer = try unsafe state.supply?.take(event)
                     } catch {
                         throw error == .exhausted ? .exhausted : .kernel(error)
                     }
@@ -96,7 +87,7 @@
                     lease = unsafe Kernel.Lease(
                         origin: .provided(buffer, self),
                         base: UnsafeMutableRawPointer(mutating: address.pointer),
-                        capacity: ring,
+                        capacity: state.ring,
                         count: count
                     )
                 }
@@ -105,7 +96,7 @@
 
             package func recycle(_ buffer: consuming Kernel.Completion.Buffer.Provided) {
                 var buffer: Kernel.Completion.Buffer.Provided? = consume buffer
-                lock.withLock { _ in
+                state.withLock { _ in
                     _ = buffer.take()
                 }
             }
