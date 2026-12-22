@@ -1,5 +1,6 @@
-import Kernel_Event
 #if Event && Completion
+    import Kernel_Event
+
     #if os(Linux)
         import Linux_Kernel
         import Testing

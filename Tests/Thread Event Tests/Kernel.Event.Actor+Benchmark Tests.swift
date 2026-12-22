@@ -1,5 +1,6 @@
-import Kernel_Event
 #if Event && Completion
+    import Kernel_Event
+
     #if !os(Windows)
         import Benchmark
         import Kernel

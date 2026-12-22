@@ -1,5 +1,5 @@
-import Kernel_Event
 #if Event && Completion
+    import Kernel_Event
     import Buffer
     import Kernel
     import Memory
