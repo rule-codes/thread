@@ -1,7 +1,7 @@
-public import Kernel_Event
-import Kernel_Thread
-
 #if !os(Windows)
+
+    public import Kernel_Event
+    import Kernel_Thread
 
     extension Thread.Executor {
 

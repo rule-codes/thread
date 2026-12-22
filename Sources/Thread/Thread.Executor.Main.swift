@@ -13,7 +13,9 @@ extension Thread.Executor {
         #endif
 
         private init() {
-            #if !(os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS))
+            #if os(Windows)
+                self.donated = .init(name: "Thread.Executor.Main", message: .init())
+            #elseif !(os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS))
                 self.donated = .init(name: "Thread.Executor.Main")
             #endif
         }

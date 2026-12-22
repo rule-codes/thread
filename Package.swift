@@ -77,6 +77,7 @@ let package = Package(
             traits: ["Generational", "Memory"]
         ),
         .package(url: "https://github.com/rule-codes/linux-kernel", branch: "main"),
+        .package(url: "https://github.com/rule-codes/microsoft-windows-32", branch: "main", traits: ["Message"]),
         .package(url: "https://github.com/rule-codes/span", branch: "main", traits: ["Byte"]),
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
         .package(url: "https://github.com/rule-codes/stream", branch: "main"),
@@ -98,6 +99,11 @@ let package = Package(
                 .product(name: "Kernel Completion", package: "kernel"),
                 .product(name: "Kernel Event", package: "kernel"),
                 .product(name: "Kernel Thread", package: "kernel"),
+                .product(
+                    name: "Microsoft Windows 32 Message",
+                    package: "microsoft-windows-32",
+                    condition: .when(platforms: [.windows])
+                ),
                 .product(name: "Ordinal", package: "ordinal"),
                 .product(name: "Ownership", package: "ownership"),
                 .product(name: "Property", package: "property"),
@@ -221,6 +227,11 @@ let package = Package(
                 .product(name: "Kernel Event", package: "kernel"),
                 .product(name: "Kernel Thread", package: "kernel"),
                 .product(name: "Kernel Test Support", package: "kernel"),
+                .product(
+                    name: "Microsoft Windows 32 Message",
+                    package: "microsoft-windows-32",
+                    condition: .when(platforms: [.windows])
+                ),
                 .product(name: "Benchmark", package: "benchmark"),
                 .product(name: "Benchmark Clock", package: "benchmark"),
             ]

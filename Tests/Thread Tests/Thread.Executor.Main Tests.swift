@@ -4,6 +4,10 @@ import Testing
 
 @testable import Thread
 
+#if os(Windows)
+    import Microsoft_Windows_32_Message
+#endif
+
 enum `Thread.Executor.Main Tests` {}
 
 #if !(os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS))
@@ -32,6 +36,14 @@ enum `Thread.Executor.Main Tests` {}
         var runs = [Int](repeating: 0, count: 4_000)
 
         func mark(_ slot: Int) { runs[slot] += 1 }
+    }
+#endif
+
+#if os(Windows)
+    extension OnMain {
+        func quit() {
+            Microsoft.Windows32.Message.Queue.quit()
+        }
     }
 #endif
 
@@ -127,6 +139,21 @@ extension `Thread.Executor.Main Tests` {
                     try running.join()
                 }
             }
+
+            #if os(Windows)
+                @Test(.timeLimit(.minutes(1)))
+                func `a quit message posted on the thread of Main.shared ends its run`() async {
+                    await Thread.Executor.Test.Turn.exit.take()
+                    defer { Thread.Executor.Test.Turn.exit.give() }
+
+                    await #expect(processExitsWith: .success) {
+                        let main = Thread.Executor.Main.shared
+                        let running = try Kernel.Thread.spawn { main.run() }
+                        await OnMain().quit()
+                        try running.join()
+                    }
+                }
+            #endif
 
             @Test(.timeLimit(.minutes(1)))
             func `enqueue on Main.shared after shutdown traps and names the executor`() async {

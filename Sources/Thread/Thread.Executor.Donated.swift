@@ -20,9 +20,13 @@ extension Thread.Executor {
         private let schedules: Mutex<Thread.Executor.Timed.Schedules>
         let timed: Thread.Executor.Timed.Count
 
-        init(name: StaticString) {
+        convenience init(name: StaticString) {
+            self.init(name: name, inbox: .init())
+        }
+
+        private init(name: StaticString, inbox: consuming Thread.Executor.Wait.Inbox) {
             self.name = name
-            self.inbox = .init()
+            self.inbox = inbox
             self.draining = .init(false)
             self.closed = .init(false)
             self.stopped = .init(false)
@@ -34,6 +38,15 @@ extension Thread.Executor {
         }
     }
 }
+
+#if os(Windows)
+    extension Thread.Executor.Donated {
+
+        convenience init(name: StaticString, message: Thread.Executor.Wait.Message) {
+            self.init(name: name, inbox: .init(message: message))
+        }
+    }
+#endif
 
 extension Thread.Executor.Donated {
 
@@ -80,6 +93,11 @@ extension Thread.Executor.Donated {
 
         while !closed.load(ordering: .sequentiallyConsistent) {
             let isDraining = draining.load(ordering: .sequentiallyConsistent)
+            #if os(Windows)
+                if !isDraining, let message = inbox.message, message.pump() {
+                    stopped.store(true, ordering: .sequentiallyConsistent)
+                }
+            #endif
             if !isDraining {
                 if stopped.load(ordering: .sequentiallyConsistent) || condition() { return }
             }

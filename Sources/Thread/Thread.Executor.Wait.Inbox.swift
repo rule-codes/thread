@@ -9,11 +9,27 @@ extension Thread.Executor.Wait {
         // SAFETY: a loop with no job must block; the lock guards only the way to sleep and a wake, and an enqueue takes it only when its push found the loop parked.
         let wait: Condvar
 
+        #if os(Windows)
+            let message: Thread.Executor.Wait.Message?
+        #endif
+
         init() {
+            #if os(Windows)
+                self.message = nil
+            #endif
             self.jobs = Executor.Job.Inbox()
             self.timed = Thread.Executor.Timed.Inbox()
             self.wait = .init()
         }
+
+        #if os(Windows)
+            init(message: Thread.Executor.Wait.Message) {
+                self.message = message
+                self.jobs = Executor.Job.Inbox()
+                self.timed = Thread.Executor.Timed.Inbox()
+                self.wait = .init()
+            }
+        #endif
     }
 }
 
@@ -49,12 +65,26 @@ extension Thread.Executor.Wait.Inbox {
     }
 
     func wake() {
+        #if os(Windows)
+            if let message {
+                message.signal()
+                return
+            }
+        #endif
         wait.withLock {}
         wait.wake.all()
     }
 
     func sleep(until deadline: Clock.Continuous.Deadline = .never, unless halted: () -> Bool) {
         guard jobs.park(), timed.park() else { return }
+        #if os(Windows)
+            if let message {
+                if !halted() && jobs.park() && timed.park() {
+                    message.wait(until: deadline)
+                }
+                return
+            }
+        #endif
         wait.withLock {
             while !halted() && jobs.park() && timed.park() {
                 guard wait.wait(until: deadline) else { return }
