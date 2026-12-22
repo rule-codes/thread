@@ -1,79 +1,116 @@
 # thread
 
-Use this package when you work with real threads rather than tasks. Start from `Thread.Pool` when async code has to call blocking work, such as a blocking system call, without tying up the cooperative pool. Use `Thread.Semaphore`, `Thread.Gate` and `Thread.Barrier` to coordinate threads that block, `Thread.Worker` for one long-lived thread you stop and join, and `Thread.Actor` for an actor that runs on a thread executor. If the code that waits is async, use `Async.Semaphore` from async instead of `Thread.Semaphore`. For raw thread spawning use kernel. For Swift concurrency work on threads you control, the package has `Thread.Executor` for one thread, `Thread.Executor.Sharded` or `Thread.Executor.Stealing` for several, `Thread.Executor.Polling` or `Thread.Executor.Completion` for an event loop, `Thread.Executor.Cooperative` to donate the current thread, `Thread.Executor.Main` for the main thread, and `Thread.Timeout` to wait on something that may never answer, with a limit on the continuous clock. If you are building your own executor and need only the job queues and shutdown flag, use executor.
+Use this package when you work with real threads rather than tasks.
 
-## Laws
+Class: composition.
 
-- A `Thread.Pool` runs at most `admitted` operations at once and holds at most `queued` more waiting for a slot. Both default to 256. A request beyond both bounds fails at once with a capacity error and never waits.
-- The timeout of `Thread.Pool.run(timeout:_:)` counts from the call, so time spent waiting for admission uses up the budget. It is measured and waited on the clock of `Thread.Pool.Options`, which is `ContinuousClock` unless the options name another.
-- A queued operation whose caller times out or is cancelled never runs, and its slot is freed for the next request.
-- An operation that has started is never interrupted. If its caller times out, is cancelled or is shut down, the caller resumes at once with that error, the operation runs to the end on its thread, and its result is destroyed.
-- `Thread.Pool.shutdown()` fails every waiting caller with a shutdown error, including callers whose operation is still running, and queued operations never run. It then blocks until the running operations finish. Every later `run` fails with a shutdown error.
-- The throwing form of `Thread.Pool.run(timeout:_:)` keeps the two failures apart: pool failures are the `left` side of the thrown `Either`, and the operation's own error is the `right` side.
-- `Thread.Semaphore.run` blocks the calling thread until a permit is free. With a throwing body, only semaphore failures are thrown. The body's own error comes back inside the returned `Swift.Result`.
-- `Thread.Semaphore.Run.timeout(_:)` returns nil without running the body when no permit frees up in time.
-- `Thread.Semaphore.Run.cancellable(_:)` checks the token by polling, every 10 milliseconds unless `Thread.Semaphore.Run.Cancellable.poll(_:)` sets another interval, and never less than 1 millisecond. A token cancelled before a permit is acquired fails the run without running the body. A token cancelled while the body runs discards the body's result and the run fails as cancelled.
-- When a semaphore is shut down and a waiter's token is cancelled, the waiter fails with shutdown.
-- After `Thread.Semaphore.shutdown` new runs and threads still blocked waiting fail with shutdown, while runs that hold a permit finish normally. `Thread.Semaphore.Shutdown.wait()` shuts the semaphore down if it is still open, then blocks until no permit is held.
-- `Thread.Gate` opens once and stays open. Opening it again does nothing.
-- `Thread.Barrier` releases once, when `count` threads have arrived, and does not reset. Any arrival after that returns true at once. `Thread.Barrier.arrive(timeout:)` waits 5 seconds by default and returns false on timeout, and a thread that timed out still counts as arrived.
-- `Thread.Worker.stop()` only sets a flag. The body has to check `Thread.Worker.Token.shouldStop` and return by itself. Calling `Thread.Worker.join()` from the worker's own thread traps instead of deadlocking.
-- Each executor with a thread of its own starts it when it is created. `Thread.Executor.Cooperative` has no thread of its own and runs jobs only while some thread is inside `Thread.Executor.Cooperative.run()` or `Thread.Executor.Cooperative.run(until:)`.
-- `Thread.Executor` runs jobs one at a time in the order they were enqueued.
-- After `shutdown()` is called, an executor with its own thread still runs every job already queued, and jobs enqueued while it drains, before its thread exits. A job enqueued after the thread has exited stops the process with a precondition failure that names the executor.
-- `shutdown()` waits for the executor's thread to finish, except when called from that thread, where it detaches instead. Calling `shutdown()` again on any of these executors does nothing.
-- An executor with threads of its own ends them when its last reference goes, as `shutdown()` does but without waiting: `Thread.Executor`, `Thread.Executor.Polling` and `Thread.Executor.Completion` end their thread, and `Thread.Executor.Stealing` all its workers. A thread holds what it runs (its queue, and a polling or completion executor's source or kernel), never the executor, so dropping it is enough. A task that prefers the executor or an actor that runs on it keeps it alive, so no job is left on an executor that is gone. A `Thread.Executor.Sharded` is `Thread.Executor`s, so its threads end with it. A completion executor's kernel is closed once its thread has ended and the executor is gone.
-- `runtime` is `.running` until shutdown starts, `.draining` while queued jobs still run, and `.terminated` once the thread has exited. A sharded pool is `.running` while any shard is.
-- `Thread.Executor.Sharded` and `Thread.Executor.Stealing` default to four threads, or fewer when the machine has fewer logical CPUs.
-- `Thread.Executor.Sharded.next()` hands out the shards in turn. `Thread.Executor.Sharded.executor(at:)` wraps the index around the shard count.
-- `Thread.Executor`, `Thread.Executor.Cooperative`, `Thread.Executor.Main` (outside Apple platforms), `Thread.Executor.Polling` and `Thread.Executor.Completion` run their jobs by priority, in the five bands of `Executor.Job.Band`: the highest band first, in arrival order within a band. After 16 jobs in a row of one band while a lower band waits, one job of the next lower band runs, so a low job is not starved by a stream of high ones.
-- `Thread.Executor.Stealing` is a task executor only, so it can't back an actor. Each worker keeps one deque per band. A worker runs from its own highest band that holds a job, newest first, with the same fairness of 16. An idle worker picks another worker at random and steals the oldest job of that worker's highest band that holds a job.
-- Each deque of a `Thread.Executor.Stealing` worker holds 1024 jobs. A job enqueued from outside the pool, or for a full deque, waits in an unbounded queue, which every worker moves into its own deques before it takes a job.
-- `Thread.Executor.Polling` and `Thread.Executor.Completion` repeat one cycle: run all queued jobs by priority, wait on the kernel until the earliest wake of its timed jobs, then call `tick` with the events. Enqueuing a job wakes the wait, so `tick` can receive an empty batch. A wait failure is thrown from the closure passed to `tick`, and the loop continues. Returning `.halt` from `tick` ends the loop, and jobs are then handled as after `shutdown()`. Returning `.rest` from a `Thread.Executor.Polling` tick ends the polling only: the thread waits for jobs and runs them, `tick` is not called again, and `runtime` stays `.running` until `shutdown()` or the last reference goes.
-- `maxEventsPerPoll` caps the events one wait returns. `maxCompletionsPerPoll` only reserves buffer space, and one tick receives every completion that was drained.
-- With `override: .tracked` (`Thread.Executor.Override`), each job runs under a thread QoS override that matches its task priority. This applies on Apple platforms only, and has no effect elsewhere.
-- `Thread.Executor.Cooperative.run(until:)` checks its condition before each job. While the queue is empty it sleeps without checking, so the condition is seen again only after a job arrives or `stop()` is called. Calling it while it already runs, from inside a job it is running or from another thread, traps.
-- `Thread.Executor.Cooperative.stop()` makes the current run return before its next job and is forgotten by the next run. A `stop()` before any run has no effect. `Thread.Executor.Cooperative.shutdown()` is permanent: runs return at once, jobs still queued never run, and a job enqueued afterwards is abandoned and raises an assertion in debug builds.
-- On Apple platforms `Thread.Executor.Main.shared` hands every job to the main dispatch queue. Elsewhere it queues jobs like `Thread.Executor.Cooperative`, and they run only while a thread is inside `Thread.Executor.Main.run()` or `Thread.Executor.Main.run(until:)`.
-- Every executor except `Thread.Executor.Sharded` has `enqueue(_:after:tolerance:clock:)` and `enqueue(_:at:tolerance:clock:)`, and outside Apple platforms conforms to `SchedulingExecutor`, which the swift.org toolchains declare as SPI and Apple's SDK does not. A timed job never runs before its deadline, and runs at the latest at its deadline plus its tolerance once its thread is free; jobs whose windows overlap run in one wake. `timed` counts the timed jobs that ran and the wakes they ran in.
-- A timed job on `SuspendingClock` waits on the suspending clock; one on any other clock is converted to the continuous clock when it is enqueued, and a clock whose duration is not `Swift.Duration` traps. Each loop, and each worker of `Thread.Executor.Stealing`, keeps one schedule per clock and puts the earliest wake into its wait. From the loop's own thread a timed enqueue writes the schedule directly; from another thread it goes through a lock-free stack, and its node is the one allocation.
-- The suspending clock does not count the time the machine sleeps. A continuous deadline that passes while it sleeps runs when it wakes on `Thread.Executor.Polling` (a boot-time timer) and `Thread.Executor.Completion` (a boot-time timeout). The executors that wait on a condition variable cannot see that time: they are late by at most the time that was left in their wait.
-- On shutdown, a timed job that is not due yet runs at once, so no job is lost. On Apple platforms `Thread.Executor.Main` hands a timed job to the main dispatch queue at its deadline.
-- `Thread.Timeout.answer(within:on:expired:_:)` ends once, at the first of: the operation's answer, which it gives; its limit passing on the continuous clock; or the cancellation of the waiting task, both of which give nil. The operation runs as a task of its own, isolated as declared and preferring the executor given, and is never stopped or cancelled: when the limit or a cancellation ends the wait, the wait returns while the operation still runs, and what it gives after the end is dropped. Code that must not go on after the wait stops the operation itself. `expired` is called exactly once when the limit ends the wait, and never otherwise. A limit of no time or less ends the wait at once, calls `expired` and starts nothing. `pause(_:)` waits its limit, ends at once when its task is cancelled, and returns without suspending for no time.
-- A `Thread.Timeout.Timer` calls its function once when its time has passed on the continuous clock, unless `cancel()` comes first; exactly one of the two happens, and `cancel()` gives true only when it stopped the timer. Every timer is a timed job on one `Thread.Executor` with a thread of its own, so it fires however busy Swift's cooperative pool is, and it counts the time the machine sleeps. `Thread.Timeout` imports no Dispatch and is built on every platform.
-- `Thread.Timeout.Measure` says what measures the limit of `Thread.Timeout.pause(_:measured:)` and `Thread.Timeout.answer(within:measured:)`. `.continuous`, the default, is a `Thread.Timeout.Timer`, which a wait that ends early cancels. `.kernel` sleeps in the kernel on a thread of its own, so the limit also passes in a process that freezes or moves its own clocks, such as one with an interposed `mach_absolute_time`. It holds that thread for the whole limit, also when the wait ends early, so use it in such a process only. When no thread can be started, the limit passes at once.
-- `Thread.Timeout.answer(within:clock:on:expired:_:)` keeps the same ends with the limit on a clock of clock's `Clock.Nonsending` instead of the continuous clock: the limit passes when that clock reaches it, so with `Clock.Test` only when a test moves it there. The limit sleeps on an actor with a thread of its own, so it wakes however busy the cooperative pool is.
+Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence), from €1,000 a year.
 
-## Thread Event and Thread Completion
+## Install
 
-Three more products connect the event loops to `IO` from io. Each is built only with its trait on. `Thread Event` (trait `Event`) holds `Kernel.Event.Actor`, which runs on a `Thread.Executor.Polling` and gives readiness: the kernel says a descriptor can be read or written, and you make the syscall yourself. `Thread Event Stream` holds the streams of the package stream over a descriptor. `Thread Completion` (trait `Completion`) holds `Kernel.Completion.Actor`, which runs on a `Thread.Executor.Completion` and gives completion: the kernel performs the operation and reports its result. Neither is built on Windows. The tests build byte-level `IO` witnesses on both actors and on a blocking thread, and `Kernel.Completion.Fake`, which scripts the completions a submission receives; these helpers are part of the test target, not a product.
+- `.package(url: "https://github.com/rule-codes/thread", branch: "main")`
+- `.product(name: "Thread", package: "thread")`
+- `.product(name: "Thread Event", package: "thread")`
+- `.product(name: "Thread Event Stream", package: "thread")`
+- `.product(name: "Thread Completion", package: "thread")`
+- `.product(name: "Thread Lease", package: "thread")`
+- `.product(name: "Thread Factory", package: "thread")`
 
-### Laws
+## Products
 
-- Each actor's executor is the thread that polls the kernel. Isolated work on the actor, and on any actor or `IO` witness that adopts its `unownedExecutor`, runs on that thread without a hop, and holds up polling while it runs.
-- `shared()` of either actor creates one actor per process on first use and caches the outcome: if that first creation failed, every later call throws the same error.
-- Releasing either actor shuts its thread and its kernel source down.
-- `Kernel.Event.Actor.register(_:for:)` takes a descriptor, puts it in non-blocking mode and gives a `Kernel.Event.Registration` that owns it. The mode belongs to the open file, so a process that shares the file gets it too.
-- `Kernel.Event.Registration.perform(for:_:)` tries a call and gives its value. When the call gives nil, because it would block, it waits for an event and tries again. An event between the call and the wait is not lost, and any number of tasks may wait on one registration: an event wakes every task that waits for its interest, and an error or a hang-up wakes all. A cancelled task does not try the call.
-- `Kernel.Event.Registration.wait(for:)` waits for the next event of that interest, or an error or a hang-up, without a call. An event that came before the wait does not end it.
-- When the last reference to a registration goes, the loop's thread removes it from the kernel and then closes the descriptor, so its number is never used again while it is registered. `Kernel.Event.Registration.close(_:)` returns after that.
-- After `Kernel.Event.Actor.shutdown()` a registration still tries its calls, and fails with `.left(.shutdown)` where it would wait.
-- The first registration for writing gives the process a handler for `SIGPIPE` where it had the default one. A write whose reader is gone then fails with `writeClosed` and does not end the process.
-- `Kernel.Descriptor.Reader` and `Kernel.Descriptor.Writer` (`Thread Event Stream`) are the two halves of a stream over a descriptor of their own: a pipe, for example. They keep the laws of `Stream`. The writer's `finish` and its `close` look the same to the reader, as an end. epoll does not take a regular file, so a file is read at a position instead.
-- `Kernel.Event.Actor.wait(on:interest:)` registers the descriptor for that interest without a copy of it, waits for the next matching event and deregisters, also when the wait fails or is cancelled. It leaves no registration behind, so a descriptor that closes by itself is never waited on again under its old number. No registration duplicates a descriptor.
-- `Kernel.Event.Actor.wait(exit:)` returns once the process has exited, holding no thread: a pidfd on Linux, a kqueue holding the exit on Apple platforms. A process that has exited already returns at once. It does not take the exit status; wait for the process after it.
-- Cancelling a `Kernel.Event.Actor` wait fails it with `.left(.cancelled)` and removes only that waiter; other waiters on the same interest keep waiting. If arming fails, the waiter is removed before the error is thrown.
-- `Kernel.Event.Actor.shutdown()` ends every pending wait with `.left(.shutdown)`. After shutdown, `register(_:for:)` fails with `.left(.shutdown)`. `shutdown()` may be called any number of times. The actor's thread stops polling after shutdown and lives on to answer these calls until the actor is gone.
-- A `Kernel.Event.Actor` poll error of `EINTR` or `EAGAIN` retries, `ENOMEM` yields the thread and then retries, and any other error shuts the actor down as `shutdown()` does.
-- A source that does not support the platform reports `platform(.ENOTSUP)`. `EPIPE` on read or write becomes `readClosed` or `writeClosed`.
-- Every `Kernel.Completion.Actor` submission, including the cancel submissions the actor sends itself, gets a fresh token; tokens start at 1 and increase.
-- When the task submitting to `Kernel.Completion.Actor` is cancelled, the actor marks the operation cancelled and submits `.cancel(target:)` for it. The call returns only when the kernel has completed the operation itself, so the kernel no longer touches its memory. If that completion is a success, its result goes through `mapEvent` as usual; if it is an error, the call throws `.cancelled`.
-- `Kernel.Completion.Actor.shutdown()` cancels every operation and series in flight; their calls throw `.shutdown` once the kernel has completed them, and every later call throws it at once. A series can still be given up. The actor's thread lives on until the actor is gone.
-- A `Kernel.Lease` owns its buffer. `shutdown()` of `Kernel.Completion.Actor` or `Kernel.Event.Actor` does not wait for a lease that is out: the lease stays usable, and its buffer is freed when it is dropped. After shutdown, `lease(minimum:)` throws `.shutdown`. An actor freed without `shutdown()`, and a pool that a second `pool(count:size:)` replaces, free their idle buffers by themselves.
-- `start(_:on:group:flags:)` (Linux) starts a multishot series, and `next(_:)` gives its completions in order; any number of tasks may wait. `abandon(_:)` gives a series up: it closes what the series accepted, gives its buffers back, and returns when the kernel has ended it. `release(_:)` does the same without waiting, so a `deinit` can call it.
-- When the submission queue is full, the actor hands it to the kernel and submits again. If the kernel rejects a submission, the call throws `.kernel` with the kernel's error.
-- A completion whose token `Kernel.Completion.Actor` does not hold is dropped. A poll error is ignored and polling continues.
-- A `Kernel.Completion.Entry` must be resolved exactly once, with `resolve(with:)` or `cancel()`. Dropping it unresolved resumes its waiter with no event and then stops the process with a precondition failure.
-- In the tests, `IO.default()` picks completions on Linux when io_uring is supported and the shared completion actor starts, otherwise events when the shared event actor starts, otherwise `IO.blocking()`.
-- The tests' witnesses map `EPIPE` and closed read or write sides to `Basic.Error.brokenPipe`, an invalid descriptor to `EBADF`, and a completion kernel error to `EIO`.
-- `IO.blocking()` does nothing on `ready`, and none of the witnesses' runners do anything on `shutdown`.
+- `Thread` (library)
+- `Thread Event` (library)
+- `Thread Event Stream` (library)
+- `Thread Completion` (library)
+- `Thread Lease` (library)
+- `Thread Factory` (library)
+
+## Traits
+
+- `Lease`
+- `Event`
+- `Completion`
+
+## Platforms
+
+- macOS 27
+- iOS 27
+- tvOS 27
+- watchOS 27
+- visionOS 27
+
+## Interface
+
+### Thread
+
+- `Thread` (enum)
+- `Thread.Actor` (class)
+- `Thread.Actor.Error` (enum)
+- `Thread.Barrier` (class)
+- `Thread.Executor` (class)
+- `Thread.Executor.Completion` (class)
+- `Thread.Executor.Completion.Outcome` (enum)
+- `Thread.Executor.Cooperative` (class)
+- `Thread.Executor.Main` (class)
+- `Thread.Executor.Mode` (enum)
+- `Thread.Executor.Override` (enum)
+- `Thread.Executor.Polling` (class)
+- `Thread.Executor.Polling.Outcome` (enum)
+- `Thread.Executor.Sharded` (class)
+- `Thread.Executor.Sharded.Options` (struct)
+- `Thread.Executor.Stealing` (class)
+- `Thread.Executor.Stealing.Options` (struct)
+- `Thread.Executor.Timed` (enum)
+- `Thread.Executor.Timed.Count` (class)
+- `Thread.Executor.Wait` (enum)
+- `Thread.Executor.Wait.Condvar` (class)
+- `Thread.Executor.Wait.Condvar.Wake` (enum)
+- `Thread.Executor.Wait.Event` (enum)
+- `Thread.Executor.Wait.Event.Source` (struct)
+- `Thread.Gate` (class)
+- `Thread.Pool` (struct)
+- `Thread.Pool.Error` (enum)
+- `Thread.Pool.Options` (struct)
+- `Thread.Semaphore` (class)
+- `Thread.Semaphore.Cancellation` (struct)
+- `Thread.Semaphore.Error` (enum)
+- `Thread.Semaphore.Metrics` (struct)
+- `Thread.Semaphore.Run` (struct)
+- `Thread.Semaphore.Run.Cancellable` (struct)
+- `Thread.Semaphore.Run.Timeout` (struct)
+- `Thread.Semaphore.Shutdown` (struct)
+- `Thread.Timeout` (enum)
+- `Thread.Timeout.Measure` (enum)
+- `Thread.Timeout.Timer` (class)
+- `Thread.Watch` (class)
+- `Thread.Worker` (struct)
+- `Thread.Worker.Token` (class)
+
+### Thread_Completion
+
+- `POSIX.Kernel.Completion.Actor` (class)
+- `POSIX.Kernel.Completion.Actor.Series` (class)
+- `POSIX.Kernel.Completion.Entry` (struct)
+- `POSIX.Kernel.Completion.Failure` (enum)
+
+### Thread_Event
+
+- `POSIX.Kernel.Event.Actor` (class)
+- `POSIX.Kernel.Event.Actor.Registration` (struct)
+- `POSIX.Kernel.Event.Error` (enum)
+- `POSIX.Kernel.Event.Failure` (typealias)
+- `POSIX.Kernel.Event.Registration` (class)
+
+### Thread_Event_Stream
+
+- `ISO.9945.Kernel.Descriptor.Reader` (struct)
+- `ISO.9945.Kernel.Descriptor.Writer` (struct)
+
+### Thread_Factory
+
+- `Thread.Executor.Factory` (enum)
+
+### Thread_Lease
+
+- `POSIX.Kernel.Lease` (struct)
+- `POSIX.Kernel.Lease.Error` (enum)
