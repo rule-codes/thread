@@ -233,7 +233,6 @@ let package = Package(
                 .product(name: "Async Semaphore", package: "async"),
                 .product(name: "Clock Concurrency", package: "clock"),
                 .product(name: "Either", package: "either"),
-                .product(name: "Kernel", package: "kernel"),
                 .product(name: "Kernel Completion", package: "kernel"),
                 .product(name: "Kernel Event", package: "kernel"),
                 .product(name: "Kernel Thread", package: "kernel"),
