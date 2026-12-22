@@ -60,10 +60,15 @@ extension Thread.Executor.Sharded {
 extension Thread.Executor.Sharded {
 
     public var runtime: Executor.Runtime {
-        let states = executors.map(\.runtime)
-        if states.contains(.running) { return .running }
-        if states.contains(.draining) { return .draining }
-        return .terminated
+        var draining = false
+        for executor in executors {
+            switch executor.runtime {
+            case .running: return .running
+            case .draining: draining = true
+            case .terminated: continue
+            }
+        }
+        return draining ? .draining : .terminated
     }
 
     public var affinities: [Executor.Affinity] {

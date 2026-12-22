@@ -10,6 +10,7 @@
         public final class Completion: SerialExecutor, TaskExecutor, @unchecked Sendable {
             public let hops = Executor::Executor.Hop.Count()
 
+            @usableFromInline
             let loop: Loop
             private var threadHandle: Kernel.Thread.Handle?
             // SAFETY: guards only threadHandle, which shutdown takes from any thread; no enqueue takes it.
@@ -126,6 +127,7 @@
     extension Thread.Executor.Completion {
 
         // swift-format-ignore: NeverForceUnwrap
+        @inlinable
         public var kernel: Kernel.Completion {
             _read { yield loop.kernel! }
             _modify { yield &loop.kernel! }
