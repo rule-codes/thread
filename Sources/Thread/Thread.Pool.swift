@@ -5,7 +5,7 @@ internal import Ownership
 
 extension Thread {
 
-    @frozen public struct Pool: Sendable {
+    @frozen public struct Pool {
         let executors: Thread.Executor.Sharded
         let lifecycle: Thread.Pool.Lifecycle
 
