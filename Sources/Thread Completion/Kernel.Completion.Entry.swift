@@ -66,9 +66,6 @@
                 unsafe _continuation = nil
             }
         }
-    #endif
-#endif
 
-#if (!os(Windows))
-    extension Kernel.Completion.Entry: Swift.Sendable {}
+    #endif
 #endif

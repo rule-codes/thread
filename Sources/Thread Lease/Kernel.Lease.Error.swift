@@ -19,9 +19,6 @@
                 case kernel(Kernel.Completion.Error)
             }
         }
-    #endif
-#endif
 
-#if (!os(Windows))
-    extension Kernel.Lease.Error: Swift.Hashable {}
+    #endif
 #endif
