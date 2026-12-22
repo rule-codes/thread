@@ -166,7 +166,7 @@ extension Thread.Pool.Lifecycle {
                     _ = withdraw(&state, id)
                     expired.append(delivery.continuation)
                 } else {
-                    next = next.map { min($0, deadline) } ?? deadline
+                    next = min(next ?? deadline, deadline)
                 }
             }
             if let next {
