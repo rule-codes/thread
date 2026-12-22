@@ -77,7 +77,6 @@ let package = Package(
             traits: ["Generational", "Memory"]
         ),
         .package(url: "https://github.com/rule-codes/linux-kernel", branch: "main"),
-        .package(url: "https://github.com/rule-codes/apple-darwin", branch: "main"),
         .package(url: "https://github.com/rule-codes/span", branch: "main", traits: ["Byte"]),
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
         .package(url: "https://github.com/rule-codes/stream", branch: "main"),
@@ -208,21 +207,6 @@ let package = Package(
                     name: "Linux Kernel",
                     package: "linux-kernel",
                     condition: .when(platforms: [.linux])
-                ),
-                .product(
-                    name: "Linux Kernel Memory Standard",
-                    package: "linux-kernel",
-                    condition: .when(platforms: [.linux])
-                ),
-                .product(
-                    name: "Apple Darwin",
-                    package: "apple-darwin",
-                    condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS])
-                ),
-                .product(
-                    name: "Apple Darwin Memory",
-                    package: "apple-darwin",
-                    condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS])
                 ),
             ]
         ),
