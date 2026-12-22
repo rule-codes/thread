@@ -4,7 +4,7 @@ public import Kernel_Thread
 
 extension Thread.Pool {
 
-    @frozen public struct Options: Sendable {
+    @frozen public struct Options {
 
         public var workers: Kernel.Thread.Count?
 

@@ -20,14 +20,6 @@ extension Thread.Executor.Wait.Condvar {
         try sync.synchronize(body)
     }
 
-    public func wait() {
-        sync.wait()
-    }
-
-    public func wait(timeout: Swift.Duration) -> Bool {
-        sync.wait(timeout: timeout)
-    }
-
     public func wait(until deadline: Clock.Continuous.Deadline) -> Bool {
         sync.wait(until: deadline)
     }

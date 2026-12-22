@@ -2,7 +2,7 @@ public import Kernel_Thread
 
 extension Thread.Executor.Stealing {
 
-    @frozen public struct Options: Sendable {
+    @frozen public struct Options {
 
         public var count: Kernel.Thread.Count
 
@@ -17,3 +17,6 @@ extension Thread.Executor.Stealing {
         }
     }
 }
+
+extension Thread.Executor.Stealing.Options: Swift.Equatable {}
+extension Thread.Executor.Stealing.Options: Swift.Hashable {}

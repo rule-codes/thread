@@ -92,25 +92,33 @@ extension Thread.Executor.Donated {
         defer { Thread.Executor.Current.slot.value = previous }
 
         while !closed.load(ordering: .sequentiallyConsistent) {
-            let isDraining = draining.load(ordering: .sequentiallyConsistent)
+            if draining.load(ordering: .sequentiallyConsistent) { return drain(as: owner) }
             #if os(Windows)
-                if !isDraining, let message = inbox.message, message.pump() {
+                if let message = inbox.message, message.pump() {
                     stopped.store(true, ordering: .sequentiallyConsistent)
                 }
             #endif
-            if !isDraining {
-                if stopped.load(ordering: .sequentiallyConsistent) || condition() { return }
-            }
+            if stopped.load(ordering: .sequentiallyConsistent) || condition() { return }
             if let job = next() {
                 unsafe job.runSynchronously(on: owner.asUnownedSerialExecutor())
                 continue
             }
-            if isDraining {
-                if flush() { continue }
-                if inbox.close() { closed.store(true, ordering: .sequentiallyConsistent) }
+            inbox.sleep(until: schedules.withLock { $0.wake }, unless: { isHalted })
+        }
+    }
+
+    private func drain(as owner: some SerialExecutor) {
+        let previous = Thread.Executor.Current.slot.value
+        Thread.Executor.Current.slot.value = owner
+        defer { Thread.Executor.Current.slot.value = previous }
+
+        while !closed.load(ordering: .sequentiallyConsistent) {
+            if let job = next() {
+                unsafe job.runSynchronously(on: owner.asUnownedSerialExecutor())
                 continue
             }
-            inbox.sleep(until: schedules.withLock { $0.wake }, unless: { isHalted })
+            if flush() { continue }
+            if inbox.close() { closed.store(true, ordering: .sequentiallyConsistent) }
         }
     }
 
@@ -164,7 +172,7 @@ extension Thread.Executor.Donated {
             ordering: .sequentiallyConsistent
         ).exchanged
         guard entered else { return }
-        loop(until: { false }, as: owner)
+        drain(as: owner)
         running.store(false, ordering: .sequentiallyConsistent)
     }
 }

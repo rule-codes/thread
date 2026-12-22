@@ -69,7 +69,7 @@ extension Thread.Executor.Stealing {
                     "Thread.Executor.Stealing.enqueue(_:) after shutdown() closed its inbox: the job cannot run on the executor's threads"
                 )
             }
-            run(job)
+            crew.run(job)
         }
     }
 
@@ -114,10 +114,6 @@ extension Thread.Executor.Stealing {
 
     public func asUnownedTaskExecutor() -> UnownedTaskExecutor {
         unsafe UnownedTaskExecutor(ordinary: self)
-    }
-
-    func run(_ job: UnownedJob) {
-        crew.run(job)
     }
 }
 

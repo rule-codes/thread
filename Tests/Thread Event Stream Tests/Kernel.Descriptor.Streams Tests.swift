@@ -89,6 +89,20 @@
                 }
 
                 @Test
+                func `a write to a pipe that nobody reads fails instead of ending the process`() async throws {
+                    let events = try Kernel.Event.Actor.shared()
+                    let pipe = try Kernel.Pipe.pipe()
+                    let ends = pipe.underlying
+                    let reader = try await Kernel.Descriptor.Reader(ends.first, on: events)
+                    var writer = try await Kernel.Descriptor.Writer(ends.second, on: events)
+                    await reader.close()
+                    await #expect(throws: Kernel.Event.Failure.right(.writeClosed)) {
+                        try await writer.write([Byte(bitPattern: 1)].span)
+                    }
+                    await writer.close()
+                }
+
+                @Test
                 func `a descriptor is closed when close returns`() async throws {
                     let events = try Kernel.Event.Actor.shared()
                     for _ in 0..<500 {

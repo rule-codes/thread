@@ -2,7 +2,7 @@
 
     extension Thread.Executor.Completion {
 
-        @frozen public enum Outcome: Sendable {
+        @frozen public enum Outcome {
 
             case `continue`
 

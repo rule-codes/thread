@@ -44,7 +44,11 @@
                     armed = continuous
                 } catch {
                     armed = nil
-                    return .at(min(continuous ?? Clock.Continuous.now, suspending ?? Clock.Continuous.now))
+                    switch (continuous, suspending) {
+                    case (let one?, let other?): return .at(min(one, other))
+                    case (let one?, nil), (nil, let one?): return .at(min(one, Clock.Continuous.now))
+                    case (nil, nil): return .at(Clock.Continuous.now)
+                    }
                 }
             }
             return suspending.map { .at($0) }

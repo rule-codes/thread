@@ -116,17 +116,16 @@
                     preconditionFailure("Kernel completion storage is non-nil while the run loop is active")
                 }
                 eventBuffer.removeAll(keepingCapacity: true)
+                func collect(_ event: Kernel.Completion.Event) {
+                    eventBuffer.append(event)
+                }
                 let waitError: Kernel.Completion.Error?
                 do throws(Kernel.Completion.Error) {
                     if inbox.park() && timed.park() {
-                        _ = try k.wait(until: schedules.wake) { event in
-                            eventBuffer.append(event)
-                        }
+                        _ = try k.wait(until: schedules.wake, collect)
                     } else {
                         _ = try k.flush()
-                        k.drain { event in
-                            eventBuffer.append(event)
-                        }
+                        k.drain(collect)
                     }
                     waitError = nil
                 } catch {

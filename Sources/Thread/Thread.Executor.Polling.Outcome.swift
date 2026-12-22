@@ -2,7 +2,7 @@
 
     extension Thread.Executor.Polling {
 
-        @frozen public enum Outcome: Sendable {
+        @frozen public enum Outcome {
 
             case `continue`
 

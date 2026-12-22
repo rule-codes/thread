@@ -29,13 +29,15 @@ extension Thread.Executor.Timed.Instant {
         return max(tolerance, .zero)
     }
 
-    var delay: Swift.Duration {
-        switch self {
-        case .continuous(let instant):
-            max(instant.offset - Clock.Continuous.now.offset, .zero)
+    #if os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
+        var delay: Swift.Duration {
+            switch self {
+            case .continuous(let instant):
+                max(instant.offset - Clock.Continuous.now.offset, .zero)
 
-        case .suspending(let instant):
-            max(instant.offset - Clock.Suspending.now.offset, .zero)
+            case .suspending(let instant):
+                max(instant.offset - Clock.Suspending.now.offset, .zero)
+            }
         }
-    }
+    #endif
 }

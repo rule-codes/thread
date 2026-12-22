@@ -6,7 +6,7 @@ internal import Ownership
 
 extension Thread {
 
-    @frozen public struct Pool: Sendable {
+    @frozen public struct Pool {
         let executors: Thread.Executor.Sharded
         let admission: Async.Semaphore
         let lifecycle: Thread.Pool.Lifecycle
@@ -74,9 +74,7 @@ extension Thread.Pool {
                         do throws(Async.Semaphore.Error) {
                             try await admission.wait()
                         } catch {
-                            lifecycle.resolve(id)?.resume(
-                                returning: Thread.Pool.Error(from: error)
-                            )
+                            lifecycle.resolve(id)?.resume(returning: .shutdown)
                             lifecycle.release()
                             return
                         }
@@ -166,9 +164,7 @@ extension Thread.Pool {
                         do throws(Async.Semaphore.Error) {
                             try await admission.wait()
                         } catch {
-                            lifecycle.resolve(id)?.resume(
-                                returning: Thread.Pool.Error(from: error)
-                            )
+                            lifecycle.resolve(id)?.resume(returning: .shutdown)
                             lifecycle.release()
                             return
                         }

@@ -1,7 +1,7 @@
 import Kernel_Thread
 
 extension Thread.Timeout {
-    @frozen public enum Measure: Sendable, Equatable {
+    @frozen public enum Measure: Equatable {
         case continuous
         case kernel
     }

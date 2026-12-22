@@ -220,6 +220,7 @@ let package = Package(
             name: "Thread Tests",
             dependencies: [
                 .target(name: "Thread"),
+                .target(name: "Thread Factory"),
                 .product(name: "Async Semaphore", package: "async"),
                 .product(name: "Clock Concurrency", package: "clock"),
                 .product(name: "Either", package: "either"),

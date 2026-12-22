@@ -2,7 +2,7 @@ public import Kernel_Thread
 
 extension Thread.Executor.Sharded {
 
-    @frozen public struct Options: Sendable {
+    @frozen public struct Options {
 
         public var count: Kernel.Thread.Count
 
@@ -27,3 +27,6 @@ extension Thread.Executor.Sharded.Options {
 
     private static let defaultCount: Kernel.Thread.Count = 4
 }
+
+extension Thread.Executor.Sharded.Options: Swift.Equatable {}
+extension Thread.Executor.Sharded.Options: Swift.Hashable {}

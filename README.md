@@ -74,8 +74,6 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 - `Thread.Timeout.Measure` (enum)
 - `Thread.Timeout.Timer` (class)
 - `Thread.Watch` (class)
-- `Thread.Worker` (struct)
-- `Thread.Worker.Token` (class)
 
 ### Thread_Completion
 

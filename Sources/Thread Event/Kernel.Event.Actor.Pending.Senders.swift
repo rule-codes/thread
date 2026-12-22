@@ -53,22 +53,22 @@
                 for interest: Kernel.Event.Interest
             ) {
                 if interest.contains(.read) {
-                    if let index = read.firstIndex(where: { $0 === sender }) {
-                        read.remove(at: index).take()?.finish()
-                    }
+                    Self.finish(sender, in: &read)
                 } else if interest.contains(.write) {
-                    if let index = write.firstIndex(where: { $0 === sender }) {
-                        write.remove(at: index).take()?.finish()
-                    }
+                    Self.finish(sender, in: &write)
                 } else if !interest.isDisjoint(with: Self.changes) {
-                    if let index = changed.firstIndex(where: { $0 === sender }) {
-                        changed.remove(at: index).take()?.finish()
-                    }
+                    Self.finish(sender, in: &changed)
                 } else {
-                    if let index = priority.firstIndex(where: { $0 === sender }) {
-                        priority.remove(at: index).take()?.finish()
-                    }
+                    Self.finish(sender, in: &priority)
                 }
+            }
+
+            private static func finish(
+                _ sender: Ownership.Slot<Sender>,
+                in senders: inout [Ownership.Slot<Sender>]
+            ) {
+                guard let index = senders.firstIndex(where: { $0 === sender }) else { return }
+                senders.remove(at: index).take()?.finish()
             }
         }
 

@@ -273,6 +273,33 @@ extension Thread.Pool.Test.`Edge Case` {
     }
 
     @Test
+    func `cancellation abandons the delivery of a throwing run`() async {
+        let pool = Thread.Pool(.init(workers: .init(1)))
+        let started = Thread.Gate()
+        let release = Thread.Gate()
+
+        let request = Task { () -> Bool in
+            do throws(Either<Thread.Pool.Error, Thread.Pool.Test.Failure>) {
+                _ = try await pool.run { () throws(Thread.Pool.Test.Failure) -> Int in
+                    started.open()
+                    release.wait()
+                    return 1
+                }
+                return false
+            } catch {
+                guard case .left(.cancelled) = error else { return false }
+                return true
+            }
+        }
+        #expect(await started.opened(within: .seconds(5)))
+        request.cancel()
+
+        #expect(await request.value)
+        release.open()
+        pool.shutdown()
+    }
+
+    @Test
     func `cancellation rejects queued work and releases its reservation`() async {
         let pool = Thread.Pool(
             .init(workers: .init(1), admitted: .init(UInt(1)), queued: .init(UInt(1)))
