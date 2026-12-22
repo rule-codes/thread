@@ -12,7 +12,7 @@ extension Thread.Executor.Stealing {
             count: Kernel.Thread.Count? = nil,
             override: Thread.Executor.Override = .ignored
         ) {
-            self.count = count ?? .available
+            self.count = count ?? Self.available
             self.override = override
         }
     }
@@ -20,3 +20,8 @@ extension Thread.Executor.Stealing {
 
 extension Thread.Executor.Stealing.Options: Swift.Equatable {}
 extension Thread.Executor.Stealing.Options: Swift.Hashable {}
+
+extension Thread.Executor.Stealing.Options {
+
+    private static let available: Kernel.Thread.Count = .available
+}

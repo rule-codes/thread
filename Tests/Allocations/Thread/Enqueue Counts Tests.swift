@@ -12,6 +12,18 @@
         let wait = Thread.Executor.Wait.Condvar()
     }
 
+    #if os(Linux)
+        private final class Captured: TaskExecutor {
+            // SAFETY: enqueue is synchronous and may run on any thread, so no actor can hold the jobs.
+            let jobs = Mutex<[UnownedJob]>([])
+
+            func enqueue(_ job: consuming ExecutorJob) {
+                let job = UnownedJob(job)
+                jobs.withLock { $0.append(job) }
+            }
+        }
+    #endif
+
     extension Allocations {
         // SAFETY: the counted suite is serialized; the job is allocated once, zeroed, and never freed or run.
         nonisolated(unsafe) static let queued: UnownedJob = {
@@ -111,9 +123,16 @@
 
         #if os(Linux)
             @Test
-            func `Main.enqueue pushes the job into its inbox without an allocation`() {
+            func `Main.enqueue and the shutdown that runs its jobs allocate nothing`() {
+                let captured = Captured()
+                _ = Task(executorPreference: captured) {}
+                _ = Task(executorPreference: captured) {}
+                var jobs = captured.jobs.withLock { $0 }
                 Self.record("Thread.Executor.Main.enqueue(_:)", expected: 0) {
-                    Thread.Executor.Main.shared.enqueue(ExecutorJob(Self.queued))
+                    Thread.Executor.Main.shared.enqueue(ExecutorJob(jobs.removeLast()))
+                }
+                Self.record("Thread.Executor.Main.shutdown()", expected: 0) {
+                    Thread.Executor.Main.shared.shutdown()
                 }
             }
         #endif

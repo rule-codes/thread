@@ -2,7 +2,7 @@
 
     import CPU
     import Executor
-    import Kernel_Completion
+    public import Kernel_Completion
     import Kernel_Event
     import Kernel_Thread
     import Stack_Atomic
@@ -10,9 +10,11 @@
     extension Thread.Executor.Completion {
 
         @safe
+        @usableFromInline
         final class Loop {
 
             let inbox: Executor.Job.Inbox
+            @usableFromInline
             var kernel: Kernel.Completion?
             let kernelWakeup: Kernel.Wakeup.Channel
             let shutdown: CPU.Atomic.Flag
