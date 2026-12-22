@@ -1,4 +1,3 @@
-import Async_Semaphore
 import Clock_Concurrency
 import Either
 import Kernel_Test_Support
@@ -510,7 +509,7 @@ extension Thread.Pool.Test.Admission {
         in pool: Thread.Pool
     ) async {
         for _ in 0..<500 {
-            if pool.admission.metrics.waiters == 1 {
+            if pool.lifecycle.waiting == 1 {
                 return
             }
             let interval = Task { try await Task.sleep(for: .milliseconds(10)) }
@@ -543,6 +542,48 @@ extension Thread.Pool.Test.`Edge Case` {
         }
         #expect(failure == .timeout)
         release.open()
+        pool.shutdown()
+    }
+}
+
+extension Thread.Pool.Test.`Edge Case` {
+
+    @Test
+    func `an earlier deadline fires while a later one is waited for`() async {
+        let pool = Thread.Pool(
+            .init(workers: .init(2), admitted: .init(UInt(2)), queued: .init(UInt(0)))
+        )
+        let started = Thread.Gate()
+        let release = Thread.Gate()
+
+        let later = Task { () -> Int? in
+            do throws(Thread.Pool.Error) {
+                return try await pool.run(timeout: .seconds(3600)) {
+                    started.open()
+                    release.wait()
+                    return 1
+                }
+            } catch {
+                Issue.record("Later operation failed: \(error)")
+                return nil
+            }
+        }
+        #expect(await started.opened(within: .seconds(5)))
+
+        let failure: Thread.Pool.Error?
+        do throws(Thread.Pool.Error) {
+            _ = try await pool.run(timeout: .milliseconds(100)) {
+                release.wait()
+                return 2
+            }
+            failure = nil
+        } catch {
+            failure = error
+        }
+        #expect(failure == .timeout)
+
+        release.open()
+        #expect(await later.value == 1)
         pool.shutdown()
     }
 }

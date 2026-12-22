@@ -51,7 +51,7 @@ let package = Package(
         .package(
             url: "https://github.com/rule-codes/async",
             branch: "main",
-            traits: ["Deque", "Semaphore"]
+            traits: ["Deque"]
         ),
         .package(
             url: "https://github.com/rule-codes/cardinal",
@@ -87,7 +87,6 @@ let package = Package(
         .target(
             name: "Thread",
             dependencies: [
-                .product(name: "Async Semaphore", package: "async"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Clock Concurrency", package: "clock"),
                 .product(name: "CPU", package: "cpu"),
@@ -221,7 +220,6 @@ let package = Package(
             dependencies: [
                 .target(name: "Thread"),
                 .target(name: "Thread Factory"),
-                .product(name: "Async Semaphore", package: "async"),
                 .product(name: "Clock Concurrency", package: "clock"),
                 .product(name: "Either", package: "either"),
                 .product(name: "Kernel Completion", package: "kernel"),
