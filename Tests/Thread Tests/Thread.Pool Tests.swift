@@ -159,8 +159,14 @@ extension Thread.Pool.Test.`Edge Case` {
 
     @Test
     func `timeout uses the total budget including admission`() async {
+        let clock = Clock.Test()
         let pool = Thread.Pool(
-            .init(workers: .init(1), admitted: .init(UInt(1)), queued: .init(UInt(1)))
+            .init(
+                workers: .init(1),
+                admitted: .init(UInt(1)),
+                queued: .init(UInt(1)),
+                clock: Clock.`Any`(clock)
+            )
         )
         let firstStarted = Thread.Gate()
         let firstRelease = Thread.Gate()
@@ -196,14 +202,12 @@ extension Thread.Pool.Test.`Edge Case` {
             }
         }
         await Thread.Pool.Test.Admission.wait(in: pool)
-        let deadline = Task { try await Task.sleep(for: .milliseconds(300)) }
-        if case .failure = await deadline.result {
-            Issue.record("Deadline observation was cancelled")
-        }
+        await clock.advance(by: .milliseconds(300))
         firstRelease.open()
         #expect(await secondStarted.opened(within: .seconds(5)))
 
-        #expect(await secondFinished.opened(within: .milliseconds(400)))
+        await clock.advance(by: .milliseconds(300))
+        #expect(await secondFinished.opened(within: .seconds(5)))
         #expect(await second.value == .timeout)
         secondRelease.open()
         let value = await first.value
@@ -213,8 +217,14 @@ extension Thread.Pool.Test.`Edge Case` {
 
     @Test
     func `timeout rejects queued work and releases its reservation`() async {
+        let clock = Clock.Test()
         let pool = Thread.Pool(
-            .init(workers: .init(1), admitted: .init(UInt(1)), queued: .init(UInt(1)))
+            .init(
+                workers: .init(1),
+                admitted: .init(UInt(1)),
+                queued: .init(UInt(1)),
+                clock: Clock.`Any`(clock)
+            )
         )
         let firstStarted = Thread.Gate()
         let firstRelease = Thread.Gate()
@@ -249,7 +259,8 @@ extension Thread.Pool.Test.`Edge Case` {
         }
         await Thread.Pool.Test.Admission.wait(in: pool)
 
-        #expect(await secondFinished.opened(within: .milliseconds(500)))
+        await clock.advance(by: .milliseconds(100))
+        #expect(await secondFinished.opened(within: .seconds(5)))
         #expect(await second.value == .timeout)
         #expect(!secondStarted.isOpen)
 
