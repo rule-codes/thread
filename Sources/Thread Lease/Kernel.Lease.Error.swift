@@ -20,5 +20,6 @@
             }
         }
 
+        extension Kernel.Lease.Error: Swift.Hashable {}
     #endif
 #endif

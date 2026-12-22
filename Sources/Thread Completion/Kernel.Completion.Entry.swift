@@ -67,5 +67,6 @@
             }
         }
 
+        extension Kernel.Completion.Entry: Swift.Sendable {}
     #endif
 #endif

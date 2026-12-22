@@ -10,6 +10,7 @@
             }
         }
 
-
+        extension Kernel.Event.Actor.Registration: Swift.Equatable {}
+        extension Kernel.Event.Actor.Registration: Swift.Hashable {}
     #endif
 #endif

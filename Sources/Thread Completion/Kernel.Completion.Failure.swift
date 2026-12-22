@@ -34,6 +34,6 @@
             }
         }
 
-
+        extension Kernel.Completion.Failure: Swift.Hashable {}
     #endif
 #endif
