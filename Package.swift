@@ -145,16 +145,6 @@ let package = Package(
                 .product(name: "Memory", package: "memory"),
                 .product(name: "Ownership", package: "ownership"),
                 .product(name: "Either", package: "either"),
-                .product(
-                    name: "Linux Kernel",
-                    package: "linux-kernel",
-                    condition: .when(platforms: [.linux])
-                ),
-                .product(
-                    name: "Apple Darwin Kernel Event",
-                    package: "apple-darwin",
-                    condition: .when(platforms: [.macOS, .iOS, .tvOS, .watchOS, .visionOS])
-                ),
             ]
         ),
         .target(
@@ -162,7 +152,6 @@ let package = Package(
             dependencies: [
                 .target(name: "Thread Event"),
                 .product(name: "Byte", package: "byte"),
-                .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Kernel", package: "kernel"),
                 .product(name: "Kernel Event", package: "kernel"),
                 .product(name: "Stream", package: "stream"),
@@ -195,11 +184,6 @@ let package = Package(
                 .product(name: "Dictionary", package: "dictionary"),
                 .product(name: "Hash Table Indexed", package: "hash-table"),
                 .product(name: "Storage", package: "storage"),
-                .product(
-                    name: "Linux Kernel",
-                    package: "linux-kernel",
-                    condition: .when(platforms: [.linux])
-                ),
             ]
         ),
         .testTarget(
@@ -212,13 +196,10 @@ let package = Package(
                 .product(name: "Kernel Completion", package: "kernel"),
                 .product(name: "Kernel Event", package: "kernel"),
                 .product(name: "Kernel Thread", package: "kernel"),
-                .product(name: "IO Test Support", package: "io"),
                 .product(name: "Async Channel", package: "async"),
                 .product(name: "Synchronizer", package: "synchronizer"),
                 .product(name: "Buffer", package: "buffer"),
-                .product(name: "Buffer Test Support", package: "buffer"),
                 .product(name: "Memory", package: "memory"),
-                .product(name: "Memory Test Support", package: "memory"),
                 .product(name: "Ownership", package: "ownership"),
                 .product(name: "Span", package: "span"),
                 .product(name: "Benchmark", package: "benchmark"),
