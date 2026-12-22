@@ -68,3 +68,7 @@
         }
     #endif
 #endif
+
+#if (!os(Windows))
+    extension Kernel.Completion.Entry: Swift.Sendable {}
+#endif

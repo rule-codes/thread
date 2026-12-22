@@ -36,3 +36,7 @@
 
     #endif
 #endif
+
+#if (!os(Windows))
+    extension Kernel.Completion.Failure: Swift.Hashable {}
+#endif

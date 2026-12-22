@@ -4,7 +4,7 @@
 
         extension Kernel.Lease {
 
-            public enum Error: Swift.Error, Sendable, Equatable {
+            public enum Error: Swift.Error, Equatable {
 
                 case absent
 
@@ -20,4 +20,8 @@
             }
         }
     #endif
+#endif
+
+#if (!os(Windows))
+    extension Kernel.Lease.Error: Swift.Hashable {}
 #endif

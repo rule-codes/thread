@@ -12,3 +12,10 @@
 
     #endif
 #endif
+
+#if (!os(Windows))
+    extension Kernel.Event.Actor.Registration: Swift.Equatable {}
+#endif
+#if (!os(Windows))
+    extension Kernel.Event.Actor.Registration: Swift.Hashable {}
+#endif
