@@ -10,7 +10,6 @@
         @_spi(Syscall) import Kernel_Completion
         import Thread_Event
         import Thread_Completion
-        import Synchronizer
         #if os(Linux)
             import Linux_Kernel
         #endif
@@ -37,109 +36,85 @@
 
         extension Kernel.Completion {
 
-            final class Fake: @unchecked Sendable {
+            final class Fake: Sendable {
+                // SAFETY: the test and the driver thread read and write one synchronous state; a driver closure cannot await an actor.
+                private let state = Mutex(State())
+                private let running = Thread.Gate()
+                private let ended = Thread.Gate()
 
-                // SAFETY: `drainCompletions` parks the driver thread until a completion arrives, and a `Mutex` cannot wait.
-                private let sync: Synchronizer.Blocking<1> = .init()
-
-                private var _submissions: [Kernel.Completion.Submission] = []
-                private var _completions: [Kernel.Completion.Event] = []
-                private var _flushes: Int = 0
-                private var _isClosed: Bool = false
-                private var _reply: (@Sendable (Kernel.Completion.Submission) -> Kernel.Completion.Event?)? = nil
-                private var _response: (@Sendable (Kernel.Completion.Submission) -> [Kernel.Completion.Event])? = nil
-                private var _started: Bool = true
-                private var _submitFailure: Kernel.Completion.Error? = nil
-
-                init() {}
+                init(held: Bool = false) {
+                    if !held {
+                        running.open()
+                    }
+                }
             }
         }
 
         extension Kernel.Completion.Fake {
 
-            func hold() {
-                sync.synchronize { _started = false }
+            struct State {
+                var submissions: [Kernel.Completion.Submission] = []
+                var completions: [Kernel.Completion.Event] = []
+                var flushes = 0
+                var reply: (@Sendable (Kernel.Completion.Submission) -> Kernel.Completion.Event?)? = nil
+                var response: (@Sendable (Kernel.Completion.Submission) -> [Kernel.Completion.Event])? = nil
+                var submitFailure: Kernel.Completion.Error? = nil
             }
 
             func start() {
-                sync.synchronize { _started = true }
-                sync.broadcast()
+                running.open()
             }
 
             var reply: (@Sendable (Kernel.Completion.Submission) -> Kernel.Completion.Event?)?
             {
-                get { sync.synchronize { _reply } }
-                set { sync.synchronize { _reply = newValue } }
+                get { state.withLock { $0.reply } }
+                set { state.withLock { $0.reply = newValue } }
             }
 
             var response: (@Sendable (Kernel.Completion.Submission) -> [Kernel.Completion.Event])?
             {
-                get { sync.synchronize { _response } }
-                set { sync.synchronize { _response = newValue } }
+                get { state.withLock { $0.response } }
+                set { state.withLock { $0.response = newValue } }
             }
 
             package func reject(with error: Kernel.Completion.Error) {
-                sync.synchronize { _submitFailure = error }
+                state.withLock { $0.submitFailure = error }
             }
 
             var submissions: [Kernel.Completion.Submission] {
-                sync.synchronize { _submissions }
+                state.withLock { $0.submissions }
             }
 
             var flushes: Int {
-                sync.synchronize { _flushes }
+                state.withLock { $0.flushes }
             }
 
             var isClosed: Bool {
-                sync.synchronize { _isClosed }
-            }
-
-            func wait(
-                for count: Kernel.Completion.Submission.Count,
-                timeout: Swift.Duration = .seconds(5)
-            ) -> Bool {
-                let deadline = ContinuousClock.now.advanced(by: timeout)
-                sync.lock()
-                defer { sync.unlock() }
-                while _submissions.count < Int(clamping: count) {
-                    let remaining = ContinuousClock.now.duration(to: deadline)
-                    guard remaining > .zero else { return false }
-                    _ = sync.wait(condition: 0, timeout: remaining)
-                }
-                return true
+                ended.isOpen
             }
 
             func closed(
                 timeout: Swift.Duration = .seconds(5)
             ) -> Bool {
-                let deadline = ContinuousClock.now.advanced(by: timeout)
-                sync.lock()
-                defer { sync.unlock() }
-                while !_isClosed {
-                    let remaining = ContinuousClock.now.duration(to: deadline)
-                    guard remaining > .zero else { return false }
-                    _ = sync.wait(condition: 0, timeout: remaining)
-                }
-                return true
+                ended.wait(timeout: timeout)
             }
 
             func recordSubmission(
                 _ submission: Kernel.Completion.Submission
             ) throws(Kernel.Completion.Error) {
-                let failure: Kernel.Completion.Error? = sync.synchronize {
-                    if let failure = _submitFailure {
-                        _submitFailure = nil
+                let failure: Kernel.Completion.Error? = state.withLock { state in
+                    if let failure = state.submitFailure {
+                        state.submitFailure = nil
                         return failure
                     }
-                    _submissions.append(submission)
-                    if let respond = _response {
-                        _completions.append(contentsOf: respond(submission))
-                    } else if let respond = _reply, let event = respond(submission) {
-                        _completions.append(event)
+                    state.submissions.append(submission)
+                    if let respond = state.response {
+                        state.completions.append(contentsOf: respond(submission))
+                    } else if let respond = state.reply, let event = respond(submission) {
+                        state.completions.append(event)
                     }
                     return nil
                 }
-                sync.broadcast()
                 if let failure {
                     throw failure
                 }
@@ -148,13 +123,12 @@
             func drainCompletions(
                 _ visit: (Kernel.Completion.Event) -> Void
             ) -> Kernel.Completion.Event.Count {
-                sync.lock()
-                while !_started && !_isClosed {
-                    sync.wait(condition: Ordinal(UInt(0)))
+                running.wait()
+                let events = state.withLock { state in
+                    let events = state.completions
+                    state.completions.removeAll()
+                    return events
                 }
-                let events = _completions
-                _completions.removeAll()
-                sync.unlock()
 
                 var count: Kernel.Completion.Event.Count = .zero
                 for event in events {
@@ -165,15 +139,13 @@
             }
 
             func recordFlush() -> Kernel.Completion.Submission.Count {
-                sync.synchronize { _flushes += 1 }
+                state.withLock { $0.flushes += 1 }
                 return .zero
             }
 
             func recordClose() {
-                sync.synchronize {
-                    _isClosed = true
-                }
-                sync.broadcast()
+                ended.open()
+                running.open()
             }
 
             func recordWakeup() {}
@@ -215,8 +187,7 @@
             static func fake(
                 maxCompletionsPerPoll: Kernel.Completion.Event.Count = 256
             ) -> (Kernel.Completion.Actor, Kernel.Completion.Fake) {
-                let backend = Kernel.Completion.Fake()
-                backend.hold()
+                let backend = Kernel.Completion.Fake(held: true)
                 let actor = Kernel.Completion.Actor(
                     kernel: Kernel.Completion.fake(backend),
                     maxCompletionsPerPoll: maxCompletionsPerPoll

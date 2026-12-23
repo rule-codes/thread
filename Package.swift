@@ -201,7 +201,6 @@ let package = Package(
                 .product(name: "Kernel Event", package: "kernel", condition: .when(traits: ["Event", "Completion"])),
                 .product(name: "Kernel Thread", package: "kernel", condition: .when(traits: ["Event", "Completion"])),
                 .product(name: "Async Channel", package: "async", condition: .when(traits: ["Event", "Completion"])),
-                .product(name: "Synchronizer", package: "synchronizer", condition: .when(traits: ["Event", "Completion"])),
                 .product(name: "Buffer", package: "buffer", condition: .when(traits: ["Event", "Completion"])),
                 .product(name: "Memory", package: "memory", condition: .when(traits: ["Event", "Completion"])),
                 .product(name: "Ownership", package: "ownership", condition: .when(traits: ["Event", "Completion"])),
