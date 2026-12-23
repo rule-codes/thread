@@ -27,7 +27,7 @@
 
         @Test
         func `Executor.init allocates what the executor and its thread keep`() {
-            Self.record("Thread.Executor.init(mode:override:)", expected: 20) {
+            Self.record("Thread.Executor.init(mode:override:thread:)", expected: 20) {
                 Benchmark.consume(Thread.Executor())
             }
         }
@@ -48,7 +48,7 @@
 
         @Test
         func `Pool.Options.init allocates what its erased clock keeps`() {
-            Self.record("Thread.Pool.Options.init(workers:admitted:queued:clock:)", expected: 3) {
+            Self.record("Thread.Pool.Options.init(workers:admitted:queued:clock:thread:)", expected: 3) {
                 Benchmark.consume(Thread.Pool.Options())
             }
         }

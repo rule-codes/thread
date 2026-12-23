@@ -1,7 +1,7 @@
 #if !os(Windows)
 
     public import Kernel_Completion
-    import Kernel_Thread
+    public import Kernel_Thread
 
     extension Thread.Executor {
 
@@ -19,6 +19,7 @@
             public init(
                 kernel: consuming Kernel.Completion,
                 maxCompletionsPerPoll: Cardinal = 256,
+                thread: Kernel.Thread.Spawn.Options = .init(),
                 tick: sending @escaping (((Span<Kernel.Completion.Event>) -> Void) throws(Kernel.Completion.Error) -> Void) -> Outcome
             ) {
                 let loop = Loop(
@@ -31,6 +32,7 @@
                 self.handleLock = .init()
                 loop.executor = self
                 self.threadHandle = unsafe Kernel.Thread.trap(
+                    thread.named("completion"),
                     Ownership.Retained<Thread.Executor.Completion.Loop>(loop)
                 ) { retained in
                     retained.consume().run()

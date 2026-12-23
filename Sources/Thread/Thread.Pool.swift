@@ -12,7 +12,7 @@ extension Thread {
         public init(_ options: Options = .init()) {
             let admitted = Int(clamping: options.admitted)
             let maximum = Int(clamping: options.admitted.add.saturating(options.queued))
-            self.executors = Thread.Executor.Sharded(.init(count: options.workers))
+            self.executors = Thread.Executor.Sharded(.init(count: options.workers, thread: options.thread.named("pool")))
             self.lifecycle = Thread.Pool.Lifecycle(admitted: admitted, maximum: maximum, clock: options.clock)
         }
     }

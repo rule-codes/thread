@@ -14,11 +14,14 @@ extension Thread.Pool {
 
         public let clock: Clock.`Any`<Swift.Duration>
 
+        public var thread: Kernel.Thread.Spawn.Options
+
         public init(
             workers: Kernel.Thread.Count? = nil,
             admitted: Cardinal = Cardinal(256),
             queued: Cardinal = Cardinal(256),
-            clock: Clock.`Any`<Swift.Duration> = Clock.`Any`(ContinuousClock())
+            clock: Clock.`Any`<Swift.Duration> = Clock.`Any`(ContinuousClock()),
+            thread: Kernel.Thread.Spawn.Options = .init()
         ) {
             precondition(admitted > .zero, "Thread-pool admission must be positive")
             let capacity = admitted.add.saturating(queued)
@@ -27,6 +30,7 @@ extension Thread.Pool {
             self.admitted = admitted
             self.queued = queued
             self.clock = clock
+            self.thread = thread
         }
     }
 }

@@ -1,4 +1,4 @@
-import Kernel_Thread
+public import Kernel_Thread
 import Synchronization
 
 extension Thread {
@@ -10,12 +10,17 @@ extension Thread {
         let loop: Loop
         private var threadHandle: Kernel.Thread.Handle?
 
-        public init(mode: Mode = .serial, override: Override = .ignored) {
+        public init(
+            mode: Mode = .serial,
+            override: Override = .ignored,
+            thread: Kernel.Thread.Spawn.Options = .init()
+        ) {
             let loop = Loop(mode: mode, followsOverride: override == .tracked)
             self.loop = loop
             self.threadHandle = nil
             loop.executor = self
             self.threadHandle = unsafe Kernel.Thread.trap(
+                thread.named("executor"),
                 Ownership.Retained<Thread.Executor.Loop>(loop)
             ) { retained in
                 retained.consume().run()

@@ -17,8 +17,9 @@ extension Thread.Executor {
         public init(_ options: Options = .init()) {
             self.count = options.count
             let override = options.override
-            self.executors = Array(count: options.count) { _ in
-                Thread.Executor(override: override)
+            let thread = options.thread.named("sharded")
+            self.executors = Array(count: options.count) { position in
+                Thread.Executor(override: override, thread: thread.numbered(position))
             }
             self.cursor = .init(Atomic<Index<Kernel.Thread>>(.zero))
         }

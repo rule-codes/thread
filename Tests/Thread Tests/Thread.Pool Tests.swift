@@ -1,6 +1,7 @@
 import Clock_Concurrency
 import Either
 import Kernel_Test_Support
+import Kernel_Thread
 import Testing
 @testable import Thread
 
@@ -595,6 +596,33 @@ extension Thread.Pool.Test.`Edge Case` {
 
         release.open()
         #expect(await later.value == 1)
+        pool.shutdown()
+    }
+}
+
+extension Thread.Pool.Test.Unit {
+
+    @Test
+    func `an operation reads the name the pool was given`() async throws {
+        let pool = Thread.Pool(.init(workers: 1, thread: .init(name: "disk")))
+        let name = try await pool.run { Kernel.Thread.Test.name() }
+        #expect(name == "disk-0")
+        pool.shutdown()
+    }
+
+    @Test
+    func `a pool made without options names its threads pool`() async throws {
+        let pool = Thread.Pool(.init(workers: 1))
+        let name = try await pool.run { Kernel.Thread.Test.name() }
+        #expect(name == "pool-0")
+        pool.shutdown()
+    }
+
+    @Test
+    func `an operation recurses deeper than the default stack on a larger one`() async throws {
+        let pool = Thread.Pool(.init(workers: 1, thread: .init(stack: .init(size: 67_108_864))))
+        let depth = try await pool.run { Thread.Executor.Test.Descent.descend(32 << 20) }
+        #expect(depth > 0)
         pool.shutdown()
     }
 }

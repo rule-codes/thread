@@ -1,4 +1,5 @@
 import Kernel_Test_Support
+import Kernel_Thread
 import Testing
 
 @testable import Thread
@@ -154,5 +155,29 @@ extension Thread.Executor.Sharded.Test.Integration {
         #expect(result2 == 2)
 
         pool.shutdown()
+    }
+}
+
+extension Thread.Executor.Sharded.Test.Unit {
+
+    private static func names(_ options: Kernel.Thread.Spawn.Options) async -> [Swift.String?] {
+        let pool = Thread.Executor.Sharded(.init(count: 2, thread: options))
+        var names: [Swift.String?] = []
+        for index in 0..<2 {
+            let shard = pool.executor(at: Index(Ordinal(UInt(index))))
+            names.append(await Task(executorPreference: shard) { Kernel.Thread.Test.name() }.value)
+        }
+        pool.shutdown()
+        return names
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `each shard has the given name with its position`() async {
+        #expect(await Self.names(.init(name: "shard")) == ["shard-0", "shard-1"])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `an executor made without options names its threads sharded`() async {
+        #expect(await Self.names(.init()) == ["sharded-0", "sharded-1"])
     }
 }

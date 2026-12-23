@@ -8,12 +8,16 @@ extension Thread.Executor.Stealing {
 
         public var override: Thread.Executor.Override
 
+        public var thread: Kernel.Thread.Spawn.Options
+
         public init(
             count: Kernel.Thread.Count? = nil,
-            override: Thread.Executor.Override = .ignored
+            override: Thread.Executor.Override = .ignored,
+            thread: Kernel.Thread.Spawn.Options = .init()
         ) {
             self.count = count ?? Self.available
             self.override = override
+            self.thread = thread
         }
     }
 }

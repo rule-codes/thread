@@ -8,9 +8,12 @@ extension Thread.Executor.Sharded {
 
         public var override: Thread.Executor.Override
 
+        public var thread: Kernel.Thread.Spawn.Options
+
         public init(
             count: Kernel.Thread.Count? = nil,
-            override: Thread.Executor.Override = .ignored
+            override: Thread.Executor.Override = .ignored,
+            thread: Kernel.Thread.Spawn.Options = .init()
         ) {
             self.count =
                 count
@@ -19,6 +22,7 @@ extension Thread.Executor.Sharded {
                     Kernel.Thread.Count(CPU.Logical.count.underlying)
                 )
             self.override = override
+            self.thread = thread
         }
     }
 }

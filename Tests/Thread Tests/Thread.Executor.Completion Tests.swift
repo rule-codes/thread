@@ -361,3 +361,34 @@ import Testing
     }
 
 #endif
+
+#if !os(Windows)
+
+    extension Thread.Executor.Completion.Test.Unit {
+
+        @Test(.timeLimit(.minutes(1)))
+        func `a job reads the name and has the stack its executor was given`() async {
+            let executor = Thread.Executor.Completion(
+                kernel: Thread.Executor.Completion.Test.syntheticKernel(),
+                thread: .init(name: "ledger", stack: .init(size: 67_108_864))
+            ) { _ in .continue }
+            let (name, depth) = await Task(executorPreference: executor) {
+                (Kernel.Thread.Test.name(), Thread.Executor.Test.Descent.descend(32 << 20))
+            }.value
+            #expect(name == "ledger")
+            #expect(depth > 0)
+            executor.shutdown()
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `an executor made without options names its thread completion`() async {
+            let executor = Thread.Executor.Completion(
+                kernel: Thread.Executor.Completion.Test.syntheticKernel()
+            ) { _ in .continue }
+            let name = await Task(executorPreference: executor) { Kernel.Thread.Test.name() }.value
+            #expect(name == "completion")
+            executor.shutdown()
+        }
+    }
+
+#endif

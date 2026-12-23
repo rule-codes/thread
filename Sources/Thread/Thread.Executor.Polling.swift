@@ -1,7 +1,7 @@
 #if !os(Windows)
 
     public import Kernel_Event
-    import Kernel_Thread
+    public import Kernel_Thread
 
     extension Thread.Executor {
 
@@ -19,6 +19,7 @@
                 source: consuming Kernel.Event.Source,
                 maxEventsPerPoll: Cardinal = 256,
                 override: Thread.Executor.Override = .ignored,
+                thread: Kernel.Thread.Spawn.Options = .init(),
                 tick: sending @escaping (((Span<Kernel.Event>) -> Void) throws(Kernel.Event.Driver.Error) -> Void) -> Outcome
             ) {
                 let loop = Loop(
@@ -32,6 +33,7 @@
                 self.handleLock = .init()
                 loop.executor = self
                 self.threadHandle = unsafe Kernel.Thread.trap(
+                    thread.named("polling"),
                     Ownership.Retained<Thread.Executor.Polling.Loop>(loop)
                 ) { retained in
                     retained.consume().run()

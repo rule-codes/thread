@@ -27,8 +27,9 @@ extension Thread.Executor {
             )
             self.crew = crew
             unsafe crew.executor = UnownedTaskExecutor(ordinary: self)
+            let thread = options.thread.named("stealing")
             for worker in crew.workers {
-                worker.start(crew: crew)
+                worker.start(crew: crew, thread: thread.numbered(worker.id))
             }
         }
 

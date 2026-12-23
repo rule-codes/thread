@@ -347,3 +347,50 @@ extension Thread.Executor.Test.Unit {
         #expect(executor.isIsolatingCurrentContext() == nil)
     }
 }
+
+extension Thread.Executor.Test.Unit {
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a job reads the name its executor was given`() async {
+        let executor = Thread.Executor(thread: .init(name: "ledger"))
+        let name = await Task(executorPreference: executor) { Kernel.Thread.Test.name() }.value
+        #expect(name == "ledger")
+        executor.shutdown()
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `an executor made without options names its thread executor`() async {
+        let executor = Thread.Executor()
+        let name = await Task(executorPreference: executor) { Kernel.Thread.Test.name() }.value
+        #expect(name == "executor")
+        executor.shutdown()
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `options with only a stack keep the name of the executor`() async {
+        let executor = Thread.Executor(thread: .init(stack: .init(size: 1_048_576)))
+        let name = await Task(executorPreference: executor) { Kernel.Thread.Test.name() }.value
+        #expect(name == "executor")
+        executor.shutdown()
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a name that is too long is cut at a character`() async {
+        let executor = Thread.Executor(thread: .init(name: "ledger-entries" + Swift.String(repeating: "é", count: 40)))
+        let name = await Task(executorPreference: executor) { Kernel.Thread.Test.name() }.value
+        #if os(Linux)
+            #expect(name == "ledger-entries")
+        #elseif os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
+            #expect(name == "ledger-entries" + Swift.String(repeating: "é", count: 24))
+        #endif
+        executor.shutdown()
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a job recurses deeper than the default stack on a larger one`() async {
+        let executor = Thread.Executor(thread: .init(stack: .init(size: 67_108_864)))
+        let depth = await Task(executorPreference: executor) { Thread.Executor.Test.Descent.descend(32 << 20) }.value
+        #expect(depth > 0)
+        executor.shutdown()
+    }
+}

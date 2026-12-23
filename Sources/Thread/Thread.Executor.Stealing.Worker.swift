@@ -103,9 +103,10 @@ extension Thread.Executor.Stealing.Worker {
 }
 
 extension Thread.Executor.Stealing.Worker {
-    func start(crew: Thread.Executor.Stealing.Crew) {
+    func start(crew: Thread.Executor.Stealing.Crew, thread: Kernel.Thread.Spawn.Options) {
         let id = self.id
         self.handle = unsafe Kernel.Thread.trap(
+            thread,
             Ownership.Retained<Thread.Executor.Stealing.Crew>(crew)
         ) { retained in
             let crew = retained.consume()

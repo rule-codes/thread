@@ -403,3 +403,49 @@ extension Thread.Executor.Stealing.Test.Unit {
         }
     }
 }
+
+extension Thread.Executor.Stealing.Test.Unit {
+
+    private static func names(_ options: Kernel.Thread.Spawn.Options) async -> Set<Swift.String?> {
+        let executor = Thread.Executor.Stealing(.init(count: 2, thread: options))
+        let first = Thread.Gate()
+        let second = Thread.Gate()
+        async let one = Task(executorPreference: executor) {
+            first.open()
+            second.wait()
+            return Kernel.Thread.Test.name()
+        }.value
+        async let two = Task(executorPreference: executor) {
+            second.open()
+            first.wait()
+            return Kernel.Thread.Test.name()
+        }.value
+        let names = await Set([one, two])
+        executor.shutdown()
+        return names
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `the threads of one executor have different names`() async {
+        let names = await Self.names(.init(name: "a-long-worker-name"))
+        #if os(Linux)
+            #expect(names == ["a-long-worker-0", "a-long-worker-1"])
+        #else
+            #expect(names == ["a-long-worker-name-0", "a-long-worker-name-1"])
+        #endif
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `an executor made without options names its threads stealing`() async {
+        let names = await Self.names(.init())
+        #expect(names == ["stealing-0", "stealing-1"])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a job of a worker recurses deeper than the default stack on a larger one`() async {
+        let executor = Thread.Executor.Stealing(.init(count: 1, thread: .init(stack: .init(size: 67_108_864))))
+        let depth = await Task(executorPreference: executor) { Thread.Executor.Test.Descent.descend(32 << 20) }.value
+        #expect(depth > 0)
+        executor.shutdown()
+    }
+}

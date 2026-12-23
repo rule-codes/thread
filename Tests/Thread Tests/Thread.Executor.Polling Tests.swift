@@ -359,3 +359,34 @@ import Testing
     }
 
 #endif
+
+#if !os(Windows)
+
+    extension Thread.Executor.Polling.Test.Unit {
+
+        @Test(.timeLimit(.minutes(1)))
+        func `a job reads the name and has the stack its executor was given`() async {
+            let executor = Thread.Executor.Polling(
+                source: Thread.Executor.Polling.Test.syntheticSource(),
+                thread: .init(name: "ledger", stack: .init(size: 67_108_864))
+            ) { _ in .continue }
+            let (name, depth) = await Task(executorPreference: executor) {
+                (Kernel.Thread.Test.name(), Thread.Executor.Test.Descent.descend(32 << 20))
+            }.value
+            #expect(name == "ledger")
+            #expect(depth > 0)
+            executor.shutdown()
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `an executor made without options names its thread polling`() async {
+            let executor = Thread.Executor.Polling(
+                source: Thread.Executor.Polling.Test.syntheticSource()
+            ) { _ in .continue }
+            let name = await Task(executorPreference: executor) { Kernel.Thread.Test.name() }.value
+            #expect(name == "polling")
+            executor.shutdown()
+        }
+    }
+
+#endif
