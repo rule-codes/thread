@@ -57,5 +57,16 @@ extension `Thread.Watch Tests` {
             blocked.open()
             executor.shutdown()
         }
+
+        @Test
+        func `an executor may shut down as soon as its watch has ended`() async {
+            for _ in 0..<2000 {
+                let executor = Thread.Executor()
+                let watch = Thread.Watch(executor, every: .nanoseconds(1), within: .seconds(30)) { _ in }
+                await Thread.Timeout.pause(.microseconds(50))
+                watch.end()
+                executor.shutdown()
+            }
+        }
     }
 }

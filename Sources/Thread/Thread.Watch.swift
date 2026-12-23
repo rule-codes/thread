@@ -2,7 +2,7 @@ import Kernel_Thread
 
 extension Thread {
     public final class Watch: Sendable {
-        let ended: Thread.Gate
+        let latch: Latch
 
         public init(
             _ executor: some TaskExecutor,
@@ -11,19 +11,19 @@ extension Thread {
             stalled: @escaping @Sendable (Swift.Duration) -> Void
         ) {
             let loop = Loop(executor: executor, interval: interval, limit: limit, stalled: stalled)
-            self.ended = loop.ended
+            self.latch = loop.latch
             Self.start(loop)
         }
 
         deinit {
-            ended.open()
+            latch.end()
         }
     }
 }
 
 extension Thread.Watch {
     public func end() {
-        ended.open()
+        latch.end()
     }
 }
 
