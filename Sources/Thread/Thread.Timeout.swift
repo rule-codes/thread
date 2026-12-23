@@ -37,7 +37,7 @@ extension Thread.Timeout {
         }
     }
 
-    public static func answer<Answer, Kept: Clock.Nonsending<Swift.Duration>>(
+    public static func answer<Answer, Kept: Clock.`Protocol`<Swift.Duration>>(
         within limit: Swift.Duration,
         clock: Kept,
         on executor: some TaskExecutor,

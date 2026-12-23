@@ -13,7 +13,7 @@ extension `Thread.Timeout Tests` {
         var total: Int { value.load(ordering: .relaxed) }
     }
 
-    struct Armed: Clock.Nonsending, Sendable {
+    struct Armed: Clock.`Protocol`, Sendable {
         typealias Instant = Clock.Test.Instant
 
         let base = Clock.Test()
