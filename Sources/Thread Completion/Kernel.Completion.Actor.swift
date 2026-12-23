@@ -442,10 +442,10 @@
             ) async throws(Kernel.Completion.Failure) -> Cardinal {
                 let length = Memory.Address.Count(UInt(lease.count))
                 let opcode: Kernel.Completion.Submission.Opcode =
-                    if let slot = lease.slot {
+                    if lease.start == 0, let slot = lease.slot {
                         .registered(.write(slot: slot, length: length, offset: offset))
                     } else {
-                        unsafe .write(address: Memory.Address(lease.base), length: length, offset: offset)
+                        unsafe .write(address: Memory.Address(lease.first), length: length, offset: offset)
                     }
                 let count = try await submit(opcode, descriptor: consume descriptor) {
                     event throws(Kernel.Completion.Failure) in
@@ -490,7 +490,7 @@
                     let id = state.token()
                     let submission = unsafe Kernel.Completion.Submission(
                         opcode: .send(
-                            address: Memory.Address(lease.base),
+                            address: Memory.Address(lease.first),
                             length: Memory.Address.Count(UInt(lease.count))
                         ),
                         token: id,
