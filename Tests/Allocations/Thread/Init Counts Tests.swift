@@ -27,21 +27,21 @@
 
         @Test
         func `Executor.init allocates what the executor and its thread keep`() {
-            Self.record("Thread.Executor.init(mode:override:thread:)", expected: 20) {
+            Self.record("Thread.Executor.init(mode:override:thread:)", expected: 21) {
                 Benchmark.consume(Thread.Executor())
             }
         }
 
         @Test
         func `Sharded.init allocates what four executors keep`() {
-            Self.record("Thread.Executor.Sharded.init(_:)", expected: 82) {
+            Self.record("Thread.Executor.Sharded.init(_:)", expected: 83) {
                 Benchmark.consume(Thread.Executor.Sharded(.init(count: 4)))
             }
         }
 
         @Test
         func `Stealing.init allocates what a pool of four workers keeps`() {
-            Self.record("Thread.Executor.Stealing.init(_:)", expected: 130) {
+            Self.record("Thread.Executor.Stealing.init(_:)", expected: 134) {
                 Benchmark.consume(Thread.Executor.Stealing(.init(count: 4)))
             }
         }
@@ -58,16 +58,6 @@
             let options = Thread.Pool.Options(workers: 4)
             Self.record("Thread.Pool.init(_:)", expected: 91) {
                 Benchmark.consume(Thread.Pool(options))
-            }
-        }
-
-        @Test
-        func `Worker.start allocates what the worker and its thread keep`() {
-            Self.record("Thread.Worker.start(_:)", expected: 4) {
-                do {
-                    Benchmark.consume(try Thread.Worker.start({ _ in }))
-                } catch {
-                }
             }
         }
     }

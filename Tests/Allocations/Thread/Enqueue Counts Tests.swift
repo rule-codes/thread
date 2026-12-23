@@ -44,7 +44,7 @@
                 parked.started.store(true, ordering: .releasing)
                 parked.wait.withLock {
                     while !parked.released.load(ordering: .acquiring) {
-                        parked.wait.wait()
+                        _ = parked.wait.wait(until: .never)
                     }
                 }
             }
