@@ -25,3 +25,5 @@ jobs:
     if: ${{ !github.event.repository.private }}
     name: ci / matrix
     uses: rule-codes/.github/.github/workflows/swift-ci.yml@main
+    with:
+      windows: true
