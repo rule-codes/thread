@@ -1,0 +1,39 @@
+name: Windows log (temporary, job 1137)
+
+# Temporary: prints the compiler's and the tests' output of a Windows build, which the sweep keeps only in an
+# artifact. Removed when job 1137 ends.
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Build · Windows
+    runs-on: windows-2022
+    timeout-minutes: 60
+    # A failure here is read in the log; it does not turn main red.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: SwiftyLab/setup-swift@38f54a76b70d989321de9dc7c840618c08cf56e9 # v1.14.0
+        with:
+          swift-version: "6.4"
+          cache-snapshot: false
+      - name: Build Thread and its fixture
+        shell: bash
+        run: |
+          git config --global core.longpaths true
+          swift build --target "Thread Factory Fixture" --build-system native --scratch-path C:/b
+      - name: Run the fixture
+        if: always()
+        shell: bash
+        run: swift run --build-system native --scratch-path C:/b "Thread Factory Fixture"
+      - name: Build the tests of Thread
+        if: always()
+        shell: bash
+        run: swift build --target "Thread Tests" --build-system native --scratch-path C:/b
