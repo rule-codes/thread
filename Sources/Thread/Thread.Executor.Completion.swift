@@ -59,7 +59,7 @@
         public func enqueue(_ job: UnownedJob) {
             hops.record()
 
-            guard loop.push(job) else {
+            guard Thread.Executor.holding(loop, { loop.push(job) }) else {
                 preconditionFailure(
                     "Thread.Executor.Completion.enqueue(_:) after shutdown() closed its inbox: the job cannot run on the executor's thread"
                 )
@@ -96,7 +96,7 @@
 
         func schedule(_ job: UnownedJob, at instant: Thread.Executor.Timed.Instant, tolerance: Swift.Duration) {
             hops.record()
-            guard loop.schedule(job, at: instant, tolerance: tolerance) else {
+            guard Thread.Executor.holding(loop, { loop.schedule(job, at: instant, tolerance: tolerance) }) else {
                 preconditionFailure(
                     "Thread.Executor.Completion.enqueue(_:at:tolerance:clock:) after shutdown() closed its inbox: the job cannot run on the executor's thread"
                 )

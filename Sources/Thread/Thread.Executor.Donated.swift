@@ -51,7 +51,7 @@ extension Thread.Executor {
 extension Thread.Executor.Donated {
 
     func push(_ job: UnownedJob) {
-        if inbox.push(job) { return }
+        if Thread.Executor.holding(self, { inbox.push(job) }) { return }
         preconditionFailure(
             "\(name).enqueue(_:) after shutdown() closed its inbox: the job cannot run on the executor's thread"
         )
@@ -67,7 +67,8 @@ extension Thread.Executor.Donated {
             schedules.withLock { $0.schedule(job, at: instant, tolerance: tolerance) }
             return
         }
-        if inbox.push(Thread.Executor.Timed.Node(job: job, instant: instant, tolerance: tolerance)) { return }
+        let node = Thread.Executor.Timed.Node(job: job, instant: instant, tolerance: tolerance)
+        if Thread.Executor.holding(self, { inbox.push(node) }) { return }
         preconditionFailure(
             "\(name).enqueue(_:at:tolerance:clock:) after shutdown() closed its inbox: the job cannot run on the executor's thread"
         )

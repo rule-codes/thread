@@ -60,11 +60,12 @@ extension Thread.Executor.Stealing {
             crew.notify()
             return
         }
-        switch crew.inbox.push(Executor.Job.Link(job)) {
-        case .added, .wake:
+        let published = Thread.Executor.holding(crew) {
+            guard crew.inbox.push(Executor.Job.Link(job)) != .closed else { return false }
             crew.notify()
-
-        case .closed:
+            return true
+        }
+        if !published {
             guard crew.local.value != nil else {
                 preconditionFailure(
                     "Thread.Executor.Stealing.enqueue(_:) after shutdown() closed its inbox: the job cannot run on the executor's threads"
@@ -103,12 +104,13 @@ extension Thread.Executor.Stealing {
         let link = Thread.Executor.Timed.Link(
             Thread.Executor.Timed.Node(job: job, instant: instant, tolerance: tolerance)
         )
-        switch crew.timed.push(link) {
-        case .added, .wake:
+        let published = Thread.Executor.holding(self) {
+            guard crew.timed.push(link) != .closed else { return false }
             hops.record()
             crew.notify()
-
-        case .closed:
+            return true
+        }
+        if !published {
             enqueue(link.take().job)
         }
     }
