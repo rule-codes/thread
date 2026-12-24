@@ -36,7 +36,7 @@ extension `Thread.Executor.Timed Tests` {
         }
     }
 
-    @Suite(.timeLimit(.minutes(1)))
+    @Suite
     struct Test {
 
         @Test

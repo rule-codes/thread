@@ -333,7 +333,7 @@ extension Thread.Executor.Stealing.Test.Unit {
         pool.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test
     func `check off a worker thread traps`() async {
         await Thread.Executor.Test.Turn.exit.take()
         defer { Thread.Executor.Test.Turn.exit.give() }

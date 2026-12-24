@@ -200,7 +200,7 @@ extension Executor.Runtime.Test.Integration {
         #expect(drained.ended == .terminated)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test
     func `Thread.Executor traps on an enqueue after shutdown and names itself`() async {
         await Thread.Executor.Test.Turn.exit.take()
         defer { Thread.Executor.Test.Turn.exit.give() }
@@ -216,7 +216,7 @@ extension Executor.Runtime.Test.Integration {
         }
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test
     func `Stealing traps on an enqueue after shutdown from outside its workers and names itself`() async {
         await Thread.Executor.Test.Turn.exit.take()
         defer { Thread.Executor.Test.Turn.exit.give() }

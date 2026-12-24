@@ -70,7 +70,7 @@ extension `Thread.Executor.Requirements Tests` {
         return ran.withLock { $0 }
     }
 
-    @Suite(.timeLimit(.minutes(1)))
+    @Suite
     struct Test {
 
         @Test

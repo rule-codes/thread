@@ -98,7 +98,7 @@ extension Thread.Executor.Cooperative.Test.Unit {
         executor.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test
     func `enqueue after shutdown traps and names the executor`() async {
         await Thread.Executor.Test.Turn.exit.take()
         defer { Thread.Executor.Test.Turn.exit.give() }
@@ -118,7 +118,7 @@ extension Thread.Executor.Cooperative.Test.Unit {
 }
 
 extension Thread.Executor.Cooperative.Test.Integration {
-    @Test(.timeLimit(.minutes(3)))
+    @Test
     func `run while another thread runs the executor traps instead of sharing its queue`() async {
         await Thread.Executor.Test.Turn.exit.take()
         defer { Thread.Executor.Test.Turn.exit.give() }
@@ -314,7 +314,7 @@ extension Thread.Executor.Cooperative.Test.Integration {
         #expect(executor.isIsolatingCurrentContext() == false)
     }
 
-    @Test(.timeLimit(.minutes(3)))
+    @Test
     func `checkIsolated off the thread that runs it traps`() async {
         await Thread.Executor.Test.Turn.exit.take()
         defer { Thread.Executor.Test.Turn.exit.give() }

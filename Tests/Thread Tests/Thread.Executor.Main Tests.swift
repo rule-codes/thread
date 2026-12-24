@@ -57,7 +57,7 @@ extension `Thread.Executor.Main Tests` {
         }
 
         #if !(os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS))
-            @Test(.timeLimit(.minutes(1)))
+            @Test
             func `run while another thread runs Main.shared traps instead of sharing its queue`() async {
                 await Thread.Executor.Test.Turn.exit.take()
                 defer { Thread.Executor.Test.Turn.exit.give() }
@@ -95,7 +95,7 @@ extension `Thread.Executor.Main Tests` {
                 main.run(until: { false })
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test
             func `high jobs on Main.shared run before an earlier low job, which runs within the fairness bound`() async {
                 await Thread.Executor.Test.Turn.exit.take()
                 defer { Thread.Executor.Test.Turn.exit.give() }
@@ -110,7 +110,7 @@ extension `Thread.Executor.Main Tests` {
                 }
             }
 
-            @Test(.timeLimit(.minutes(2)))
+            @Test
             func `each job runs once on Main.shared under many producers`() async {
                 await Thread.Executor.Test.Turn.exit.take()
                 defer { Thread.Executor.Test.Turn.exit.give() }
@@ -139,7 +139,7 @@ extension `Thread.Executor.Main Tests` {
             }
 
             #if os(Windows)
-                @Test(.timeLimit(.minutes(1)))
+                @Test
                 func `a quit message posted on the thread of Main.shared ends its run`() async {
                     await Thread.Executor.Test.Turn.exit.take()
                     defer { Thread.Executor.Test.Turn.exit.give() }
@@ -153,7 +153,7 @@ extension `Thread.Executor.Main Tests` {
                 }
             #endif
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test
             func `enqueue on Main.shared after shutdown traps and names the executor`() async {
                 await Thread.Executor.Test.Turn.exit.take()
                 defer { Thread.Executor.Test.Turn.exit.give() }

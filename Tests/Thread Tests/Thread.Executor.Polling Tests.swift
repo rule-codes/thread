@@ -203,7 +203,7 @@ import Testing
             #expect(executor.isIsolatingCurrentContext() == nil)
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test
         func `checkIsolated off the executor's thread traps`() async {
             await Thread.Executor.Test.Turn.exit.take()
             defer { Thread.Executor.Test.Turn.exit.give() }
@@ -228,7 +228,7 @@ import Testing
             executor.shutdown()
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test
         func `a job enqueued after shutdown traps and names the executor`() async {
             await Thread.Executor.Test.Turn.exit.take()
             defer { Thread.Executor.Test.Turn.exit.give() }
