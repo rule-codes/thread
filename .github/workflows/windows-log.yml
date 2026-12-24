@@ -32,8 +32,20 @@ jobs:
       - name: Run the fixture
         if: always()
         shell: bash
-        run: swift run --build-system native --scratch-path C:/b "Thread Factory Fixture"
-      - name: Build the tests of Thread
+        run: '"C:/b/x86_64-unknown-windows-msvc/debug/Thread Factory Fixture.exe"'
+      # rule-codes/pool does not compile on Windows, so the targets that take it leave the manifest here.
+      - name: Leave out the targets that take pool
+        if: always()
+        shell: python
+        run: |
+          import re
+          text = open("Package.swift").read()
+          for name in ["Thread Lease", "Thread Event", "Thread Event Stream", "Thread Completion"]:
+              text = re.sub(r'\n        \.library\(name: "%s",[^\n]*' % name, "", text)
+          for name in ["Thread Lease", "Thread Event", "Thread Event Stream", "Thread Completion", "Thread Event Tests", "Thread Event Stream Tests"]:
+              text = re.sub(r'\n        \.(target|testTarget)\(\n            name: "%s",\n.*?\n        \),' % name, "", text, flags=re.S)
+          open("Package.swift", "w").write(text)
+      - name: Test Thread
         if: always()
         shell: bash
-        run: swift build --target "Thread Tests" --build-system native --scratch-path C:/b
+        run: swift test --build-system native --scratch-path C:/b
