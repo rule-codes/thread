@@ -10,10 +10,10 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 
 - `.package(url: "https://github.com/rule-codes/thread", branch: "main")`
 - `.product(name: "Thread", package: "thread")`
-- `.product(name: "Thread Event", package: "thread")`
+- `.product(name: "Thread Event", package: "thread")`, which needs `traits: ["Event"]` on the `.package` line
 - `.product(name: "Thread Event Stream", package: "thread")`
-- `.product(name: "Thread Completion", package: "thread")`
-- `.product(name: "Thread Lease", package: "thread")`
+- `.product(name: "Thread Completion", package: "thread")`, which needs `traits: ["Completion"]` on the `.package` line
+- `.product(name: "Thread Lease", package: "thread")`, which needs `traits: ["Lease"]` on the `.package` line
 - `.product(name: "Thread Factory", package: "thread")`
 
 ## Products
