@@ -31,7 +31,7 @@
 
         func ready(
             from fd: borrowing Kernel.Descriptor,
-            interest: Kernel.Event.Interest
+            interest: Basic.Interest
         ) async throws(Basic.Error) {
             try await capabilities.ready(fd, interest)
         }

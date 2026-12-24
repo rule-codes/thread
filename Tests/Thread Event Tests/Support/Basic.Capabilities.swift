@@ -30,7 +30,7 @@
             let ready:
                 @Sendable (
                     borrowing Kernel.Descriptor,
-                    Kernel.Event.Interest
+                    Basic.Interest
                 ) async throws(Basic.Error) -> Void
 
             init(
@@ -48,7 +48,7 @@
                 ready:
                     @Sendable @escaping (
                         borrowing Kernel.Descriptor,
-                        Kernel.Event.Interest
+                        Basic.Interest
                     ) async throws(Basic.Error) -> Void
             ) {
                 self.read = read
