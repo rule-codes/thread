@@ -1,5 +1,10 @@
 public import Kernel_Completion
-public import Kernel_Thread
+
+#if os(Windows)
+    import Kernel_Thread
+#else
+    public import Kernel_Thread
+#endif
 
 extension Thread.Executor {
 
@@ -39,11 +44,14 @@ extension Thread.Executor {
 
         deinit {
             guard let thread = threadHandle.take() else { return }
-
-            do throws(Kernel.Thread.Error) {
-                try thread.detach()
-            } catch {
-            }
+            #if os(Windows)
+                thread.detach()
+            #else
+                do throws(Kernel.Thread.Error) {
+                    try thread.detach()
+                } catch {
+                }
+            #endif
             loop.end()
         }
     }
@@ -150,11 +158,14 @@ extension Thread.Executor.Completion {
         handleLock.withLock { taken = threadHandle.take() }
         if let handle = taken {
             if handle.isCurrent {
-
-                do throws(Kernel.Thread.Error) {
-                    try handle.detach()
-                } catch {
-                }
+                #if os(Windows)
+                    handle.detach()
+                #else
+                    do throws(Kernel.Thread.Error) {
+                        try handle.detach()
+                    } catch {
+                    }
+                #endif
             } else {
 
                 do throws(Kernel.Thread.Error) {
