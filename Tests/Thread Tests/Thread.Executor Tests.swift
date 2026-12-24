@@ -134,6 +134,23 @@ extension Thread.Executor.Test.`Edge Case` {
 }
 
 extension Thread.Executor.Test.Integration {
+    #if !os(Windows)
+        @Test(.timeLimit(.minutes(1)))
+        func `a dropped executor does not fault while its thread exits`() async {
+            await #expect(processExitsWith: .success) {
+                await withTaskGroup(of: Void.self) { group in
+                    for _ in 0..<64 {
+                        group.addTask {
+                            for _ in 0..<1000 {
+                                _ = Thread.Executor(thread: .init(stack: .init(size: 67_108_864)))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    #endif
+
     @Test(.timeLimit(.minutes(1)))
     func `task executor preference executes on thread`() async {
         let executor = Thread.Executor()

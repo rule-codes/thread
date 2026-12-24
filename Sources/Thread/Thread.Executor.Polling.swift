@@ -42,12 +42,12 @@
 
             deinit {
                 guard let handle = threadHandle.take() else { return }
-                loop.end()
 
                 do throws(Kernel.Thread.Error) {
                     try handle.detach()
                 } catch {
                 }
+                loop.end()
             }
         }
     }

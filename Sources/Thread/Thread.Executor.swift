@@ -29,7 +29,6 @@ extension Thread {
 
         deinit {
             guard let handle = threadHandle.take() else { return }
-            loop.end()
 
             #if os(Windows)
                 handle.detach()
@@ -39,6 +38,7 @@ extension Thread {
                 } catch {
                 }
             #endif
+            loop.end()
         }
     }
 }
