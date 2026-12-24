@@ -64,9 +64,7 @@ extension `Thread.Executor.Main Tests` {
 
                 await #expect(processExitsWith: .failure) {
                     let main = Thread.Executor.Main.shared
-                    let thread = Kernel.Thread.Handle.Reference(
-                        Kernel.Thread.trap { main.run() }
-                    )
+                    let thread = Kernel.Thread.trap { main.run() }
                     try await Task.sleep(for: .milliseconds(100))
                     main.run()
                     _ = thread

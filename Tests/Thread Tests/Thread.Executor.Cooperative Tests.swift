@@ -125,9 +125,7 @@ extension Thread.Executor.Cooperative.Test.Integration {
 
         await #expect(processExitsWith: .failure) {
             let executor = Thread.Executor.Cooperative()
-            let thread = Kernel.Thread.Handle.Reference(
-                Kernel.Thread.trap { executor.run() }
-            )
+            let thread = Kernel.Thread.trap { executor.run() }
             try await Task.sleep(for: .milliseconds(100))
             executor.run()
             _ = thread
@@ -138,9 +136,7 @@ extension Thread.Executor.Cooperative.Test.Integration {
     func `run returns on shutdown from another thread`() async {
         let executor = Thread.Executor.Cooperative()
 
-        let thread = Kernel.Thread.Handle.Reference(
-            Kernel.Thread.trap { executor.run() }
-        )
+        let thread = Kernel.Thread.trap { executor.run() }
 
         do { try await Task.sleep(for: .milliseconds(50)) } catch {}
         executor.shutdown()
@@ -155,9 +151,7 @@ extension Thread.Executor.Cooperative.Test.Integration {
     func `stop causes run to return`() async {
         let executor = Thread.Executor.Cooperative()
 
-        let thread = Kernel.Thread.Handle.Reference(
-            Kernel.Thread.trap { executor.run() }
-        )
+        let thread = Kernel.Thread.trap { executor.run() }
 
         do { try await Task.sleep(for: .milliseconds(50)) } catch {}
         executor.stop()
@@ -174,9 +168,7 @@ extension Thread.Executor.Cooperative.Test.Integration {
     func `stop from another thread causes run(until:) to return`() async {
         let executor = Thread.Executor.Cooperative()
 
-        let thread = Kernel.Thread.Handle.Reference(
-            Kernel.Thread.trap { executor.run(until: { false }) }
-        )
+        let thread = Kernel.Thread.trap { executor.run(until: { false }) }
 
         do { try await Task.sleep(for: .milliseconds(50)) } catch {}
         executor.stop()
@@ -193,9 +185,7 @@ extension Thread.Executor.Cooperative.Test.Integration {
         let executor = Thread.Executor.Cooperative()
         let helper = Cooperator(executor)
 
-        let thread = Kernel.Thread.Handle.Reference(
-            Kernel.Thread.trap { executor.run() }
-        )
+        let thread = Kernel.Thread.trap { executor.run() }
 
         do { try await Task.sleep(for: .milliseconds(50)) } catch {}
 
@@ -218,9 +208,7 @@ extension Thread.Executor.Cooperative.Test.Integration {
         let perProducer = 500
         let tally = Tally(executor, slots: producers * perProducer)
 
-        let thread = Kernel.Thread.Handle.Reference(
-            Kernel.Thread.trap { executor.run() }
-        )
+        let thread = Kernel.Thread.trap { executor.run() }
 
         await withTaskGroup(of: Void.self) { group in
             for producer in 0..<producers {
@@ -249,9 +237,7 @@ extension Thread.Executor.Cooperative.Test.Integration {
     func `shutdown dominates stop`() async {
         let executor = Thread.Executor.Cooperative()
 
-        let thread = Kernel.Thread.Handle.Reference(
-            Kernel.Thread.trap { executor.run() }
-        )
+        let thread = Kernel.Thread.trap { executor.run() }
 
         do { try await Task.sleep(for: .milliseconds(50)) } catch {}
 
