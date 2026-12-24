@@ -97,7 +97,7 @@ extension `Thread.Executor.Requirements Tests` {
 
         #if !os(Windows)
             @Test
-            func `Polling and Completion run a job at its instant and at shutdown one that is not due`() async throws {
+            func `Polling runs a job at its instant and at shutdown one that is not due`() async throws {
                 let polling = Thread.Executor.Polling(source: try Kernel.Event.Source.platform()) { events in
                     do { try events { _ in } } catch {}
                     return .continue
@@ -114,31 +114,34 @@ extension `Thread.Executor.Requirements Tests` {
                         shutdown: { polling.shutdown() }
                     )
                 )
-
-                let kernel: Kernel.Completion
-                do {
-                    kernel = try Kernel.Completion.platform()
-                } catch {
-                    kernel = Thread.Executor.Completion.Test.timedKernel()
-                }
-                let completion = Thread.Executor.Completion(kernel: kernel) { events in
-                    do { try events { _ in } } catch {}
-                    return .continue
-                }
-                let completed = await `Thread.Executor.Requirements Tests`.runsAt(on: completion) { job, instant in
-                    completion.enqueue(ExecutorJob(job), at: instant, clock: ContinuousClock())
-                }
-                #expect(completed >= .milliseconds(50))
-                #expect(
-                    await `Thread.Executor.Requirements Tests`.runsPendingAtShutdown(
-                        { job in
-                            completion.enqueue(ExecutorJob(job), after: .seconds(30), clock: ContinuousClock())
-                        },
-                        shutdown: { completion.shutdown() }
-                    )
-                )
             }
         #endif
+
+        @Test
+        func `Completion runs a job at its instant and at shutdown one that is not due`() async {
+            let kernel: Kernel.Completion
+            do {
+                kernel = try Kernel.Completion.platform()
+            } catch {
+                kernel = Thread.Executor.Completion.Test.timedKernel()
+            }
+            let completion = Thread.Executor.Completion(kernel: kernel) { events in
+                do { try events { _ in } } catch {}
+                return .continue
+            }
+            let completed = await `Thread.Executor.Requirements Tests`.runsAt(on: completion) { job, instant in
+                completion.enqueue(ExecutorJob(job), at: instant, clock: ContinuousClock())
+            }
+            #expect(completed >= .milliseconds(50))
+            #expect(
+                await `Thread.Executor.Requirements Tests`.runsPendingAtShutdown(
+                    { job in
+                        completion.enqueue(ExecutorJob(job), after: .seconds(30), clock: ContinuousClock())
+                    },
+                    shutdown: { completion.shutdown() }
+                )
+            )
+        }
 
         @Test
         func `Cooperative and Stealing run a timed job that is not due when they shut down`() async {

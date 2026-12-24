@@ -1,25 +1,23 @@
 #if Lease
-    #if !os(Windows)
-        public import Kernel_Completion
+    public import Kernel_Completion
 
-        extension Kernel.Lease {
+    extension Kernel.Lease {
 
-            public enum Error: Swift.Error, Equatable {
+        public enum Error: Swift.Error, Equatable {
 
-                case absent
+            case absent
 
-                case size
+            case size
 
-                case exhausted
+            case exhausted
 
-                case shutdown
+            case shutdown
 
-                case cancelled
+            case cancelled
 
-                case kernel(Kernel.Completion.Error)
-            }
+            case kernel(Kernel.Completion.Error)
         }
+    }
 
-        extension Kernel.Lease.Error: Swift.Hashable {}
-    #endif
+    extension Kernel.Lease.Error: Swift.Hashable {}
 #endif

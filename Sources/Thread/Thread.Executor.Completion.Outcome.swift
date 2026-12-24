@@ -1,13 +1,9 @@
-#if !os(Windows)
+extension Thread.Executor.Completion {
 
-    extension Thread.Executor.Completion {
+    @frozen public enum Outcome {
 
-        @frozen public enum Outcome {
+        case `continue`
 
-            case `continue`
-
-            case halt
-        }
+        case halt
     }
-
-#endif
+}

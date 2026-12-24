@@ -156,27 +156,27 @@ extension `Thread.Executor.Timed Tests` {
                 #expect(Thread.Executor.Test.Timed.onTime(suspending), "ran at \(suspending)")
                 #expect(executor.timed.wakes == 2)
             }
-
-            @Test
-            func `Completion runs no timed job before its deadline, and two whose tolerances overlap in one wake`() async {
-                let kernel: Kernel.Completion
-                do {
-                    kernel = try Kernel.Completion.platform()
-                } catch {
-                    kernel = Thread.Executor.Completion.Test.timedKernel()
-                }
-                let executor = Thread.Executor.Completion(kernel: kernel) { events in
-                    do { try events { _ in } } catch {}
-                    return .continue
-                }
-                defer { executor.shutdown() }
-                let ran = await Thread.Executor.Test.Timed.run(on: executor) { job, delay, tolerance in
-                    executor.enqueue(ExecutorJob(job), after: delay, tolerance: tolerance, clock: ContinuousClock())
-                }
-                #expect(Thread.Executor.Test.Timed.onTime(ran), "ran at \(ran)")
-                #expect(executor.timed.jobs == 2)
-                #expect(executor.timed.wakes == 1)
-            }
         #endif
+
+        @Test
+        func `Completion runs no timed job before its deadline, and two whose tolerances overlap in one wake`() async {
+            let kernel: Kernel.Completion
+            do {
+                kernel = try Kernel.Completion.platform()
+            } catch {
+                kernel = Thread.Executor.Completion.Test.timedKernel()
+            }
+            let executor = Thread.Executor.Completion(kernel: kernel) { events in
+                do { try events { _ in } } catch {}
+                return .continue
+            }
+            defer { executor.shutdown() }
+            let ran = await Thread.Executor.Test.Timed.run(on: executor) { job, delay, tolerance in
+                executor.enqueue(ExecutorJob(job), after: delay, tolerance: tolerance, clock: ContinuousClock())
+            }
+            #expect(Thread.Executor.Test.Timed.onTime(ran), "ran at \(ran)")
+            #expect(executor.timed.jobs == 2)
+            #expect(executor.timed.wakes == 1)
+        }
     }
 }

@@ -1,19 +1,23 @@
 #if Lease
-    #if !os(Windows)
+    #if os(Windows)
+        import Kernel
+    #else
         package import Kernel_Completion
-        package import Memory
-        package import Pool_Bounded
+    #endif
+    package import Memory
+    package import Pool_Bounded
 
-        extension Kernel.Lease {
+    extension Kernel.Lease {
 
-            package enum Origin: ~Copyable {
+        package enum Origin: ~Copyable {
 
-                case pool(Pool.Bounded<Memory.Heap>.Loan)
+            case pool(Pool.Bounded<Memory.Heap>.Loan)
 
+            #if !os(Windows)
                 case provided(Kernel.Completion.Buffer.Provided, Home)
 
                 case registered(Kernel.Completion.Buffer.Registered.Slot, Home)
-            }
+            #endif
         }
-    #endif
+    }
 #endif

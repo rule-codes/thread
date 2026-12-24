@@ -8,15 +8,27 @@ import Testing
 
 @testable import Thread
 
-#if !os(Windows)
-
-    extension Thread.Executor.Completion {
-        enum Test {
-            @Suite struct Unit {}
-            @Suite struct `Edge Case` {}
-        }
+extension Thread.Executor.Completion {
+    enum Test {
+        @Suite struct Unit {}
+        @Suite struct `Edge Case` {}
     }
+}
 
+#if os(Windows)
+    extension Thread.Executor.Completion.Test {
+
+        static func syntheticKernel() -> Kernel.Completion {
+            do throws(Kernel.Completion.Error) {
+                return try Kernel.Completion.platform()
+            } catch {
+                preconditionFailure("a completion port opens: \(error)")
+            }
+        }
+
+        static func timedKernel() -> Kernel.Completion { syntheticKernel() }
+    }
+#else
     extension Thread.Executor.Completion.Test {
 
         static func syntheticKernel() -> Kernel.Completion {
@@ -75,72 +87,74 @@ import Testing
             )
         }
     }
+#endif
 
-    extension Thread.Executor.Completion.Test.Unit {
-        @Test
-        func `construct and shutdown with synthetic kernel completes`() {
-            let executor = Thread.Executor.Completion(
-                kernel: Thread.Executor.Completion.Test.syntheticKernel()
-            ) { _ in .continue }
+extension Thread.Executor.Completion.Test.Unit {
+    @Test
+    func `construct and shutdown with synthetic kernel completes`() {
+        let executor = Thread.Executor.Completion(
+            kernel: Thread.Executor.Completion.Test.syntheticKernel()
+        ) { _ in .continue }
+        executor.shutdown()
+
+    }
+}
+
+extension Thread.Executor.Completion.Test.`Edge Case` {
+
+    @Test(.timeLimit(.minutes(1)))
+    func `enqueue during shutdown drain never overlaps a still-draining job`() async throws {
+        struct State {
+            var job1Running = false
+            var releaseJob1 = false
+        }
+        let harness = Kernel.Thread.Test.Harness(State())
+        let executor = Thread.Executor.Completion(
+            kernel: Thread.Executor.Completion.Test.syntheticKernel()
+        ) { _ in .continue }
+        let activeJobs = Kernel.Thread.Test.Box<Int>(0)
+        let concurrentExecutionDetected = Kernel.Thread.Test.Box<Bool>(false)
+
+        Task(executorPreference: executor) {
+            activeJobs.withLock { $0 += 1 }
+            harness.update { $0.job1Running = true }
+            do { try harness.wait(until: { $0.releaseJob1 }, timeout: .seconds(10)) } catch {}
+            activeJobs.withLock { $0 -= 1 }
+        }
+
+        try harness.wait(until: { $0.job1Running }, timeout: .seconds(10))
+
+        let shutdownThread = try Kernel.Thread.spawn {
             executor.shutdown()
-
         }
-    }
 
-    extension Thread.Executor.Completion.Test.`Edge Case` {
+        try await Task.sleep(for: .milliseconds(100))
 
-        @Test(.timeLimit(.minutes(1)))
-        func `enqueue during shutdown drain never overlaps a still-draining job`() async throws {
-            struct State {
-                var job1Running = false
-                var releaseJob1 = false
+        Task(executorPreference: executor) {
+            let depth = activeJobs.withLock {
+                $0 += 1
+                return $0
             }
-            let harness = Kernel.Thread.Test.Harness(State())
-            let executor = Thread.Executor.Completion(
-                kernel: Thread.Executor.Completion.Test.syntheticKernel()
-            ) { _ in .continue }
-            let activeJobs = Kernel.Thread.Test.Box<Int>(0)
-            let concurrentExecutionDetected = Kernel.Thread.Test.Box<Bool>(false)
-
-            Task(executorPreference: executor) {
-                activeJobs.withLock { $0 += 1 }
-                harness.update { $0.job1Running = true }
-                do { try harness.wait(until: { $0.releaseJob1 }, timeout: .seconds(10)) } catch {}
-                activeJobs.withLock { $0 -= 1 }
+            if depth > 1 {
+                concurrentExecutionDetected.withLock { $0 = true }
             }
-
-            try harness.wait(until: { $0.job1Running }, timeout: .seconds(10))
-
-            let shutdownThread = try Kernel.Thread.spawn {
-                executor.shutdown()
-            }
-
-            try await Task.sleep(for: .milliseconds(100))
-
-            Task(executorPreference: executor) {
-                let depth = activeJobs.withLock {
-                    $0 += 1
-                    return $0
-                }
-                if depth > 1 {
-                    concurrentExecutionDetected.withLock { $0 = true }
-                }
-                activeJobs.withLock { $0 -= 1 }
-            }
-
-            let overlapObserved = concurrentExecutionDetected.withLock { $0 }
-
-            harness.update { $0.releaseJob1 = true }
-
-            do throws(Kernel.Thread.Error) {
-                try shutdownThread.join()
-            } catch {
-            }
-
-            #expect(overlapObserved == false)
+            activeJobs.withLock { $0 -= 1 }
         }
-    }
 
+        let overlapObserved = concurrentExecutionDetected.withLock { $0 }
+
+        harness.update { $0.releaseJob1 = true }
+
+        do throws(Kernel.Thread.Error) {
+            try shutdownThread.join()
+        } catch {
+        }
+
+        #expect(overlapObserved == false)
+    }
+}
+
+#if !os(Windows)
     extension Thread.Executor.Completion.Test.Unit {
         @Test(.timeLimit(.minutes(1)))
         func `each completion executor's thread lives while it is held and ends when its last reference goes, without shutdown`() async {
@@ -156,7 +170,9 @@ import Testing
             #expect(Thread.Executor.Test.Ending.count(ended, 50, within: 10) == 50)
         }
     }
+#endif
 
+#if !os(Windows)
     extension Thread.Executor.Completion.Test {
 
         fileprivate static func scriptedKernel(failFirstWait: Bool) -> Kernel.Completion {
@@ -208,36 +224,38 @@ import Testing
             kernel.overflowCount
         }
     }
+#endif
 
-    extension Thread.Executor.Completion.Test.Unit {
-        @Test(.timeLimit(.minutes(1)))
-        func `isolation holds on the executor's thread only, and is unknown after shutdown`() async {
+extension Thread.Executor.Completion.Test.Unit {
+    @Test(.timeLimit(.minutes(1)))
+    func `isolation holds on the executor's thread only, and is unknown after shutdown`() async {
+        let executor = Thread.Executor.Completion(
+            kernel: Thread.Executor.Completion.Test.syntheticKernel()
+        ) { _ in .continue }
+        #expect(executor.isIsolatingCurrentContext() == false)
+        let inside = await Task(executorPreference: executor) { () -> Bool? in
+            executor.checkIsolated()
+            return executor.isIsolatingCurrentContext()
+        }.value
+        #expect(inside == true)
+        executor.shutdown()
+        #expect(executor.isIsolatingCurrentContext() == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `checkIsolated off the executor's thread traps`() async {
+        await Thread.Executor.Test.Turn.exit.take()
+        defer { Thread.Executor.Test.Turn.exit.give() }
+
+        await #expect(processExitsWith: .failure) {
             let executor = Thread.Executor.Completion(
                 kernel: Thread.Executor.Completion.Test.syntheticKernel()
             ) { _ in .continue }
-            #expect(executor.isIsolatingCurrentContext() == false)
-            let inside = await Task(executorPreference: executor) { () -> Bool? in
-                executor.checkIsolated()
-                return executor.isIsolatingCurrentContext()
-            }.value
-            #expect(inside == true)
-            executor.shutdown()
-            #expect(executor.isIsolatingCurrentContext() == nil)
+            executor.checkIsolated()
         }
+    }
 
-        @Test(.timeLimit(.minutes(1)))
-        func `checkIsolated off the executor's thread traps`() async {
-            await Thread.Executor.Test.Turn.exit.take()
-            defer { Thread.Executor.Test.Turn.exit.give() }
-
-            await #expect(processExitsWith: .failure) {
-                let executor = Thread.Executor.Completion(
-                    kernel: Thread.Executor.Completion.Test.syntheticKernel()
-                ) { _ in .continue }
-                executor.checkIsolated()
-            }
-        }
-
+    #if !os(Windows)
         @Test(.timeLimit(.minutes(1)))
         func `a job on the executor reads and modifies its kernel`() async {
             let executor = Thread.Executor.Completion(
@@ -250,25 +268,27 @@ import Testing
             #expect(counts.1 == .zero)
             executor.shutdown()
         }
+    #endif
 
-        @Test(.timeLimit(.minutes(1)))
-        func `a job enqueued after shutdown traps and names the executor`() async {
-            await Thread.Executor.Test.Turn.exit.take()
-            defer { Thread.Executor.Test.Turn.exit.give() }
+    @Test(.timeLimit(.minutes(1)))
+    func `a job enqueued after shutdown traps and names the executor`() async {
+        await Thread.Executor.Test.Turn.exit.take()
+        defer { Thread.Executor.Test.Turn.exit.give() }
 
-            let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
-                let executor = Thread.Executor.Completion(
-                    kernel: Thread.Executor.Completion.Test.syntheticKernel()
-                ) { _ in .continue }
-                executor.shutdown()
-                _ = await Task(executorPreference: executor) { 42 }.value
-            }
-            if _isDebugAssertConfiguration() {
-                let message = result.map { Swift.String(decoding: $0.standardErrorContent, as: UTF8.self) } ?? ""
-                #expect(message.contains("Thread.Executor.Completion.enqueue(_:) after shutdown() closed its inbox"))
-            }
+        let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let executor = Thread.Executor.Completion(
+                kernel: Thread.Executor.Completion.Test.syntheticKernel()
+            ) { _ in .continue }
+            executor.shutdown()
+            _ = await Task(executorPreference: executor) { 42 }.value
         }
+        if _isDebugAssertConfiguration() {
+            let message = result.map { Swift.String(decoding: $0.standardErrorContent, as: UTF8.self) } ?? ""
+            #expect(message.contains("Thread.Executor.Completion.enqueue(_:) after shutdown() closed its inbox"))
+        }
+    }
 
+    #if !os(Windows)
         @Test(.timeLimit(.minutes(1)))
         func `tick hands the events of each wait to its body`() throws {
             let seen = Kernel.Thread.Test.Harness([Kernel.Completion.Token]())
@@ -308,59 +328,58 @@ import Testing
             #expect(failure.withLock { $0 } == .submissionQueueFull)
             #expect(executor.runtime == .terminated)
         }
-    }
+    #endif
+}
 
-    extension Thread.Executor.Completion.Test.Unit {
-        @Test(.timeLimit(.minutes(2)))
-        func `each job runs once under many producers`() async {
-            let executor = Thread.Executor.Completion(
-                kernel: Thread.Executor.Completion.Test.syntheticKernel()
-            ) { _ in .continue }
-            let producers = 8
-            let perProducer = 500
-            // SAFETY: a Mutex, not an actor: it guards only short appends and reads of this record, none across an await; no atomic holds a collection.
-            let runs = Mutex([Int](repeating: 0, count: producers * perProducer))
-            await withTaskGroup(of: Void.self) { group in
-                for producer in 0..<producers {
-                    group.addTask {
-                        var tasks: [Task<Void, Never>] = []
-                        for index in 0..<perProducer {
-                            let slot = producer * perProducer + index
-                            tasks.append(
-                                Task(executorPreference: executor) {
-                                    runs.withLock { $0[slot] += 1 }
-                                }
-                            )
-                        }
-                        for task in tasks { await task.value }
+extension Thread.Executor.Completion.Test.Unit {
+    @Test(.timeLimit(.minutes(2)))
+    func `each job runs once under many producers`() async {
+        let executor = Thread.Executor.Completion(
+            kernel: Thread.Executor.Completion.Test.syntheticKernel()
+        ) { _ in .continue }
+        let producers = 8
+        let perProducer = 500
+        // SAFETY: a Mutex, not an actor: it guards only short appends and reads of this record, none across an await; no atomic holds a collection.
+        let runs = Mutex([Int](repeating: 0, count: producers * perProducer))
+        await withTaskGroup(of: Void.self) { group in
+            for producer in 0..<producers {
+                group.addTask {
+                    var tasks: [Task<Void, Never>] = []
+                    for index in 0..<perProducer {
+                        let slot = producer * perProducer + index
+                        tasks.append(
+                            Task(executorPreference: executor) {
+                                runs.withLock { $0[slot] += 1 }
+                            }
+                        )
                     }
+                    for task in tasks { await task.value }
                 }
             }
-            let counts = runs.withLock { $0 }
-            #expect(counts.allSatisfy { $0 == 1 })
-            executor.shutdown()
         }
+        let counts = runs.withLock { $0 }
+        #expect(counts.allSatisfy { $0 == 1 })
+        executor.shutdown()
     }
-    extension Thread.Executor.Completion.Test.Unit {
+}
+extension Thread.Executor.Completion.Test.Unit {
 
-        @Test(.timeLimit(.minutes(1)))
-        func `high jobs run before an earlier low job, which runs within the fairness bound`() async {
-            let executor = Thread.Executor.Completion(
-                kernel: Thread.Executor.Completion.Test.syntheticKernel()
-            ) { _ in .continue }
-            let order = Thread.Executor.Test.Order()
-            let hold = await order.hold(executor)
-            let tasks = await order.enqueue(high: 40, on: executor) { Int(clamping: executor.hops.capture()) }
-            order.release()
-            await Thread.Executor.Test.Order.until { order.ran.count == 41 }
-            #expect(order.isFair)
-            await hold.value
-            for task in tasks { await task.value }
-            executor.shutdown()
-        }
+    @Test(.timeLimit(.minutes(1)))
+    func `high jobs run before an earlier low job, which runs within the fairness bound`() async {
+        let executor = Thread.Executor.Completion(
+            kernel: Thread.Executor.Completion.Test.syntheticKernel()
+        ) { _ in .continue }
+        let order = Thread.Executor.Test.Order()
+        let hold = await order.hold(executor)
+        let tasks = await order.enqueue(high: 40, on: executor) { Int(clamping: executor.hops.capture()) }
+        order.release()
+        await Thread.Executor.Test.Order.until { order.ran.count == 41 }
+        #expect(order.isFair)
+        await hold.value
+        for task in tasks { await task.value }
+        executor.shutdown()
     }
-
-#endif
+}
 
 #if !os(Windows)
 

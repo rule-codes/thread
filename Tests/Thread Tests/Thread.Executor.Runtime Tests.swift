@@ -180,25 +180,25 @@ extension Executor.Runtime.Test.Integration {
             #expect(drained.draining == .draining)
             #expect(drained.ended == .terminated)
         }
-
-        @Test(.timeLimit(.minutes(1)))
-        func `Completion runs every accepted job and a job enqueued while draining on its thread, then terminates`() async throws {
-            let executor = Thread.Executor.Completion(
-                kernel: Thread.Executor.Completion.Test.syntheticKernel()
-            ) { _ in .continue }
-            #expect(executor.runtime == .running)
-            let drained = try await Executor.Runtime.Test.drain(
-                executor,
-                isolated: { executor.isIsolatingCurrentContext() },
-                runtime: { executor.runtime },
-                shutdown: { executor.shutdown() }
-            )
-            #expect(drained.accepted == [Bool?](repeating: true, count: 8))
-            #expect(drained.late == true)
-            #expect(drained.draining == .draining)
-            #expect(drained.ended == .terminated)
-        }
     #endif
+
+    @Test(.timeLimit(.minutes(1)))
+    func `Completion runs every accepted job and a job enqueued while draining on its thread, then terminates`() async throws {
+        let executor = Thread.Executor.Completion(
+            kernel: Thread.Executor.Completion.Test.syntheticKernel()
+        ) { _ in .continue }
+        #expect(executor.runtime == .running)
+        let drained = try await Executor.Runtime.Test.drain(
+            executor,
+            isolated: { executor.isIsolatingCurrentContext() },
+            runtime: { executor.runtime },
+            shutdown: { executor.shutdown() }
+        )
+        #expect(drained.accepted == [Bool?](repeating: true, count: 8))
+        #expect(drained.late == true)
+        #expect(drained.draining == .draining)
+        #expect(drained.ended == .terminated)
+    }
 
     @Test(.timeLimit(.minutes(1)))
     func `Thread.Executor traps on an enqueue after shutdown and names itself`() async {

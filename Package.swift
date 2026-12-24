@@ -77,7 +77,15 @@ let package = Package(
             traits: ["Generational", "Memory"]
         ),
         .package(url: "https://github.com/rule-codes/linux-kernel", branch: "main"),
-        .package(url: "https://github.com/rule-codes/microsoft-windows-32", branch: "main", traits: ["Message"]),
+        .package(
+            url: "https://github.com/rule-codes/microsoft-windows-32",
+            branch: "main",
+            traits: [
+                "Message",
+                .trait(name: "IO", condition: .when(traits: ["Completion"])),
+                .trait(name: "StandardLibraryExtensions", condition: .when(traits: ["Completion"])),
+            ]
+        ),
         .package(url: "https://github.com/rule-codes/span", branch: "main", traits: ["Byte"]),
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
         .package(url: "https://github.com/rule-codes/stream", branch: "main"),
@@ -211,6 +219,16 @@ let package = Package(
                     name: "Linux Kernel",
                     package: "linux-kernel",
                     condition: .when(platforms: [.linux], traits: ["Event", "Completion"])
+                ),
+                .product(
+                    name: "Kernel Test Support",
+                    package: "kernel",
+                    condition: .when(platforms: [.windows], traits: ["Event", "Completion"])
+                ),
+                .product(
+                    name: "Microsoft Windows 32 Kernel Socket",
+                    package: "microsoft-windows-32",
+                    condition: .when(platforms: [.windows], traits: ["Event", "Completion"])
                 ),
             ]
         ),

@@ -1,6 +1,6 @@
 #if Event
-    public import Kernel_Event
     #if !os(Windows)
+        public import Kernel_Event
         @_spi(Syscall) import Kernel
         public import Thread
         import Async_Channel

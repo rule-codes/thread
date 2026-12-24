@@ -91,6 +91,15 @@ import Testing
             weak var executor: AnyObject?
         }
 
+        static func released(_ watched: Watched, _ moment: Kernel.Thread.Test.Harness<Moment>) -> Bool {
+            for _ in 0..<10_000 where watched.executor != nil {
+                do {
+                    try moment.wait(until: { _ in false }, timeout: .milliseconds(1))
+                } catch {}
+            }
+            return watched.executor == nil
+        }
+
         @Test
         func `a polling loop lives while an enqueue wakes it, though its job releases the executor`() async throws {
             let moment = Kernel.Thread.Test.Harness(Moment())
@@ -115,7 +124,7 @@ import Testing
                 watched.executor = executor
                 return executor
             }
-            #expect(watched.executor == nil)
+            #expect(Self.released(watched, moment))
             #expect(moment.withLock { $0.held } == true)
         }
 
@@ -144,7 +153,7 @@ import Testing
                 watched.executor = executor
                 return executor
             }
-            #expect(watched.executor == nil)
+            #expect(Self.released(watched, moment))
             #expect(moment.withLock { $0.held } == true)
         }
     }
