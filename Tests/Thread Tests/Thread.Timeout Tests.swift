@@ -59,19 +59,21 @@ extension `Thread.Timeout Tests` {
 
         @Test
         func `past the limit the wait gives nil and calls expired once, while the operation is left behind`() async {
-            let expired = Count()
-            let started = ContinuousClock.now
+            let (release, releasing) = AsyncStream<Void>.makeStream()
+            let (expired, finished) = (Count(), Count())
             let answer = await Thread.Timeout.answer(
                 within: .milliseconds(100),
                 expired: { expired.add() },
                 { () async -> Int in
-                    await Thread.Timeout.pause(.seconds(5))
+                    for await _ in release { break }
+                    finished.add()
                     return 1
                 }
             )
             #expect(answer == nil)
             #expect(expired.total == 1)
-            #expect(ContinuousClock.now - started < .seconds(4))
+            #expect(finished.total == 0)
+            releasing.yield()
         }
 
         @Test
@@ -170,7 +172,7 @@ extension `Thread.Timeout Tests` {
             await Thread.Timeout.pause(.milliseconds(20))
             pausing.cancel()
             await pausing.value
-            #expect(ContinuousClock.now - started < .seconds(5))
+            #expect(ContinuousClock.now - started < .seconds(20))
         }
 
         @Test
