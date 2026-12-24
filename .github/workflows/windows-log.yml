@@ -29,10 +29,6 @@ jobs:
         run: |
           git config --global core.longpaths true
           swift build --target "Thread Factory Fixture" --build-system native --scratch-path C:/b
-      - name: Run the fixture
-        if: always()
-        shell: bash
-        run: '"C:/b/x86_64-unknown-windows-msvc/debug/Thread Factory Fixture.exe"'
       # rule-codes/pool does not compile on Windows, so the targets that take it leave the manifest here.
       - name: Leave out the targets that take pool
         if: always()
@@ -49,3 +45,10 @@ jobs:
         if: always()
         shell: bash
         run: swift test --build-system native --scratch-path C:/b
+      - name: Run the fixture
+        if: always()
+        shell: bash
+        run: |
+          fixture=$(find C:/b -name 'Thread Factory Fixture.exe' | head -1)
+          echo "$fixture"
+          "$fixture"
