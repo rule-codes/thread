@@ -111,14 +111,13 @@
                 of registration: Kernel.Event.Registration,
                 for interest: Kernel.Event.Interest
             ) async -> Kernel.Event.Failure? {
-                let waiting = Task { () async -> Kernel.Event.Failure? in
+                let waiting = Task.immediate { () async -> Kernel.Event.Failure? in
                     _ = self.phase
                     do throws(Kernel.Event.Failure) {
                         try await registration.wait(for: interest)
                         return nil
                     } catch { return error }
                 }
-                await Task.yield()
                 await shutdown()
                 return await waiting.value
             }
