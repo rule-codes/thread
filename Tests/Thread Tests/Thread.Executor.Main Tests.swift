@@ -108,7 +108,7 @@ extension `Thread.Executor.Main Tests` {
                 print(order.isFair ? "fair" : "Main.shared ran \(order.ran)")
             }
             let report = result.map { Swift.String(decoding: $0.standardOutputContent, as: UTF8.self) } ?? ""
-            #expect(report == "fair\n", "\(report)")
+            #expect(report.split(whereSeparator: \.isNewline) == ["fair"], "\(report)")
         }
 
         @Test
