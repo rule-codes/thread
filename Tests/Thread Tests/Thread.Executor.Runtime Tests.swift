@@ -5,14 +5,13 @@ import Testing
 @testable import Thread
 
 extension Executor.Runtime {
-    enum Test {
-        @Suite struct Unit {}
-        @Suite struct `Edge Case` {}
-        @Suite struct Integration {}
-    }
+    enum Test {}
 }
 
-extension Executor.Runtime.Test.Unit {
+@Suite
+struct `Thread.Executor.Runtime Tests` {}
+
+extension `Thread.Executor.Runtime Tests` {
     @Test
     func `single-thread executor reports running before shutdown`() {
         let executor = Thread.Executor()
@@ -56,7 +55,7 @@ extension Executor.Runtime.Test.Unit {
     }
 }
 
-extension Executor.Runtime.Test.`Edge Case` {
+extension `Thread.Executor.Runtime Tests` {
     @Test
     func `sharded pool of one shard aggregates the single shard's state`() {
         let pool = Thread.Executor.Sharded(.init(count: 1))
@@ -130,7 +129,7 @@ extension Executor.Runtime.Test {
     }
 }
 
-extension Executor.Runtime.Test.Integration {
+extension `Thread.Executor.Runtime Tests` {
 
     @Test(.timeLimit(.minutes(1)))
     func `Thread.Executor runs every accepted job and a job enqueued while draining on its thread, then terminates`() async throws {

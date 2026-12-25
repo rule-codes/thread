@@ -10,11 +10,11 @@ import Testing
 #if !os(Windows)
 
     extension Thread.Executor.Polling {
-        enum Test {
-            @Suite struct Unit {}
-            @Suite struct `Edge Case` {}
-        }
+        enum Test {}
     }
+
+    @Suite
+    struct `Thread.Executor.Polling Tests` {}
 
     extension Thread.Executor.Polling.Test {
 
@@ -45,7 +45,7 @@ import Testing
         }
     }
 
-    extension Thread.Executor.Polling.Test.Unit {
+    extension `Thread.Executor.Polling Tests` {
         @Test
         func `Polling.Outcome enum exists`() {
             _ = Thread.Executor.Polling.Outcome.continue
@@ -62,7 +62,7 @@ import Testing
         }
     }
 
-    extension Thread.Executor.Polling.Test.Unit {
+    extension `Thread.Executor.Polling Tests` {
         @Test(.timeLimit(.minutes(1)))
         func `construct and shutdown with the platform source completes`() throws {
             let executor = Thread.Executor.Polling(source: try Kernel.Event.Source.platform()) { _ in .continue }
@@ -79,7 +79,7 @@ import Testing
         }
     }
 
-    extension Thread.Executor.Polling.Test.`Edge Case` {
+    extension `Thread.Executor.Polling Tests` {
 
         @Test(.timeLimit(.minutes(1)))
         func `enqueue during shutdown drain never overlaps a still-draining job`() async throws {
@@ -133,7 +133,7 @@ import Testing
         }
     }
 
-    extension Thread.Executor.Polling.Test.Unit {
+    extension `Thread.Executor.Polling Tests` {
         @Test(.timeLimit(.minutes(1)))
         func `each polling executor's thread lives while it is held and ends when its last reference goes, without shutdown`() async {
             let ended = Thread.Executor.Test.Ended()
@@ -187,7 +187,7 @@ import Testing
         }
     }
 
-    extension Thread.Executor.Polling.Test.Unit {
+    extension `Thread.Executor.Polling Tests` {
         @Test(.timeLimit(.minutes(1)))
         func `isolation holds on the executor's thread only, and is unknown after shutdown`() async {
             let executor = Thread.Executor.Polling(
@@ -308,7 +308,7 @@ import Testing
         }
     }
 
-    extension Thread.Executor.Polling.Test.Unit {
+    extension `Thread.Executor.Polling Tests` {
         @Test(.timeLimit(.minutes(2)))
         func `each job runs once under many producers`() async {
             let executor = Thread.Executor.Polling(
@@ -339,7 +339,7 @@ import Testing
             executor.shutdown()
         }
     }
-    extension Thread.Executor.Polling.Test.Unit {
+    extension `Thread.Executor.Polling Tests` {
 
         @Test(.timeLimit(.minutes(1)))
         func `high jobs run before an earlier low job, which runs within the fairness bound`() async {
@@ -362,7 +362,7 @@ import Testing
 
 #if !os(Windows)
 
-    extension Thread.Executor.Polling.Test.Unit {
+    extension `Thread.Executor.Polling Tests` {
 
         @Test(.timeLimit(.minutes(1)))
         func `a job reads the name and has the stack its executor was given`() async {

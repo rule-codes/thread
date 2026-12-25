@@ -9,11 +9,11 @@ import Testing
 @testable import Thread
 
 extension Thread.Executor.Completion {
-    enum Test {
-        @Suite struct Unit {}
-        @Suite struct `Edge Case` {}
-    }
+    enum Test {}
 }
+
+@Suite
+struct `Thread.Executor.Completion Tests` {}
 
 #if os(Windows)
     extension Thread.Executor.Completion.Test {
@@ -89,7 +89,7 @@ extension Thread.Executor.Completion {
     }
 #endif
 
-extension Thread.Executor.Completion.Test.Unit {
+extension `Thread.Executor.Completion Tests` {
     @Test
     func `construct and shutdown with synthetic kernel completes`() {
         let executor = Thread.Executor.Completion(
@@ -100,7 +100,7 @@ extension Thread.Executor.Completion.Test.Unit {
     }
 }
 
-extension Thread.Executor.Completion.Test.`Edge Case` {
+extension `Thread.Executor.Completion Tests` {
 
     @Test(.timeLimit(.minutes(1)))
     func `enqueue during shutdown drain never overlaps a still-draining job`() async throws {
@@ -155,7 +155,7 @@ extension Thread.Executor.Completion.Test.`Edge Case` {
 }
 
 #if !os(Windows)
-    extension Thread.Executor.Completion.Test.Unit {
+    extension `Thread.Executor.Completion Tests` {
         @Test(.timeLimit(.minutes(1)))
         func `each completion executor's thread lives while it is held and ends when its last reference goes, without shutdown`() async {
             let ended = Thread.Executor.Test.Ended()
@@ -226,7 +226,7 @@ extension Thread.Executor.Completion.Test.`Edge Case` {
     }
 #endif
 
-extension Thread.Executor.Completion.Test.Unit {
+extension `Thread.Executor.Completion Tests` {
     @Test(.timeLimit(.minutes(1)))
     func `isolation holds on the executor's thread only, and is unknown after shutdown`() async {
         let executor = Thread.Executor.Completion(
@@ -331,7 +331,7 @@ extension Thread.Executor.Completion.Test.Unit {
     #endif
 }
 
-extension Thread.Executor.Completion.Test.Unit {
+extension `Thread.Executor.Completion Tests` {
     @Test(.timeLimit(.minutes(2)))
     func `each job runs once under many producers`() async {
         let executor = Thread.Executor.Completion(
@@ -362,7 +362,7 @@ extension Thread.Executor.Completion.Test.Unit {
         executor.shutdown()
     }
 }
-extension Thread.Executor.Completion.Test.Unit {
+extension `Thread.Executor.Completion Tests` {
 
     @Test(.timeLimit(.minutes(1)))
     func `high jobs run before an earlier low job, which runs within the fairness bound`() async {
@@ -383,7 +383,7 @@ extension Thread.Executor.Completion.Test.Unit {
 
 #if !os(Windows)
 
-    extension Thread.Executor.Completion.Test.Unit {
+    extension `Thread.Executor.Completion Tests` {
 
         @Test(.timeLimit(.minutes(1)))
         func `a job reads the name and has the stack its executor was given`() async {

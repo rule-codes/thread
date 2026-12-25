@@ -6,11 +6,11 @@ import Testing
 @testable import Thread
 
 extension Thread.Executor.Cooperative {
-    enum Test {
-        @Suite struct Unit {}
-        @Suite struct Integration {}
-    }
+    enum Test {}
 }
+
+@Suite
+struct `Thread.Executor.Cooperative Tests` {}
 
 private actor Cooperator {
     nonisolated let cooperative: Thread.Executor.Cooperative
@@ -77,7 +77,7 @@ private func withDeadline<T: Sendable>(
     }
 }
 
-extension Thread.Executor.Cooperative.Test.Unit {
+extension `Thread.Executor.Cooperative Tests` {
     @Test
     func `create and shutdown`() {
         let executor = Thread.Executor.Cooperative()
@@ -117,7 +117,7 @@ extension Thread.Executor.Cooperative.Test.Unit {
     }
 }
 
-extension Thread.Executor.Cooperative.Test.Integration {
+extension `Thread.Executor.Cooperative Tests` {
     @Test
     func `run while another thread runs the executor traps instead of sharing its queue`() async {
         await Thread.Executor.Test.Turn.exit.take()
@@ -251,7 +251,7 @@ extension Thread.Executor.Cooperative.Test.Integration {
     }
 }
 
-extension Thread.Executor.Cooperative.Test.Unit {
+extension `Thread.Executor.Cooperative Tests` {
 
     @Test(.timeLimit(.minutes(1)))
     func `high jobs run before an earlier low job, which runs within the fairness bound`() async throws {
@@ -266,7 +266,7 @@ extension Thread.Executor.Cooperative.Test.Unit {
     }
 }
 
-extension Thread.Executor.Cooperative.Test.Integration {
+extension `Thread.Executor.Cooperative Tests` {
 
     @Test(.timeLimit(.minutes(1)))
     func `shutdown while another thread runs it drains every accepted job and a job enqueued while draining there`() async throws {

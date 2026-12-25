@@ -6,10 +6,11 @@ import Testing
 @testable import Thread
 
 extension Thread.Executor.Stealing {
-    enum Test {
-        @Suite struct Unit {}
-    }
+    enum Test {}
 }
+
+@Suite
+struct `Thread.Executor.Stealing Tests` {}
 
 private final class OneShot: Sendable {
     private let resumed = Atomic<Bool>(false)
@@ -42,7 +43,7 @@ private func withDeadline<T: Sendable>(
     }
 }
 
-extension Thread.Executor.Stealing.Test.Unit {
+extension `Thread.Executor.Stealing Tests` {
     @Test
     func `stealing pool creates and shuts down`() {
         let pool = Thread.Executor.Stealing(.init(count: 2))
@@ -102,7 +103,7 @@ extension Thread.Executor.Stealing.Test.Unit {
 }
 
 #if !os(Windows)
-    extension Thread.Executor.Stealing.Test.Unit {
+    extension `Thread.Executor.Stealing Tests` {
         static func plant(on pool: Thread.Executor.Stealing, count: Int, _ ended: Thread.Executor.Test.Ended) async -> Int {
             let arrived = Thread.Executor.Test.Ended()
             let gate = Thread.Executor.Test.Ended()
@@ -137,7 +138,7 @@ extension Thread.Executor.Stealing.Test.Unit {
     }
 #endif
 
-extension Thread.Executor.Stealing.Test.Unit {
+extension `Thread.Executor.Stealing Tests` {
     @Test(.timeLimit(.minutes(2)))
     func `each task the pool is given is one hop`() async {
         let pool = Thread.Executor.Stealing(.init(count: 2))
@@ -169,7 +170,7 @@ private final class Rendezvous: Sendable {
     }
 }
 
-extension Thread.Executor.Stealing.Test.Unit {
+extension `Thread.Executor.Stealing Tests` {
     @Test(.timeLimit(.minutes(2)))
     func `each job runs once under many producers and spawning workers`() async {
         let pool = Thread.Executor.Stealing(.init(count: 4))
@@ -260,7 +261,7 @@ extension Thread.Executor.Stealing.Test.Unit {
     }
 }
 
-extension Thread.Executor.Stealing.Test.Unit {
+extension `Thread.Executor.Stealing Tests` {
 
     @Test(.timeLimit(.minutes(1)))
     func `a job that comes after a worker's last look and before its sleep wakes the worker`() {
@@ -319,7 +320,7 @@ extension Thread.Executor.Stealing.Test.Unit {
     }
 }
 
-extension Thread.Executor.Stealing.Test.Unit {
+extension `Thread.Executor.Stealing Tests` {
 
     @Test(.timeLimit(.minutes(1)))
     func `isolation holds on a worker thread only`() async {
@@ -362,7 +363,7 @@ private final class Dropped: Sendable {
     let flag = Atomic<Bool>(false)
 }
 
-extension Thread.Executor.Stealing.Test.Unit {
+extension `Thread.Executor.Stealing Tests` {
     fileprivate static func drain(on pool: Thread.Executor.Stealing, holding dropped: Dropped?) -> [Task<Void, Never>] {
         let forward = Forward(pool)
         if let dropped {
@@ -390,7 +391,7 @@ extension Thread.Executor.Stealing.Test.Unit {
     }
 }
 
-extension Thread.Executor.Stealing.Test.Unit {
+extension `Thread.Executor.Stealing Tests` {
     @Test(.timeLimit(.minutes(1)))
     func `a pool whose last reference goes off its workers has stopped each worker when that ends`() {
         for round in 0..<100 {
@@ -404,7 +405,7 @@ extension Thread.Executor.Stealing.Test.Unit {
     }
 }
 
-extension Thread.Executor.Stealing.Test.Unit {
+extension `Thread.Executor.Stealing Tests` {
 
     private static func names(_ options: Kernel.Thread.Spawn.Options) async -> Set<Swift.String?> {
         let executor = Thread.Executor.Stealing(.init(count: 2, thread: options))
