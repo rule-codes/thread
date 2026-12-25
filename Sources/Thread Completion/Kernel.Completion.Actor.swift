@@ -105,59 +105,14 @@
 
     extension Kernel.Completion.Actor {
 
-        private func submit(
-            to kernel: borrowing Kernel.Completion,
-            _ submission: Kernel.Completion.Submission,
-            target: borrowing Kernel.Descriptor
-        ) throws(Kernel.Completion.Error) {
-            do throws(Kernel.Completion.Error) {
-                try kernel.submit(submission, target: target)
-            } catch .submissionQueueFull {
-                _ = try kernel.flush()
-                try kernel.submit(submission, target: target)
-            }
-            state.submitted &+= 1
-        }
-
-        private func submit(
-            _ entry: consuming Kernel.Completion.Entry
-        ) throws(Kernel.Completion.Error) {
-            let id = entry.id
-            let submission = entry.submission
-
-            var submitError: Kernel.Completion.Error? = nil
-
-            if let descriptor = entry.descriptor.take() {
-                do throws(Kernel.Completion.Error) {
-                    try submit(to: completion.kernel, submission, target: descriptor)
-                } catch let e {
-                    submitError = e
-                }
-                entry.descriptor = consume descriptor
-            } else {
-                do throws(Kernel.Completion.Error) {
-                    try state.submit(submission, to: completion.kernel)
-                } catch let e {
-                    submitError = e
-                }
-            }
-
-            if let err = submitError {
-                entry.cancel()
-                throw err
-            }
-
-            state.entries.insert(key: id, value: consume entry)
-        }
-    }
-
-    extension Kernel.Completion.Actor {
-
         private func perform(
             _ submission: Kernel.Completion.Submission,
             descriptor: consuming Kernel.Descriptor?
         ) async throws(Kernel.Completion.Failure) -> Kernel.Completion.Event {
             var submitError: Kernel.Completion.Error? = nil
+            // TRACKING: rule-codes/toolchain-issues#15
+            let state = self.state
+            let loop = completion
 
             let event: Kernel.Completion.Event? = await withTaskCancellationHandler {
                 await unsafe withUnsafeContinuation {
@@ -168,7 +123,7 @@
                         continuation: continuation
                     )
                     do throws(Kernel.Completion.Error) {
-                        try self.submit(consume entry)
+                        try state.submit(consume entry, to: loop.kernel)
                     } catch {
                         submitError = error
                     }
@@ -248,7 +203,7 @@
                 guard !isShutdown else { throw .shutdown }
                 let submission = Kernel.Completion.Submission(opcode: opcode, token: state.token())
                 do throws(Kernel.Completion.Error) {
-                    try submit(to: completion.kernel, submission, target: descriptor)
+                    try state.submit(submission, to: completion.kernel, target: descriptor)
                 } catch {
                     throw .kernel(error)
                 }
@@ -306,7 +261,7 @@
                     flags: flags
                 )
                 do throws(Kernel.Completion.Error) {
-                    try submit(to: completion.kernel, submission, target: descriptor)
+                    try state.submit(submission, to: completion.kernel, target: descriptor)
                 } catch {
                     throw .kernel(error)
                 }
@@ -333,7 +288,7 @@
                     flags: flags.union(.multishot)
                 )
                 do throws(Kernel.Completion.Error) {
-                    try submit(to: completion.kernel, submission, target: descriptor)
+                    try state.submit(submission, to: completion.kernel, target: descriptor)
                 } catch {
                     throw .kernel(error)
                 }
@@ -607,7 +562,7 @@
                 let notice = Notice()
                 state.notices.insert(key: id, value: notice)
                 do throws(Kernel.Completion.Error) {
-                    try submit(to: completion.kernel, submission, target: descriptor)
+                    try state.submit(submission, to: completion.kernel, target: descriptor)
                 } catch {
                     _ = state.notices.remove(forKey: id)
                     throw .kernel(error)

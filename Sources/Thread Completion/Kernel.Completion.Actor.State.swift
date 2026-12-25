@@ -78,6 +78,52 @@
             submitted &+= 1
         }
 
+        func submit(
+            _ submission: Kernel.Completion.Submission,
+            to kernel: borrowing Kernel.Completion,
+            target: borrowing Kernel.Descriptor
+        ) throws(Kernel.Completion.Error) {
+            do throws(Kernel.Completion.Error) {
+                try kernel.submit(submission, target: target)
+            } catch .submissionQueueFull {
+                _ = try kernel.flush()
+                try kernel.submit(submission, target: target)
+            }
+            submitted &+= 1
+        }
+
+        func submit(
+            _ entry: consuming Kernel.Completion.Entry,
+            to kernel: borrowing Kernel.Completion
+        ) throws(Kernel.Completion.Error) {
+            let id = entry.id
+            let submission = entry.submission
+
+            var submitError: Kernel.Completion.Error? = nil
+
+            if let descriptor = entry.descriptor.take() {
+                do throws(Kernel.Completion.Error) {
+                    try submit(submission, to: kernel, target: descriptor)
+                } catch let e {
+                    submitError = e
+                }
+                entry.descriptor = consume descriptor
+            } else {
+                do throws(Kernel.Completion.Error) {
+                    try submit(submission, to: kernel)
+                } catch let e {
+                    submitError = e
+                }
+            }
+
+            if let err = submitError {
+                entry.cancel()
+                throw err
+            }
+
+            entries.insert(key: id, value: consume entry)
+        }
+
         func cancel(_ target: Kernel.Completion.Token) {
             guard entries.modify(forKey: target, { $0.cancelled = true }) != nil else { return }
             submit(cancel: target)
