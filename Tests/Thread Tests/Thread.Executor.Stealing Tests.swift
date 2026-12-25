@@ -283,10 +283,11 @@ extension `Thread.Executor.Stealing Tests` {
         let pool = Thread.Executor.Stealing(.init(count: 1))
         let order = Thread.Executor.Test.Order()
         let hold = await order.hold { Task(executorPreference: pool) { order.hold() } }
+        let queued = Thread.Executor.Test.Queued(pool)
         let tasks = await order.enqueue(
             high: 40,
-            hops: { Int(clamping: pool.hops.capture()) },
-            start: { id, priority in Task(executorPreference: pool, priority: priority) { order.mark(id) } }
+            queued: { queued.count },
+            start: { id, priority in Task(executorPreference: queued, priority: priority) { order.mark(id) } }
         )
         order.release()
         await Thread.Executor.Test.Order.until { order.ran.count == 41 }

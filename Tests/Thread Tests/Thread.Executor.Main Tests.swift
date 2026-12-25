@@ -99,14 +99,16 @@ extension `Thread.Executor.Main Tests` {
             await Thread.Executor.Test.Turn.exit.take()
             defer { Thread.Executor.Test.Turn.exit.give() }
 
-            await #expect(processExitsWith: .success) {
+            let result = await #expect(processExitsWith: .success, observing: [\.standardOutputContent]) {
                 let main = Thread.Executor.Main.shared
                 let order = Thread.Executor.Test.Order()
-                _ = await order.enqueue(high: 40, on: main) { Int(clamping: main.hops.capture()) }
+                _ = await order.enqueue(high: 40, on: main)
                 let running = try Kernel.Thread.spawn { main.run(until: { order.ran.count == 41 }) }
                 try running.join()
-                precondition(order.isFair, "Main.shared ran \(order.ran)")
+                print(order.isFair ? "fair" : "Main.shared ran \(order.ran)")
             }
+            let report = result.map { Swift.String(decoding: $0.standardOutputContent, as: UTF8.self) } ?? ""
+            #expect(report == "fair\n", "\(report)")
         }
 
         @Test

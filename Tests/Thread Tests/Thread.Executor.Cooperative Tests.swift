@@ -14,16 +14,18 @@ struct `Thread.Executor.Cooperative Tests` {}
 
 private actor Cooperator {
     nonisolated let cooperative: Thread.Executor.Cooperative
+    nonisolated let queued: Thread.Executor.Test.Queued<Thread.Executor.Cooperative>
     var value: Int = 0
 
     init(_ cooperative: Thread.Executor.Cooperative) {
         self.cooperative = cooperative
+        self.queued = .init(cooperative)
     }
 }
 
 extension Cooperator {
     nonisolated var unownedExecutor: UnownedSerialExecutor {
-        unsafe cooperative.asUnownedSerialExecutor()
+        unsafe queued.asUnownedSerialExecutor()
     }
 
     func increment() { value += 1 }
@@ -257,7 +259,7 @@ extension `Thread.Executor.Cooperative Tests` {
     func `high jobs run before an earlier low job, which runs within the fairness bound`() async throws {
         let cooperative = Thread.Executor.Cooperative()
         let order = Thread.Executor.Test.Order()
-        let tasks = await order.enqueue(high: 40, on: cooperative) { Int(clamping: cooperative.hops.capture()) }
+        let tasks = await order.enqueue(high: 40, on: cooperative)
         let running = try Kernel.Thread.spawn { cooperative.run(until: { order.ran.count == 41 }) }
         try running.join()
         #expect(order.isFair)
@@ -278,14 +280,14 @@ extension `Thread.Executor.Cooperative Tests` {
 
         let blocker = Task { await helper.block(started: started, released: released) }
         try started.wait(until: { $0 }, timeout: .seconds(10))
-        let before = executor.hops.capture()
+        await Thread.Executor.Test.Order.until { helper.queued.count >= 1 }
         let accepted = (0..<8).map { _ in Task { await helper.check() } }
-        await Thread.Executor.Test.Order.until { Int(clamping: executor.hops.since(before)) >= 8 }
+        await Thread.Executor.Test.Order.until { helper.queued.count >= 9 }
 
         executor.shutdown()
         let draining = executor.runtime
         let late = Task { await helper.check() }
-        await Thread.Executor.Test.Order.until { Int(clamping: executor.hops.since(before)) >= 9 }
+        await Thread.Executor.Test.Order.until { helper.queued.count >= 10 }
         released.update { $0 = true }
         try runner.join()
         await blocker.value
@@ -304,7 +306,7 @@ extension `Thread.Executor.Cooperative Tests` {
         let helper = Cooperator(executor)
         #expect(executor.runtime == .running)
         let accepted = (0..<4).map { _ in Task { await helper.check() } }
-        await Thread.Executor.Test.Order.until { Int(clamping: executor.hops.capture()) >= 4 }
+        await Thread.Executor.Test.Order.until { helper.queued.count >= 4 }
 
         executor.shutdown()
         #expect(executor.runtime == .terminated)

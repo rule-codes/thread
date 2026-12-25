@@ -39,9 +39,7 @@
             }
 
             public func wait(for interest: Kernel.Event.Interest) async throws(Kernel.Event.Failure) {
-                guard !Task.isCancelled else { throw .left(.cancelled) }
-                let seen = entry.count.load(ordering: .acquiring)
-                try await events.wait(for: interest, on: entry, since: seen)
+                try await events.wait(next: interest, on: entry)
             }
         }
     #endif

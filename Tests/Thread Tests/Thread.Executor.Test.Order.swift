@@ -77,22 +77,27 @@ extension Thread.Executor.Test.Order {
 
     func enqueue(
         high: Int,
-        hops: () -> Int,
+        queued: () -> Int,
         start: (Int, TaskPriority) -> Task<Void, Never>
     ) async -> [Task<Void, Never>] {
         var tasks: [Task<Void, Never>] = []
         for (ids, priority) in [(0..<1, TaskPriority.background), (1..<(1 + high), TaskPriority.high)] {
-            let before = hops()
+            let before = queued()
             tasks += ids.map { start($0, priority) }
-            await Self.until { hops() - before >= ids.count }
+            await Self.until { queued() - before >= ids.count }
         }
         return tasks
     }
 
-    func enqueue(high: Int, on executor: any SerialExecutor, hops: () -> Int) async -> [Task<Void, Never>] {
-        await enqueue(high: high, hops: hops) { id, priority in
-            Task(priority: priority) { await Thread.Executor.Test.Probe(executor, order: self).mark(id) }
-        }
+    func enqueue(high: Int, on executor: some SerialExecutor) async -> [Task<Void, Never>] {
+        let queued = Thread.Executor.Test.Queued(executor)
+        return await enqueue(
+            high: high,
+            queued: { queued.count },
+            start: { id, priority in
+                Task(priority: priority) { await Thread.Executor.Test.Probe(queued, order: self).mark(id) }
+            }
+        )
     }
 
     var isFair: Bool {

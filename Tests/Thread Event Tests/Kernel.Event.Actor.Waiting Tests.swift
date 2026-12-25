@@ -60,6 +60,19 @@
             }
 
             @Test
+            func `an event delivered before a registration's wait is kept for it`() async throws {
+                let controller = Kernel.Event.Fake.Controller()
+                let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
+                let pipe = try Kernel.Pipe.pipe()
+                let registration = try await actor.register(Kernel.Descriptor.Duplicate.duplicate(pipe.read), for: .read)
+
+                await actor.push(Kernel.Event(id: registration.entry.id, interest: .read, flags: []))
+
+                #expect(await actor.ended(of: registration, for: .read) == nil)
+                await Kernel.Event.Registration.close(registration)
+            }
+
+            @Test
             func `the actor runs on its executor and counts the jobs that hop to it`() async throws {
                 let actor = try Kernel.Event.Actor()
                 _ = actor.hops
@@ -92,6 +105,22 @@
 
             fileprivate func push(_ event: Kernel.Event) {
                 deliver([event].span)
+            }
+
+            fileprivate func ended(
+                of registration: Kernel.Event.Registration,
+                for interest: Kernel.Event.Interest
+            ) async -> Kernel.Event.Failure? {
+                let waiting = Task { () async -> Kernel.Event.Failure? in
+                    _ = self.phase
+                    do throws(Kernel.Event.Failure) {
+                        try await registration.wait(for: interest)
+                        return nil
+                    } catch { return error }
+                }
+                await Task.yield()
+                await shutdown()
+                return await waiting.value
             }
         }
     #endif

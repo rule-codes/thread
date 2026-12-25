@@ -339,7 +339,7 @@ extension Thread.Executor.Test.Unit {
         let executor = Thread.Executor()
         let order = Thread.Executor.Test.Order()
         let hold = await order.hold(executor)
-        let tasks = await order.enqueue(high: 40, on: executor) { Int(clamping: executor.hops.capture()) }
+        let tasks = await order.enqueue(high: 40, on: executor)
         order.release()
         await Thread.Executor.Test.Order.until { order.ran.count == 41 }
         #expect(order.isFair)

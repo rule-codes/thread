@@ -10,6 +10,7 @@
             struct Watched {
                 let entry: Entry
                 var waiters: [Waiter] = []
+                var latched: Kernel.Event.Interest = []
             }
         }
 
@@ -17,7 +18,19 @@
 
             mutating func signal(_ event: Kernel.Event) {
                 entry.count.add(1, ordering: .releasing)
+                var unclaimed: Kernel.Event.Interest =
+                    event.flags.contains(.error) || event.flags.contains(.hangup) ? [.read, .write, .priority] : event.interest
+                for waiter in waiters where waiter.meets(event) {
+                    unclaimed.subtract(waiter.interest)
+                }
+                latched.formUnion(unclaimed)
                 resume(.ready) { $0.meets(event) }
+            }
+
+            mutating func claim(_ interest: Kernel.Event.Interest) -> Bool {
+                guard !latched.isDisjoint(with: interest) else { return false }
+                latched.subtract(interest)
+                return true
             }
 
             mutating func cancel(token: UInt64) {
