@@ -16,6 +16,7 @@ let package = Package(
         .library(name: "Thread Event", targets: ["Thread Event"]),
         .library(name: "Thread Event Stream", targets: ["Thread Event Stream"]),
         .library(name: "Thread Completion", targets: ["Thread Completion"]),
+        .library(name: "Thread Completion Stream", targets: ["Thread Completion Stream"]),
         .library(name: "Thread Lease", targets: ["Thread Lease"]),
         .library(name: "Thread Factory", targets: ["Thread Factory"]),
     ],
@@ -196,6 +197,15 @@ let package = Package(
                 .product(name: "Dictionary", package: "dictionary", condition: .when(traits: ["Completion"])),
                 .product(name: "Hash Table Indexed", package: "hash-table", condition: .when(traits: ["Completion"])),
                 .product(name: "Storage", package: "storage", condition: .when(traits: ["Completion"])),
+            ]
+        ),
+        .target(
+            name: "Thread Completion Stream",
+            dependencies: [
+                .target(name: "Thread Completion"),
+                .product(name: "Byte", package: "byte", condition: .when(traits: ["Completion"])),
+                .product(name: "Kernel", package: "kernel", condition: .when(traits: ["Completion"])),
+                .product(name: "Stream", package: "stream", condition: .when(traits: ["Completion"])),
             ]
         ),
         .testTarget(
