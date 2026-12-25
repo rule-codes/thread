@@ -142,19 +142,19 @@
                 try await actor.attach(first.socket)
 
                 let cancelled = Self.receive(on: actor, first)
-                while await actor.submissions < Cardinal.one { await Task.yield() }
+                #expect(await actor.submissions == Cardinal.one)
                 cancelled.cancel()
                 #expect(await cancelled.value == .cancelled)
 
                 let before = await actor.submissions
                 let stopped = Self.receive(on: actor, first)
-                while await actor.submissions == before { await Task.yield() }
+                #expect(await actor.submissions > before)
                 await actor.shutdown()
                 #expect(await stopped.value == .shutdown)
             }
 
             static func receive(on actor: Kernel.Completion.Actor, _ held: Held) -> Task<Kernel.Completion.Failure?, Never> {
-                Task { () async -> Kernel.Completion.Failure? in
+                Task.immediate { () async -> Kernel.Completion.Failure? in
                     let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: 8, alignment: 1)
                     defer { unsafe buffer.deallocate() }
                     let address = unsafe Memory.Address(buffer.baseAddress!)
