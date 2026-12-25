@@ -101,60 +101,70 @@ import Testing
         }
 
         @Test
-        func `a polling loop lives while an enqueue wakes it, though its job releases the executor`() async throws {
-            let moment = Kernel.Thread.Test.Harness(Moment())
-            let watched = Watched()
-            try await Self.release(moment) {
-                let source = Kernel.Event.Source(
-                    driver: Kernel.Event.Driver(
-                        add: { _, _, _, _ in },
-                        modify: { _, _, _, _, _ in },
-                        remove: { _, _, _ in },
-                        arm: { _, _, _ in },
-                        poll: { deadline, _ in
-                            if deadline == nil { Self.sleep(moment) }
-                            return 0
-                        },
-                        close: {}
-                    ),
-                    wakeup: Kernel.Wakeup.Channel(signal: { Self.signal(moment) { watched.loop != nil } })
-                )
-                let executor = Thread.Executor.Polling(source: source) { _ in .continue }
-                watched.loop = executor.loop
-                watched.executor = executor
-                return executor
+        func `a polling loop lives while an enqueue wakes it, though its job releases the executor`() async {
+            await Thread.Executor.Test.Turn.exit.take()
+            defer { Thread.Executor.Test.Turn.exit.give() }
+
+            await #expect(processExitsWith: .success) {
+                let moment = Kernel.Thread.Test.Harness(`Thread.Executor.holding Tests`.Moment())
+                let watched = `Thread.Executor.holding Tests`.Watched()
+                try await `Thread.Executor.holding Tests`.release(moment) {
+                    let source = Kernel.Event.Source(
+                        driver: Kernel.Event.Driver(
+                            add: { _, _, _, _ in },
+                            modify: { _, _, _, _, _ in },
+                            remove: { _, _, _ in },
+                            arm: { _, _, _ in },
+                            poll: { deadline, _ in
+                                if deadline == nil { `Thread.Executor.holding Tests`.sleep(moment) }
+                                return 0
+                            },
+                            close: {}
+                        ),
+                        wakeup: Kernel.Wakeup.Channel(signal: { `Thread.Executor.holding Tests`.signal(moment) { watched.loop != nil } })
+                    )
+                    let executor = Thread.Executor.Polling(source: source) { _ in .continue }
+                    watched.loop = executor.loop
+                    watched.executor = executor
+                    return executor
+                }
+                #expect(`Thread.Executor.holding Tests`.released(watched, moment))
+                #expect(moment.withLock { $0.held } == true)
             }
-            #expect(Self.released(watched, moment))
-            #expect(moment.withLock { $0.held } == true)
         }
 
         @Test
-        func `a completion loop lives while an enqueue wakes it, though its job releases the executor`() async throws {
-            let moment = Kernel.Thread.Test.Harness(Moment())
-            let watched = Watched()
-            try await Self.release(moment) {
-                let kernel = Kernel.Completion(
-                    driver: Kernel.Completion.Driver(
-                        submit: { _, _ in },
-                        flush: { .zero },
-                        drain: { _ in .zero },
-                        wait: { _, _ in
-                            Self.sleep(moment)
-                            return .wakeup
-                        },
-                        close: {}
-                    ),
-                    wakeup: Kernel.Wakeup.Channel(signal: { Self.signal(moment) { watched.loop != nil } }),
-                    notification: nil,
-                    capabilities: .init()
-                )
-                let executor = Thread.Executor.Completion(kernel: kernel) { _ in .continue }
-                watched.loop = executor.loop
-                watched.executor = executor
-                return executor
+        func `a completion loop lives while an enqueue wakes it, though its job releases the executor`() async {
+            await Thread.Executor.Test.Turn.exit.take()
+            defer { Thread.Executor.Test.Turn.exit.give() }
+
+            await #expect(processExitsWith: .success) {
+                let moment = Kernel.Thread.Test.Harness(`Thread.Executor.holding Tests`.Moment())
+                let watched = `Thread.Executor.holding Tests`.Watched()
+                try await `Thread.Executor.holding Tests`.release(moment) {
+                    let kernel = Kernel.Completion(
+                        driver: Kernel.Completion.Driver(
+                            submit: { _, _ in },
+                            flush: { .zero },
+                            drain: { _ in .zero },
+                            wait: { _, _ in
+                                `Thread.Executor.holding Tests`.sleep(moment)
+                                return .wakeup
+                            },
+                            close: {}
+                        ),
+                        wakeup: Kernel.Wakeup.Channel(signal: { `Thread.Executor.holding Tests`.signal(moment) { watched.loop != nil } }),
+                        notification: nil,
+                        capabilities: .init()
+                    )
+                    let executor = Thread.Executor.Completion(kernel: kernel) { _ in .continue }
+                    watched.loop = executor.loop
+                    watched.executor = executor
+                    return executor
+                }
+                #expect(`Thread.Executor.holding Tests`.released(watched, moment))
+                #expect(moment.withLock { $0.held } == true)
             }
-            #expect(Self.released(watched, moment))
-            #expect(moment.withLock { $0.held } == true)
         }
     }
 

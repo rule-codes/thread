@@ -16,11 +16,16 @@ extension `Thread.Timeout Tests` {
 
         @Test
         func `an answer within a limit the kernel measures is what the wait gives, and the limit never expires`() async {
-            let expired = Count()
-            let answer = await Thread.Timeout.answer(within: .milliseconds(200), measured: .kernel, expired: { expired.add() }, { 42 })
-            #expect(answer == 42)
-            await Thread.Timeout.pause(.milliseconds(300), measured: .kernel)
-            #expect(expired.total == 0)
+            await Thread.Executor.Test.Turn.exit.take()
+            defer { Thread.Executor.Test.Turn.exit.give() }
+
+            await #expect(processExitsWith: .success) {
+                let expired = `Thread.Timeout Tests`.Count()
+                let answer = await Thread.Timeout.answer(within: .milliseconds(200), measured: .kernel, expired: { expired.add() }, { 42 })
+                #expect(answer == 42)
+                await Thread.Timeout.pause(.milliseconds(300), measured: .kernel)
+                #expect(expired.total == 0)
+            }
         }
 
         @Test

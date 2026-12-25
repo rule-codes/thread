@@ -271,49 +271,59 @@ extension `Thread.Executor.Cooperative Tests` {
 extension `Thread.Executor.Cooperative Tests` {
 
     @Test(.timeLimit(.minutes(1)))
-    func `shutdown while another thread runs it drains every accepted job and a job enqueued while draining there`() async throws {
-        let executor = Thread.Executor.Cooperative()
-        let helper = Cooperator(executor)
-        let started = Kernel.Thread.Test.Harness(false)
-        let released = Kernel.Thread.Test.Harness(false)
-        let runner = try Kernel.Thread.spawn { executor.run() }
+    func `shutdown while another thread runs it drains every accepted job and a job enqueued while draining there`() async {
+        await Thread.Executor.Test.Turn.exit.take()
+        defer { Thread.Executor.Test.Turn.exit.give() }
 
-        let blocker = Task { await helper.block(started: started, released: released) }
-        try started.wait(until: { $0 }, timeout: .seconds(10))
-        await Thread.Executor.Test.Order.until { helper.queued.count >= 1 }
-        let accepted = (0..<8).map { _ in Task { await helper.check() } }
-        await Thread.Executor.Test.Order.until { helper.queued.count >= 9 }
+        await #expect(processExitsWith: .success) {
+            let executor = Thread.Executor.Cooperative()
+            let helper = Cooperator(executor)
+            let started = Kernel.Thread.Test.Harness(false)
+            let released = Kernel.Thread.Test.Harness(false)
+            let runner = try Kernel.Thread.spawn { executor.run() }
 
-        executor.shutdown()
-        let draining = executor.runtime
-        let late = Task { await helper.check() }
-        await Thread.Executor.Test.Order.until { helper.queued.count >= 10 }
-        released.update { $0 = true }
-        try runner.join()
-        await blocker.value
+            let blocker = Task { await helper.block(started: started, released: released) }
+            try started.wait(until: { $0 }, timeout: .seconds(10))
+            await Thread.Executor.Test.Order.until { helper.queued.count >= 1 }
+            let accepted = (0..<8).map { _ in Task { await helper.check() } }
+            await Thread.Executor.Test.Order.until { helper.queued.count >= 9 }
 
-        var results: [Bool?] = []
-        for task in accepted { results.append(await task.value) }
-        #expect(results == [Bool?](repeating: true, count: 8))
-        #expect(await late.value == true)
-        #expect(draining == .draining)
-        #expect(executor.runtime == .terminated)
+            executor.shutdown()
+            let draining = executor.runtime
+            let late = Task { await helper.check() }
+            await Thread.Executor.Test.Order.until { helper.queued.count >= 10 }
+            released.update { $0 = true }
+            try runner.join()
+            await blocker.value
+
+            var results: [Bool?] = []
+            for task in accepted { results.append(await task.value) }
+            #expect(results == [Bool?](repeating: true, count: 8))
+            #expect(await late.value == true)
+            #expect(draining == .draining)
+            #expect(executor.runtime == .terminated)
+        }
     }
 
     @Test(.timeLimit(.minutes(1)))
     func `shutdown with no thread running it drains the accepted jobs on the calling thread`() async {
-        let executor = Thread.Executor.Cooperative()
-        let helper = Cooperator(executor)
-        #expect(executor.runtime == .running)
-        let accepted = (0..<4).map { _ in Task { await helper.check() } }
-        await Thread.Executor.Test.Order.until { helper.queued.count >= 4 }
+        await Thread.Executor.Test.Turn.exit.take()
+        defer { Thread.Executor.Test.Turn.exit.give() }
 
-        executor.shutdown()
-        #expect(executor.runtime == .terminated)
-        var results: [Bool?] = []
-        for task in accepted { results.append(await task.value) }
-        #expect(results == [Bool?](repeating: true, count: 4))
-        #expect(executor.isIsolatingCurrentContext() == false)
+        await #expect(processExitsWith: .success) {
+            let executor = Thread.Executor.Cooperative()
+            let helper = Cooperator(executor)
+            #expect(executor.runtime == .running)
+            let accepted = (0..<4).map { _ in Task { await helper.check() } }
+            await Thread.Executor.Test.Order.until { helper.queued.count >= 4 }
+
+            executor.shutdown()
+            #expect(executor.runtime == .terminated)
+            var results: [Bool?] = []
+            for task in accepted { results.append(await task.value) }
+            #expect(results == [Bool?](repeating: true, count: 4))
+            #expect(executor.isIsolatingCurrentContext() == false)
+        }
     }
 
     @Test
