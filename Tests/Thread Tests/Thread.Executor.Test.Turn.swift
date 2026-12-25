@@ -1,3 +1,5 @@
+import Kernel_Test_Support
+import Kernel_Thread
 import Synchronization
 
 @testable import Thread
@@ -42,5 +44,13 @@ extension Thread.Executor.Test.Turn {
             return state.waiting.removeFirst()
         }
         next?.resume()
+    }
+
+    static func limit(_ limit: Swift.Duration) {
+        _ = Kernel.Thread.trap {
+            let never = Kernel.Thread.Test.Harness(false)
+            do { try never.wait(until: { $0 }, timeout: limit) } catch {}
+            fatalError("the exit test did not end within \(limit)")
+        }
     }
 }

@@ -270,12 +270,13 @@ extension `Thread.Executor.Cooperative Tests` {
 
 extension `Thread.Executor.Cooperative Tests` {
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test
     func `shutdown while another thread runs it drains every accepted job and a job enqueued while draining there`() async {
         await Thread.Executor.Test.Turn.exit.take()
         defer { Thread.Executor.Test.Turn.exit.give() }
 
         await #expect(processExitsWith: .success) {
+            Thread.Executor.Test.Turn.limit(.seconds(60))
             let executor = Thread.Executor.Cooperative()
             let helper = Cooperator(executor)
             let started = Kernel.Thread.Test.Harness(false)
@@ -305,12 +306,13 @@ extension `Thread.Executor.Cooperative Tests` {
         }
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test
     func `shutdown with no thread running it drains the accepted jobs on the calling thread`() async {
         await Thread.Executor.Test.Turn.exit.take()
         defer { Thread.Executor.Test.Turn.exit.give() }
 
         await #expect(processExitsWith: .success) {
+            Thread.Executor.Test.Turn.limit(.seconds(60))
             let executor = Thread.Executor.Cooperative()
             let helper = Cooperator(executor)
             #expect(executor.runtime == .running)
