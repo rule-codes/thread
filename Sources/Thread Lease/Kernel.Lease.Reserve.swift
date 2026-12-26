@@ -43,7 +43,7 @@
             } catch {
                 switch error {
                 case .cancelled: throw .cancelled
-                case .shutdown, .creationFailed: throw .shutdown
+                case .shutdown, .creationFailed, .timeout: throw .shutdown
                 }
             }
             let address = Self.address(of: loan.resource)
