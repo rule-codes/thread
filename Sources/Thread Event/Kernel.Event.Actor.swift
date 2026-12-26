@@ -380,9 +380,56 @@
                         case .interrupted: throw .left(.cancelled)
                         }
                     }
-                    let registrationID = try register(Kernel.Descriptor(consume process), interest: .read)
-                    defer { deregister(registrationID) }
-                    try await wait(for: registrationID, interest: .read)
+                    #if os(Linux)
+                        try await wait(exit: Kernel.Descriptor(consume process))
+                    #else
+                        let registrationID = try register(Kernel.Descriptor(consume process), interest: .read)
+                        defer { deregister(registrationID) }
+                        try await wait(for: registrationID, interest: .read)
+                    #endif
+                }
+            }
+        #endif
+
+        #if os(Linux)
+            extension Kernel.Event.Actor {
+
+                public func wait(exit process: borrowing Kernel.Descriptor) async throws(Kernel.Event.Failure) {
+                    let registration: Registration
+                    do throws(Kernel.Event.Failure) {
+                        registration = try register(lent: process)
+                    } catch {
+                        guard case .right(.platform(.EEXIST)) = error else { throw error }
+                        try await wait(duplicating: process)
+                        return
+                    }
+                    try await wait(ending: registration, on: process)
+                }
+
+                private func wait(duplicating process: borrowing Kernel.Descriptor) async throws(Kernel.Event.Failure) {
+                    let duplicate: Kernel.Descriptor
+                    do throws(Kernel.Descriptor.Duplicate.Error) {
+                        duplicate = try Kernel.Descriptor.Duplicate.duplicate(process)
+                    } catch {
+                        throw .right(.invalidDescriptor)
+                    }
+                    let registration = try register(lent: duplicate)
+                    try await wait(ending: registration, on: duplicate)
+                }
+
+                private func wait(
+                    ending registration: consuming Registration,
+                    on process: borrowing Kernel.Descriptor
+                ) async throws(Kernel.Event.Failure) {
+                    let result: Result<Void, Kernel.Event.Failure>
+                    do throws(Kernel.Event.Failure) {
+                        try await wait(registration, for: .read)
+                        result = .success(())
+                    } catch {
+                        result = .failure(error)
+                    }
+                    deregister(registration, lent: process)
+                    try result.get()
                 }
             }
         #endif
