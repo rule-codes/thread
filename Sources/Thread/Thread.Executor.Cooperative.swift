@@ -32,7 +32,7 @@ extension Thread.Executor.Cooperative {
         clock: Kept
     ) {
         hops.record()
-        donated.schedule(UnownedJob(job), at: .init(after: delay, clock: clock), tolerance: Thread.Executor.Timed.Instant.tolerance(tolerance), as: self)
+        donated.schedule(UnownedJob(job), at: .init(after: delay, clock: clock), tolerance: Thread.Executor.Timed.Instant.tolerance(tolerance))
     }
 
     public func enqueue<Kept: _Concurrency.Clock>(
@@ -42,7 +42,7 @@ extension Thread.Executor.Cooperative {
         clock: Kept
     ) {
         hops.record()
-        donated.schedule(UnownedJob(job), at: .init(at: instant, clock: clock), tolerance: Thread.Executor.Timed.Instant.tolerance(tolerance), as: self)
+        donated.schedule(UnownedJob(job), at: .init(at: instant, clock: clock), tolerance: Thread.Executor.Timed.Instant.tolerance(tolerance))
     }
 
     public func asUnownedSerialExecutor() -> UnownedSerialExecutor {
@@ -57,7 +57,7 @@ extension Thread.Executor.Cooperative {
     }
 
     public func run(until condition: () -> Bool) {
-        donated.run(until: condition, as: self)
+        unsafe donated.run(until: condition, as: asUnownedSerialExecutor())
     }
 
     public func stop() {
@@ -65,7 +65,7 @@ extension Thread.Executor.Cooperative {
     }
 
     public func shutdown() {
-        donated.shutdown(as: self)
+        unsafe donated.shutdown(as: asUnownedSerialExecutor())
     }
 
     public var runtime: Executor.Runtime {
@@ -76,7 +76,7 @@ extension Thread.Executor.Cooperative {
 extension Thread.Executor.Cooperative {
 
     public func isIsolatingCurrentContext() -> Bool? {
-        donated.isIsolating(self)
+        donated.isIsolating
     }
 
     public func checkIsolated() {

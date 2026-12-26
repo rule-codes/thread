@@ -84,7 +84,7 @@ extension Thread.Executor.Main {
                 DispatchQueue.main.asyncAfter(wallDeadline: .now() + .nanoseconds(nanoseconds), execute: run)
             }
         #else
-            donated.schedule(job, at: instant, tolerance: tolerance, as: self)
+            donated.schedule(job, at: instant, tolerance: tolerance)
         #endif
     }
 }
@@ -97,7 +97,7 @@ extension Thread.Executor.Main {
         }
 
         public func run(until condition: () -> Bool) {
-            donated.run(until: condition, as: self)
+            unsafe donated.run(until: condition, as: asUnownedSerialExecutor())
         }
 
         public func stop() {
@@ -105,7 +105,7 @@ extension Thread.Executor.Main {
         }
 
         public func shutdown() {
-            donated.shutdown(as: self)
+            unsafe donated.shutdown(as: asUnownedSerialExecutor())
         }
 
         public var runtime: Executor.Runtime {
@@ -120,7 +120,7 @@ extension Thread.Executor.Main {
     extension Thread.Executor.Main {
 
         public func isIsolatingCurrentContext() -> Bool? {
-            donated.isIsolating(self)
+            donated.isIsolating
         }
 
         public func checkIsolated() {

@@ -14,6 +14,7 @@ extension Thread.Executor {
         private let closed: Atomic<Bool>
         private let stopped: Atomic<Bool>
         private let running: Atomic<Bool>
+        private let quit: Atomic<Int>
         // SAFETY: the queue outlives one run(until:); only the one thread that runs it takes the lock, never around a job, so it is not contended.
         private let queue: Mutex<Executor.Job.Priority>
         // SAFETY: the schedules outlive one run(until:) as the queue does; the thread that runs the executor takes the lock, and a timed enqueue on that thread, never around a job.
@@ -31,6 +32,7 @@ extension Thread.Executor {
             self.closed = .init(false)
             self.stopped = .init(false)
             self.running = .init(false)
+            self.quit = .init(Int.min)
             self.queue = .init(.init())
             let timed = Thread.Executor.Timed.Count()
             self.timed = timed
@@ -60,10 +62,9 @@ extension Thread.Executor.Donated {
     func schedule(
         _ job: UnownedJob,
         at instant: Thread.Executor.Timed.Instant,
-        tolerance: Swift.Duration,
-        as owner: some SerialExecutor
+        tolerance: Swift.Duration
     ) {
-        if isIsolating(owner) {
+        if isIsolating {
             schedules.withLock { $0.schedule(job, at: instant, tolerance: tolerance) }
             return
         }
@@ -74,7 +75,8 @@ extension Thread.Executor.Donated {
         )
     }
 
-    func run(until condition: () -> Bool, as owner: some SerialExecutor) {
+    @discardableResult
+    func run(until condition: () -> Bool, as executor: UnownedSerialExecutor) -> Int32? {
         let entered = running.compareExchange(
             expected: false,
             desired: true,
@@ -82,40 +84,59 @@ extension Thread.Executor.Donated {
         ).exchanged
         precondition(entered, "\(name): run() is already running, nested or on another thread")
         stopped.store(false, ordering: .sequentiallyConsistent)
-        loop(until: condition, as: owner)
+        quit.store(Int.min, ordering: .sequentiallyConsistent)
+        unsafe loop(until: condition, as: executor)
         running.store(false, ordering: .sequentiallyConsistent)
-        drainIfIdle(as: owner)
+        unsafe drainIfIdle(as: executor)
+        return exit
     }
 
-    private func loop(until condition: () -> Bool, as owner: some SerialExecutor) {
+    var exit: Int32? {
+        let code = quit.load(ordering: .sequentiallyConsistent)
+        return code == Int.min ? nil : Int32(truncatingIfNeeded: code)
+    }
+
+    private func loop(until condition: () -> Bool, as executor: UnownedSerialExecutor) {
         let previous = Thread.Executor.Current.slot.value
-        Thread.Executor.Current.slot.value = owner
+        Thread.Executor.Current.slot.value = self
         defer { Thread.Executor.Current.slot.value = previous }
 
         while !closed.load(ordering: .sequentiallyConsistent) {
-            if draining.load(ordering: .sequentiallyConsistent) { return drain(as: owner) }
+            if draining.load(ordering: .sequentiallyConsistent) { return unsafe drain(as: executor) }
             #if os(Windows)
-                if let message = inbox.message, message.pump() {
+                var isEmptied = true
+                switch inbox.message?.pump() {
+                case .quit(let code):
+                    quit.store(Int(code), ordering: .sequentiallyConsistent)
                     stopped.store(true, ordering: .sequentiallyConsistent)
+
+                case .more:
+                    isEmptied = false
+
+                case .emptied, nil:
+                    break
                 }
             #endif
             if stopped.load(ordering: .sequentiallyConsistent) || condition() { return }
             if let job = next() {
-                unsafe job.runSynchronously(on: owner.asUnownedSerialExecutor())
+                unsafe job.runSynchronously(on: executor)
                 continue
             }
+            #if os(Windows)
+                if isEmptied, inbox.message?.idle() == true { continue }
+            #endif
             inbox.sleep(until: schedules.withLock { $0.wake }, unless: { isHalted })
         }
     }
 
-    private func drain(as owner: some SerialExecutor) {
+    private func drain(as executor: UnownedSerialExecutor) {
         let previous = Thread.Executor.Current.slot.value
-        Thread.Executor.Current.slot.value = owner
+        Thread.Executor.Current.slot.value = self
         defer { Thread.Executor.Current.slot.value = previous }
 
         while !closed.load(ordering: .sequentiallyConsistent) {
             if let job = next() {
-                unsafe job.runSynchronously(on: owner.asUnownedSerialExecutor())
+                unsafe job.runSynchronously(on: executor)
                 continue
             }
             if flush() { continue }
@@ -157,13 +178,17 @@ extension Thread.Executor.Donated {
         inbox.wake()
     }
 
-    func shutdown(as owner: some SerialExecutor) {
+    func finish() {
         draining.store(true, ordering: .sequentiallyConsistent)
         inbox.wake()
-        drainIfIdle(as: owner)
     }
 
-    private func drainIfIdle(as owner: some SerialExecutor) {
+    func shutdown(as executor: UnownedSerialExecutor) {
+        finish()
+        unsafe drainIfIdle(as: executor)
+    }
+
+    private func drainIfIdle(as executor: UnownedSerialExecutor) {
         guard draining.load(ordering: .sequentiallyConsistent),
             !closed.load(ordering: .sequentiallyConsistent)
         else { return }
@@ -173,7 +198,7 @@ extension Thread.Executor.Donated {
             ordering: .sequentiallyConsistent
         ).exchanged
         guard entered else { return }
-        drain(as: owner)
+        unsafe drain(as: executor)
         running.store(false, ordering: .sequentiallyConsistent)
     }
 }
@@ -185,7 +210,7 @@ extension Thread.Executor.Donated {
         return draining.load(ordering: .sequentiallyConsistent) ? .draining : .running
     }
 
-    func isIsolating(_ owner: some SerialExecutor) -> Bool {
-        Thread.Executor.Current.slot.value === owner
+    var isIsolating: Bool {
+        Thread.Executor.Current.slot.value === self
     }
 }
