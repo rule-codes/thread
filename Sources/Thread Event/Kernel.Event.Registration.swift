@@ -2,6 +2,7 @@
     #if !os(Windows)
         public import Kernel_Event
         import Kernel
+        import Synchronization
 
         extension Kernel.Event {
 
@@ -31,7 +32,7 @@
                 _ attempt: (borrowing Kernel.Descriptor) throws(Kernel.Event.Failure) -> Value?
             ) async throws(Kernel.Event.Failure) -> Value {
                 while true {
-                    guard !Task.isCancelled else { throw .left(.cancelled) }
+                    guard !Task.isCancelled, !isCancelled else { throw .left(.cancelled) }
                     let seen = entry.count.load(ordering: .acquiring)
                     if let value = try attempt(entry.descriptor) { return value }
                     try await events.wait(for: interest, on: entry, since: seen)
@@ -40,6 +41,13 @@
 
             public func wait(for interest: Kernel.Event.Interest) async throws(Kernel.Event.Failure) {
                 try await events.wait(next: interest, on: entry)
+            }
+
+            public var isCancelled: Bool { entry.cancelled.load(ordering: .acquiring) }
+
+            public func cancel() {
+                guard !entry.cancelled.exchange(true, ordering: .acquiringAndReleasing) else { return }
+                events.cancel(entry.id)
             }
         }
     #endif

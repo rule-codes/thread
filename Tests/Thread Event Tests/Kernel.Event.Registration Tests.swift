@@ -38,6 +38,32 @@
                 await Kernel.Event.Registration.close(registration)
                 await actor.shutdown()
             }
+
+            @Test(.timeLimit(.minutes(1)))
+            func `cancelling a registration ends every wait on it, now and later, and leaves its descriptor open`() async throws {
+                let controller = Kernel.Event.Fake.Controller()
+                let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
+                let pipe = try Kernel.Pipe.pipe()
+                let registration = try await actor.register(try Kernel.Descriptor.Duplicate.duplicate(pipe.read), for: .read)
+                let id = registration.entry.id
+                let never = Ready()
+                let first = Task { try await Self.accept(on: registration, when: never) }
+                let second = Task { try await registration.wait(for: .read) }
+                while await actor.waiters(on: id) < 2 {
+                    try await Task.sleep(for: .milliseconds(1))
+                }
+
+                registration.cancel()
+
+                await #expect(throws: Kernel.Event.Failure.left(.cancelled)) { try await first.value }
+                await #expect(throws: Kernel.Event.Failure.left(.cancelled)) { try await second.value }
+                await #expect(throws: Kernel.Event.Failure.left(.cancelled)) { try await registration.wait(for: .read) }
+                #expect(registration.isCancelled)
+                let open = registration.descriptor.isValid
+                #expect(open)
+                await Kernel.Event.Registration.close(registration)
+                await actor.shutdown()
+            }
         }
 
         extension Kernel.Event.Actor.`Edge Case` {

@@ -73,6 +73,9 @@
                     case .cancel(let id, let token):
                         watched[id]?.cancel(token: token)
 
+                    case .end(let id):
+                        watched[id]?.cancel()
+
                     case .remove(let id):
                         guard let removed = watched.removeValue(forKey: id) else { continue }
                         loop?.deregister(id, lent: removed.entry.descriptor)

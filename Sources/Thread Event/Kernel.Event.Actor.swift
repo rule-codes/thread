@@ -419,7 +419,7 @@
                 on entry: Kernel.Event.Registration.Entry
             ) async throws(Kernel.Event.Failure) {
                 guard state.phase == .running else { throw .left(.shutdown) }
-                guard !Task.isCancelled else { throw .left(.cancelled) }
+                guard !Task.isCancelled, !entry.cancelled.load(ordering: .acquiring) else { throw .left(.cancelled) }
                 if state.watched[entry.id]?.claim(interest) == true { return }
                 try await wait(for: interest, on: entry, since: entry.count.load(ordering: .acquiring))
             }
@@ -431,7 +431,7 @@
             ) async throws(Kernel.Event.Failure) {
                 guard state.phase == .running else { throw .left(.shutdown) }
                 guard entry.count.load(ordering: .acquiring) == seen else { return }
-                guard !Task.isCancelled else { throw .left(.cancelled) }
+                guard !Task.isCancelled, !entry.cancelled.load(ordering: .acquiring) else { throw .left(.cancelled) }
 
                 state.tokens &+= 1
                 let token = state.tokens
@@ -453,6 +453,10 @@
 
             nonisolated func remove(_ id: Kernel.Event.ID) {
                 send(.remove(id))
+            }
+
+            nonisolated func cancel(_ id: Kernel.Event.ID) {
+                send(.end(id))
             }
 
             func settle() {

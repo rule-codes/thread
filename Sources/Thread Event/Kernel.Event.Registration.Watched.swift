@@ -37,6 +37,10 @@
                 resume(.cancelled) { $0.token == token }
             }
 
+            mutating func cancel() {
+                resume(.cancelled) { _ in true }
+            }
+
             consuming func end() {
                 for waiter in waiters { waiter.resume(.ended) }
             }
