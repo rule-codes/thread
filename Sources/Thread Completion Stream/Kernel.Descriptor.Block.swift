@@ -18,7 +18,7 @@
 
             static var brokenPipe: UInt32 { 109 }
 
-            var base: UnsafeMutableRawPointer { unsafe UnsafeMutableRawPointer(heap.base) }
+            var base: UnsafeMutableRawPointer { unsafe UnsafeMutableRawPointer(unchecked: heap.base) }
         }
     #endif
 #endif

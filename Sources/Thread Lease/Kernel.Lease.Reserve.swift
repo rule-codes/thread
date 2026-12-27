@@ -22,12 +22,18 @@
                 } catch {
                     return nil
                 }
+                let alignment: Memory.Alignment
+                do throws(Memory.Alignment.Error) {
+                    alignment = try Memory.Page.size.alignment
+                } catch {
+                    return nil
+                }
                 self.size = size
                 self.bytes = bytes
                 self.pool = Pool.Bounded<Memory.Heap>(
                     capacity: capacity,
                     create: { () async throws(Pool.Lifecycle.Error) -> sending Memory.Heap in
-                        Memory.Heap(byteCount: size, alignment: Memory.Page.size.alignment)
+                        Memory.Heap(byteCount: size, alignment: alignment)
                     },
                     destroy: { _ in }
                 )

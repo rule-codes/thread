@@ -139,7 +139,7 @@
         }
 
         package var base: UnsafeMutableRawPointer {
-            unsafe UnsafeMutableRawPointer(address)
+            unsafe UnsafeMutableRawPointer(unchecked: address)
         }
 
         package var first: UnsafeMutableRawPointer {
