@@ -113,6 +113,26 @@
             }
 
             @Test(.timeLimit(.minutes(1)))
+            func `a cancelled wait ends, also when the next wait takes the wakeup that told of it`() async throws {
+                let actor = try Kernel.Completion.Actor()
+                let listener = try Self.listener()
+                let first = try await actor.start(.accept, on: listener)
+                let second = try await actor.start(.accept, on: listener)
+                let waiting = Task { () async -> Kernel.Completion.Failure? in
+                    do throws(Kernel.Completion.Failure) {
+                        _ = try await actor.next(first)
+                        return nil
+                    } catch { return error }
+                }
+                while first.state.withLock({ unsafe $0.waiters.isEmpty }) { await Task.yield() }
+                let other = Task { await actor.wait(for: second, afterCancelling: waiting) }
+                #expect(await waiting.value == .cancelled)
+                await actor.cancel(second)
+                #expect(await other.value == .cancelled)
+                _ = consume listener
+            }
+
+            @Test(.timeLimit(.minutes(1)))
             func `more operations in one turn than the queue holds all complete`() async throws {
                 let actor = try Kernel.Completion.Actor()
                 let count = try await Task(executorPreference: actor.executor) {
@@ -131,6 +151,20 @@
             final class Reading: Sendable {
                 let pipe: Kernel.Pipe.Descriptors
                 init(_ pipe: consuming Kernel.Pipe.Descriptors) { self.pipe = pipe }
+            }
+        }
+
+        extension Kernel.Completion.Actor {
+
+            fileprivate func wait(
+                for series: Series,
+                afterCancelling waiting: Task<Kernel.Completion.Failure?, Never>
+            ) async -> Kernel.Completion.Failure? {
+                waiting.cancel()
+                do throws(Kernel.Completion.Failure) {
+                    _ = try await next(series)
+                    return nil
+                } catch { return error }
             }
         }
     #endif

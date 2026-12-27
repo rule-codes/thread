@@ -329,6 +329,7 @@
             private func reap() -> Bool {
                 var events: [Kernel.Completion.Event] = []
                 _ = completion.kernel.drain { events.append($0) }
+                state.receive()
                 guard !events.isEmpty else { return false }
                 state.dispatch(events.span)
                 return true
