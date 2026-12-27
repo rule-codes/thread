@@ -24,6 +24,8 @@
                 // SAFETY: a cancelled task and the last release of a registration run on any thread and must not wait; they leave a message here, and the loop's thread takes it at its next tick.
                 let messages = Mutex<[Kernel.Event.Registration.Message]>([])
 
+                private var taken: [Kernel.Event.Registration.Message] = []
+
                 init() {}
             }
         }
@@ -66,15 +68,20 @@
             }
 
             func receive() {
-                var taken: [Kernel.Event.Registration.Message] = []
-                messages.withLock { swap(&taken, &$0) }
-                for message in taken {
+                var received = taken
+                taken = []
+                messages.withLock { swap(&received, &$0) }
+                defer {
+                    received.removeAll(keepingCapacity: true)
+                    taken = received
+                }
+                for message in received {
                     switch message {
                     case .cancel(let id, let token):
-                        watched[id]?.cancel(token: token)
+                        modify(watched: id) { $0.cancel(token: token) }
 
                     case .end(let id):
-                        watched[id]?.cancel()
+                        modify(watched: id) { $0.cancel() }
 
                     case .remove(let id):
                         guard let removed = watched.removeValue(forKey: id) else { continue }
@@ -89,6 +96,24 @@
             ) -> R? {
                 guard let edge = edges.index(forKey: id) else { return nil }
                 return body(&edges.values[edge])
+            }
+
+            @discardableResult
+            func modify<R>(
+                watched id: Kernel.Event.ID,
+                _ body: (inout Kernel.Event.Registration.Watched) -> R
+            ) -> R? {
+                guard let index = watched.index(forKey: id) else { return nil }
+                return body(&watched.values[index])
+            }
+
+            @discardableResult
+            func modify<R>(
+                pending id: Kernel.Event.ID,
+                _ body: (inout Kernel.Event.Actor.Pending) -> R
+            ) -> R? {
+                guard let index = registrations.index(forKey: id) else { return nil }
+                return body(&registrations.values[index])
             }
 
             func cleanup() {

@@ -158,7 +158,7 @@
 
                 let id: Kernel.Event.ID
                 do throws(Kernel.Event.Driver.Error) {
-                    id = try polling.source.register(descriptor: consume descriptor, interest: interest)
+                    id = try polling.loop.waitSource.source.register(descriptor: consume descriptor, interest: interest)
                 } catch {
                     throw .right(Kernel.Event.Error(error))
                 }
@@ -176,7 +176,7 @@
 
                 let id: Kernel.Event.ID
                 do throws(Kernel.Event.Driver.Error) {
-                    id = try polling.source.register(lent: fd, interest: interest)
+                    id = try polling.loop.waitSource.source.register(lent: fd, interest: interest)
                 } catch {
                     throw .right(Kernel.Event.Error(error))
                 }
@@ -189,7 +189,7 @@
                 id: Kernel.Event.ID,
                 interest: Kernel.Event.Interest
             ) throws(Kernel.Event.Driver.Error) {
-                try polling.source.arm(id: id, interest: interest)
+                try polling.loop.waitSource.source.arm(id: id, interest: interest)
             }
 
             private func remove(
@@ -209,13 +209,13 @@
 
                 guard state.phase == .running else { throw .left(.shutdown) }
                 if let latched = state.registrations[registrationID]?.latched, !latched.isDisjoint(with: interest) {
-                    state.registrations[registrationID]?.latched.subtract(interest)
+                    state.modify(pending: registrationID) { $0.latched.subtract(interest) }
                     return
                 }
                 let ends = Async.Channel<Kernel.Event, Never>.ends(capacity: 1)
                 let sender = Ownership.Slot(ends.sender)
                 var receiver = ends.receiver
-                state.registrations[registrationID]?.senders.append(sender, for: interest)
+                state.modify(pending: registrationID) { $0.senders.append(sender, for: interest) }
 
                 do throws(Kernel.Event.Driver.Error) {
                     try arm(id: registrationID, interest: interest)
@@ -273,7 +273,7 @@
                 }
                 registration.senders.closeAll()
                 do throws(Kernel.Event.Driver.Error) {
-                    try polling.source.deregister(id: registrationID)
+                    try polling.loop.waitSource.source.deregister(id: registrationID)
                 } catch {
 
                 }
@@ -285,7 +285,7 @@
                 }
                 registration.senders.closeAll()
                 do throws(Kernel.Event.Driver.Error) {
-                    try polling.source.deregister(id: registrationID, lent: fd)
+                    try polling.loop.waitSource.source.deregister(id: registrationID, lent: fd)
                 } catch {
 
                 }
@@ -300,7 +300,7 @@
                 guard state.phase == .running else { throw .left(.shutdown) }
                 let id: Kernel.Event.ID
                 do throws(Kernel.Event.Driver.Error) {
-                    id = try polling.source.register(lent: fd, interest: [.read, .write])
+                    id = try polling.loop.waitSource.source.register(lent: fd, interest: [.read, .write])
                 } catch {
                     throw .right(Kernel.Event.Error(error))
                 }
@@ -360,7 +360,7 @@
                 guard let edge = state.edges.removeValue(forKey: id) else { return }
                 edge.end()
                 do throws(Kernel.Event.Driver.Error) {
-                    try polling.source.deregister(id: id, lent: fd)
+                    try polling.loop.waitSource.source.deregister(id: id, lent: fd)
                 } catch {
 
                 }
@@ -452,7 +452,7 @@
                 if interest.contains(.write) { Self.survives }
                 let id: Kernel.Event.ID
                 do throws(Kernel.Event.Driver.Error) {
-                    id = try polling.source.register(lent: descriptor, interest: interest)
+                    id = try polling.loop.waitSource.source.register(lent: descriptor, interest: interest)
                 } catch {
                     throw .right(Kernel.Event.Error(error))
                 }
@@ -467,7 +467,7 @@
             ) async throws(Kernel.Event.Failure) {
                 guard state.phase == .running else { throw .left(.shutdown) }
                 guard !Task.isCancelled, !entry.cancelled.load(ordering: .acquiring) else { throw .left(.cancelled) }
-                if state.watched[entry.id]?.claim(interest) == true { return }
+                if state.modify(watched: entry.id, { $0.claim(interest) }) == true { return }
                 try await wait(for: interest, on: entry, since: entry.count.load(ordering: .acquiring))
             }
 
@@ -484,9 +484,8 @@
                 let token = state.tokens
                 let outcome = await withTaskCancellationHandler {
                     await unsafe withUnsafeContinuation { (continuation: UnsafeContinuation<Edge.Outcome, Never>) in
-                        unsafe state.watched[entry.id]?.waiters.append(
-                            Kernel.Event.Registration.Waiter(interest: interest, token: token, continuation: continuation)
-                        )
+                        let waiter = unsafe Kernel.Event.Registration.Waiter(interest: interest, token: token, continuation: continuation)
+                        state.modify(watched: entry.id) { $0.add(waiter) }
                     }
                 } onCancel: {
                     send(.cancel(entry.id, token: token))

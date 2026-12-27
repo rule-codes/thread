@@ -68,6 +68,53 @@
 
         extension Kernel.Event.Actor.`Edge Case` {
 
+            @Test(.timeLimit(.minutes(1)))
+            func `cancelling the first wait leaves the second, and a later one, to be ended by the event`() async throws {
+                let controller = Kernel.Event.Fake.Controller()
+                let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
+                let pipe = try Kernel.Pipe.pipe()
+                let registration = try await actor.register(try Kernel.Descriptor.Duplicate.duplicate(pipe.read), for: .read)
+                let id = registration.entry.id
+                let first = Task { try await registration.wait(for: .read) }
+                while await actor.waiters(on: id) < 1 {
+                    try await Task.sleep(for: .milliseconds(1))
+                }
+                let second = Task { try await registration.wait(for: .read) }
+                while await actor.waiters(on: id) < 2 {
+                    try await Task.sleep(for: .milliseconds(1))
+                }
+
+                first.cancel()
+                await #expect(throws: Kernel.Event.Failure.left(.cancelled)) { try await first.value }
+                let third = Task { try await registration.wait(for: .read) }
+                while await actor.waiters(on: id) < 2 {
+                    try await Task.sleep(for: .milliseconds(1))
+                }
+                controller.pushEvent(Kernel.Event(id: id, interest: .read, flags: []))
+                try await second.value
+                try await third.value
+
+                #expect(await actor.waiters(on: id) == 0)
+                await Kernel.Event.Registration.close(registration)
+                await actor.shutdown()
+            }
+
+            @Test
+            func `changing what is not registered does nothing and says so`() {
+                let state = Kernel.Event.Actor.State()
+                let id = Kernel.Event.ID(UInt(7))
+
+                #expect(state.modify(watched: id) { _ in true } == nil)
+                #expect(state.modify(pending: id) { _ in true } == nil)
+
+                state.registrations[id] = Kernel.Event.Actor.Pending()
+                #expect(state.modify(pending: id) { $0.latched = .read } != nil)
+                #expect(state.registrations[id]?.latched == .read)
+            }
+        }
+
+        extension Kernel.Event.Actor.`Edge Case` {
+
             final class Ready: Sendable {
                 let value = Atomic<Bool>(false)
             }
@@ -83,7 +130,7 @@
         extension Kernel.Event.Actor {
 
             fileprivate func waiters(on id: Kernel.Event.ID) -> Int {
-                state.watched[id]?.waiters.count ?? 0
+                state.watched[id]?.waiting ?? 0
             }
         }
     #endif
