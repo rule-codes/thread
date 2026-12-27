@@ -29,7 +29,10 @@
         nonisolated(unsafe) static let queued: UnownedJob = {
             let job = UnsafeMutableRawPointer.allocate(byteCount: 64, alignment: 16)
             unsafe job.initializeMemory(as: Swift.UInt.self, repeating: 0, count: 8)
-            return Executor.Job.Link(word: Swift.UInt(bitPattern: job)).job
+            guard let word = Executor.Job.Inbox.Word(Swift.UInt(bitPattern: job)) else {
+                preconditionFailure("the job is aligned to sixteen bytes")
+            }
+            return Executor.Job.Link(word: word).job
         }()
 
         static let occupied: Thread.Executor = {

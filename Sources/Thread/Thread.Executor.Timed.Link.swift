@@ -21,15 +21,18 @@ extension Thread.Executor.Timed.Link {
 
 extension Thread.Executor.Timed.Link: __StackAtomicLinkProtocol {
 
-    init(word: UInt) {
-        guard let pointer = unsafe UnsafeRawPointer(bitPattern: word) else {
+    init(word: Thread.Executor.Timed.Inbox.Word) {
+        guard let pointer = unsafe UnsafeRawPointer(bitPattern: word.bits) else {
             preconditionFailure("a timed node's word is its address")
         }
         unsafe self.node = Unmanaged<Thread.Executor.Timed.Node>.fromOpaque(pointer)
     }
 
-    var word: UInt {
-        UInt(bitPattern: unsafe node.toOpaque())
+    var word: Thread.Executor.Timed.Inbox.Word {
+        guard let word = Thread.Executor.Timed.Inbox.Word(UInt(bitPattern: unsafe node.toOpaque())) else {
+            preconditionFailure("a timed node's word is its aligned address")
+        }
+        return word
     }
 
     var link: UInt {
