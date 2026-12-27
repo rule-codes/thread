@@ -99,56 +99,56 @@
   },
   {
     "place": "Sources/Thread Lease/Kernel.Lease.swift span precondition",
-    "digest": "49023d742064fb07-306ee6bf3032f2a9",
+    "digest": "faea3e452e2cb455-9e4c2eb0f6c5207f",
     "claim": "safe",
     "reason": "`count` is never negative and `start + count` never passes `capacity`: filled(_:) guards both, truncate(to:) and remove(first:) guard against `count`, and append adds what an output span of `freeCapacity` bytes was given.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Lease/Kernel.Lease.swift mutableSpan precondition",
-    "digest": "8e9f6e86ff064d87-306ee6bf3032f2a9",
+    "digest": "5bcafd9d1db9629d-9e4c2eb0f6c5207f",
     "claim": "safe",
     "reason": "`count` is never negative and `start + count` never passes `capacity`: filled(_:) guards both, truncate(to:) and remove(first:) guard against `count`, and append adds what an output span of `freeCapacity` bytes was given.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Lease/Kernel.Lease.swift freeCapacity arithmetic",
-    "digest": "6615005fe0395fe7-1913136bcb7d65ab",
+    "digest": "6615005fe0395fe7-836db3940f1dde71",
     "claim": "safe",
     "reason": "`capacity` is at least 0 by the max in init, and `count` is between 0 and `capacity`: filled(_:), truncate(to:) and remove(first:) guard it, and append adds at most `freeCapacity`.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Lease/Kernel.Lease.swift append unseen",
-    "digest": "94abd1e7fb16a5b9-caaa268a42aec626",
+    "digest": "b2e2e9a1e4054470-49244f8445c6f10e",
     "claim": "safe",
     "reason": "copyMemory needs a count that is not negative and bytes that are the lease's own. `count` is never negative and `start + count` never passes `capacity`: filled(_:), truncate(to:) and remove(first:) guard both.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Lease/Kernel.Lease.swift append precondition",
-    "digest": "0303c1438949ee05-caaa268a42aec626",
+    "digest": "bcfbb66a70981db9-49244f8445c6f10e",
     "claim": "safe",
     "reason": "The count is `freeCapacity`, which is `capacity - count` and never negative, for `count` never passes `capacity`: filled(_:), truncate(to:) and remove(first:) guard it, and append adds at most `freeCapacity`.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Lease/Kernel.Lease.swift took arithmetic",
-    "digest": "85203717dde3b72a-b630055623203cd3",
+    "digest": "85203717dde3b72a-e7da8b272c581479",
     "claim": "safe",
     "reason": "What is added is the number of bytes in the output span over `buffer`, which holds `freeCapacity` bytes, `capacity - count`; or 0 for another span. So the sum is at most `capacity`.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Lease/Kernel.Lease.swift remove arithmetic",
-    "digest": "917eab251cb92fa7-9b150fac005da811",
+    "digest": "917eab251cb92fa7-45a38cfb80c2236f",
     "claim": "safe",
     "reason": "`removed` is at most `count` by the guard before it, and `start + count` never passes `capacity`, so the sum is at most `capacity`.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Lease/Kernel.Lease.swift remove arithmetic",
-    "digest": "3ab96675a4c9f970-9b150fac005da811",
+    "digest": "3ab96675a4c9f970-45a38cfb80c2236f",
     "claim": "safe",
     "reason": "`removed` is at most `self.count` by the guard before it, and Int(clamping:) gives no negative number, so the result is between 0 and the count before.",
     "writer": 9604
