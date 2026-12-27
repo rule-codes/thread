@@ -79,6 +79,6 @@ extension Thread.Executor.Sharded {
 
     public var affinities: [Executor.Affinity] {
         let total = executors.count
-        return (0..<total).map { Executor.Affinity(index: Ordinal(UInt($0)), count: Cardinal(UInt(total))) }
+        return (0..<total).compactMap { Executor.Affinity(index: Ordinal(UInt($0)), count: Cardinal(UInt(total))) }
     }
 }

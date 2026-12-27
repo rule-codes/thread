@@ -60,7 +60,7 @@ extension Executor.Affinity.Test.`Edge Case` {
     @Test
     func `boundary index equal to count minus one is the last valid position`() {
         let affinity = Executor.Affinity(index: Ordinal(UInt(3)), count: Cardinal(UInt(4)))
-        #expect(affinity.index == 3)
-        #expect(affinity.count == 4)
+        #expect(affinity?.index == 3)
+        #expect(affinity?.count == 4)
     }
 }
