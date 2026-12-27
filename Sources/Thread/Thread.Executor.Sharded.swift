@@ -12,16 +12,16 @@ extension Thread.Executor {
         internal let executors: [Thread.Executor]
         public let count: Kernel.Thread.Count
 
-        private let cursor: CPU.Cache.Padded<Atomic<Index<Kernel.Thread>>>
+        private let cursor: CPU.Cache.Padded<Atomic<UInt>>
 
         public init(_ options: Options = .init()) {
             self.count = options.count
             let override = options.override
             let thread = options.thread.named("sharded")
-            self.executors = Array(count: options.count) { position in
-                Thread.Executor(override: override, thread: thread.numbered(position))
+            self.executors = (0..<UInt(options.count.underlying)).map { position in
+                Thread.Executor(override: override, thread: thread.numbered(Index<Kernel.Thread>(Ordinal(position))))
             }
-            self.cursor = .init(Atomic<Index<Kernel.Thread>>(.zero))
+            self.cursor = .init(Atomic<UInt>(0))
         }
     }
 }
@@ -29,11 +29,16 @@ extension Thread.Executor {
 extension Thread.Executor.Sharded {
 
     public func next() -> Thread.Executor {
-        executors[cursor.value.advance(within: count)]
+        executor(at: cursor.value.wrappingAdd(1, ordering: .relaxed).oldValue)
     }
 
     public func executor(at index: Index<Kernel.Thread>) -> Thread.Executor {
-        executors[index % count]
+        executor(at: UInt(bitPattern: Int(bitPattern: index)))
+    }
+
+    private func executor(at turn: UInt) -> Thread.Executor {
+        precondition(!executors.isEmpty, "Thread.Executor.Sharded: a pool of no threads has no executor")
+        return executors[Int(turn % UInt(executors.count))]
     }
 
     public func isIsolatingCurrentContext() -> Bool? {

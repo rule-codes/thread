@@ -19,8 +19,11 @@ extension Thread.Executor {
         public init(_ options: Options = .init()) {
             self.count = options.count
             let timed = Thread.Executor.Timed.Count()
+            let workers = (0..<UInt(options.count.underlying)).map { position in
+                Worker(id: Index<Kernel.Thread>(Ordinal(position)), count: timed)
+            }
             let crew = Crew(
-                workers: Array(count: options.count) { position in Worker(id: position, count: timed) },
+                workers: workers,
                 count: options.count,
                 timed: timed,
                 followsOverride: options.override == .tracked

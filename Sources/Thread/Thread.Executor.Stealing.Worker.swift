@@ -110,7 +110,7 @@ extension Thread.Executor.Stealing.Worker {
             Ownership.Retained<Thread.Executor.Stealing.Crew>(crew)
         ) { retained in
             let crew = retained.consume()
-            crew.workers[id].runLoop(crew: crew)
+            crew.workers[unchecked: id].runLoop(crew: crew)
         }
     }
 
@@ -160,19 +160,18 @@ extension Thread.Executor.Stealing.Worker {
     }
 
     private func steal(crew: Thread.Executor.Stealing.Crew) -> UnownedJob? {
-        let count = crew.count
-        guard count > .one else { return nil }
+        let count = UInt(crew.count.underlying)
+        guard count > 1 else { return nil }
         var contended = true
         while contended {
             contended = false
-            var victim = Index<Kernel.Thread>(Ordinal(UInt(nextRandom()))) % count
-            var visited = Index<Kernel.Thread>.zero
-            while visited < count {
-                if victim != id, let job = crew.workers[victim].steal(contended: &contended) {
+            var victim = UInt(nextRandom()) % count
+            for _ in 0..<count {
+                let index = Index<Kernel.Thread>(Ordinal(victim))
+                if index != id, let job = crew.workers[unchecked: index].steal(contended: &contended) {
                     return job
                 }
-                victim = (victim + .one) % count
-                visited += .one
+                victim = victim == count - 1 ? 0 : victim + 1
             }
         }
         return nil
