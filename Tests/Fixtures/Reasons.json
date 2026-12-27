@@ -152,5 +152,47 @@
     "claim": "safe",
     "reason": "`removed` is at most `self.count` by the guard before it, and Int(clamping:) gives no negative number, so the result is between 0 and the count before.",
     "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Event/Kernel.Event.Actor.swift Kernel.Event.Actor.survives unrun",
+    "digest": "99bff108925d2772",
+    "claim": "unreachable",
+    "reason": "sigaction fails only for a signal that does not exist or cannot be caught, or for a bad address. `survives` asks for `.pipe` in both calls and hands over values of its own. The compiler asks for the catch because both calls are declared to throw.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Lease/Kernel.Lease.Reserve.swift Kernel.Lease.Reserve.init unrun",
+    "digest": "847756ad9e7e7177",
+    "claim": "unreachable",
+    "reason": "`Memory.Page.size.alignment` throws only for a size that is not a power of two, and the page size of every system is one. No argument of `init` reaches it, and the compiler asks for the catch.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Event/Kernel.Event.Actor.State.Table.swift Kernel.Event.Actor.State.Table.receive call",
+    "digest": "8eb3531dd334c921",
+    "claim": "unnoticeable",
+    "reason": "Without it a message is only handled again, to no effect: `.cancel` names a token no later wait has, `.end` an entry whose `cancelled` refuses every later wait, `.remove` an id that has left `watched`. It frees memory.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Event/Kernel.Event.Actor.swift Thread.Executor.Polling.Outcome.init call",
+    "digest": "594837344ccee4a6",
+    "claim": "unnoticeable",
+    "reason": "The yield only gives other threads the processor before the next poll. The outcome is `.continue` with it and without it.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Event/Kernel.Event.Registration.Watched.swift Kernel.Event.Registration.Watched.add comparison",
+    "digest": "40325c1c8e822c33",
+    "claim": "unnoticeable",
+    "reason": "`first` only saves the array its allocation. With the change `first` stays nil and every waiter goes to `others`, which `waiting`, `signal`, `resume` and `end` treat in the same way.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Lease/Kernel.Lease.Home.swift Kernel.Lease.Home.recycle call",
+    "digest": "7d01299718840f84",
+    "claim": "unnoticeable",
+    "reason": "The buffer goes back to its ring either way: `buffer` is the last owner, and its deinit gives it back when `recycle` ends. The lock only orders the return with a `lease` or `recycle` on another thread, and no result shows that order.",
+    "writer": 9604
   }
 ]
