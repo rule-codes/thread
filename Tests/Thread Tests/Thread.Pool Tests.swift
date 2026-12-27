@@ -14,8 +14,6 @@ extension Thread.Pool {
 }
 
 extension Thread.Pool.Test {
-    enum Admission {}
-
     struct Failure: Swift.Error, Equatable {}
 
     struct Resource: ~Copyable {
@@ -77,17 +75,23 @@ extension Thread.Pool.Test.Unit {
 
 extension Thread.Pool.Test.`Edge Case` {
     @Test
-    func `capacity rejects work beyond admitted and queued bounds`() async {
+    func `capacity rejects work beyond admitted and queued bounds`() async throws {
+        let clock = Clock.Test()
         let pool = Thread.Pool(
-            .init(workers: .init(1), admitted: .init(UInt(1)), queued: .init(UInt(1)))
+            .init(
+                workers: .init(1),
+                admitted: .init(UInt(1)),
+                queued: .init(UInt(1)),
+                clock: Clock.`Any`(clock)
+            )
         )
-        let started = Thread.Gate()
+        let started = Thread.Executor.Test.Signal()
         let release = Thread.Gate()
 
         let first = Task { () -> Int? in
             do throws(Thread.Pool.Error) {
                 return try await pool.run {
-                    started.open()
+                    started.send()
                     release.wait()
                     return 1
                 }
@@ -96,17 +100,17 @@ extension Thread.Pool.Test.`Edge Case` {
                 return nil
             }
         }
-        #expect(await started.opened(within: .seconds(5)))
+        await started.wait()
 
         let second = Task { () -> Int? in
             do throws(Thread.Pool.Error) {
-                return try await pool.run { 2 }
+                return try await pool.run(timeout: .seconds(3600)) { 2 }
             } catch {
                 Issue.record("Second operation failed: \(error)")
                 return nil
             }
         }
-        await Thread.Pool.Test.Admission.wait(in: pool)
+        try await clock.asleep(until: clock.now.advanced(by: .seconds(3600)))
 
         do throws(Thread.Pool.Error) {
             _ = try await pool.run { 3 }
@@ -128,16 +132,14 @@ extension Thread.Pool.Test.`Edge Case` {
         let pool = Thread.Pool(
             .init(workers: .init(1), admitted: .init(UInt(1)), queued: .init(UInt(0)))
         )
-        let started = Thread.Gate()
+        let started = Thread.Executor.Test.Signal()
         let release = Thread.Gate()
-        let finished = Thread.Gate()
         let census = Kernel.Thread.Test.Harness(0)
 
         let request = Task { () -> Thread.Pool.Error? in
-            defer { finished.open() }
             do throws(Thread.Pool.Error) {
                 _ = try await pool.run {
-                    started.open()
+                    started.send()
                     release.wait()
                     return Thread.Pool.Test.Resource(census)
                 }
@@ -147,9 +149,8 @@ extension Thread.Pool.Test.`Edge Case` {
             }
         }
 
-        #expect(await started.opened(within: .seconds(5)))
+        await started.wait()
         request.cancel()
-        #expect(await finished.opened(within: .seconds(5)))
         #expect(await request.value == .cancelled)
         #expect(census.withLock { $0 } == 0)
 
@@ -159,7 +160,7 @@ extension Thread.Pool.Test.`Edge Case` {
     }
 
     @Test
-    func `timeout uses the total budget including admission`() async {
+    func `timeout uses the total budget including admission`() async throws {
         let clock = Clock.Test()
         let pool = Thread.Pool(
             .init(
@@ -169,16 +170,15 @@ extension Thread.Pool.Test.`Edge Case` {
                 clock: Clock.`Any`(clock)
             )
         )
-        let firstStarted = Thread.Gate()
+        let firstStarted = Thread.Executor.Test.Signal()
         let firstRelease = Thread.Gate()
-        let secondStarted = Thread.Gate()
+        let secondStarted = Thread.Executor.Test.Signal()
         let secondRelease = Thread.Gate()
-        let secondFinished = Thread.Gate()
 
         let first = Task { () -> Int? in
             do throws(Thread.Pool.Error) {
                 return try await pool.run {
-                    firstStarted.open()
+                    firstStarted.send()
                     firstRelease.wait()
                     return 1
                 }
@@ -187,13 +187,12 @@ extension Thread.Pool.Test.`Edge Case` {
                 return nil
             }
         }
-        #expect(await firstStarted.opened(within: .seconds(5)))
+        await firstStarted.wait()
 
         let second = Task { () -> Thread.Pool.Error? in
-            defer { secondFinished.open() }
             do throws(Thread.Pool.Error) {
                 _ = try await pool.run(timeout: .milliseconds(600)) {
-                    secondStarted.open()
+                    secondStarted.send()
                     secondRelease.wait()
                     return 2
                 }
@@ -202,13 +201,12 @@ extension Thread.Pool.Test.`Edge Case` {
                 return error
             }
         }
-        await Thread.Pool.Test.Admission.wait(in: pool)
+        try await clock.asleep(until: clock.now.advanced(by: .milliseconds(600)))
         await clock.advance(by: .milliseconds(300))
         firstRelease.open()
-        #expect(await secondStarted.opened(within: .seconds(5)))
+        await secondStarted.wait()
 
         await clock.advance(by: .milliseconds(300))
-        #expect(await secondFinished.opened(within: .seconds(5)))
         #expect(await second.value == .timeout)
         secondRelease.open()
         let value = await first.value
@@ -217,7 +215,7 @@ extension Thread.Pool.Test.`Edge Case` {
     }
 
     @Test
-    func `timeout rejects queued work and releases its reservation`() async {
+    func `timeout rejects queued work and releases its reservation`() async throws {
         let clock = Clock.Test()
         let pool = Thread.Pool(
             .init(
@@ -227,15 +225,14 @@ extension Thread.Pool.Test.`Edge Case` {
                 clock: Clock.`Any`(clock)
             )
         )
-        let firstStarted = Thread.Gate()
+        let firstStarted = Thread.Executor.Test.Signal()
         let firstRelease = Thread.Gate()
         let secondStarted = Thread.Gate()
-        let secondFinished = Thread.Gate()
 
         let first = Task { () -> Int? in
             do throws(Thread.Pool.Error) {
                 return try await pool.run {
-                    firstStarted.open()
+                    firstStarted.send()
                     firstRelease.wait()
                     return 1
                 }
@@ -244,10 +241,9 @@ extension Thread.Pool.Test.`Edge Case` {
                 return nil
             }
         }
-        #expect(await firstStarted.opened(within: .seconds(5)))
+        await firstStarted.wait()
 
         let second = Task { () -> Thread.Pool.Error? in
-            defer { secondFinished.open() }
             do throws(Thread.Pool.Error) {
                 _ = try await pool.run(timeout: .milliseconds(100)) {
                     secondStarted.open()
@@ -258,22 +254,21 @@ extension Thread.Pool.Test.`Edge Case` {
                 return error
             }
         }
-        await Thread.Pool.Test.Admission.wait(in: pool)
+        try await clock.asleep(until: clock.now.advanced(by: .milliseconds(100)))
 
         await clock.advance(by: .milliseconds(100))
-        #expect(await secondFinished.opened(within: .seconds(5)))
         #expect(await second.value == .timeout)
         #expect(!secondStarted.isOpen)
 
         let third = Task { () -> Int? in
             do throws(Thread.Pool.Error) {
-                return try await pool.run { 3 }
+                return try await pool.run(timeout: .milliseconds(100)) { 3 }
             } catch {
                 Issue.record("Third operation failed: \(error)")
                 return nil
             }
         }
-        await Thread.Pool.Test.Admission.wait(in: pool)
+        try await clock.asleep(until: clock.now.advanced(by: .milliseconds(100)))
         firstRelease.open()
 
         let firstValue = await first.value
@@ -286,13 +281,13 @@ extension Thread.Pool.Test.`Edge Case` {
     @Test
     func `cancellation abandons the delivery of a throwing run`() async {
         let pool = Thread.Pool(.init(workers: .init(1)))
-        let started = Thread.Gate()
+        let started = Thread.Executor.Test.Signal()
         let release = Thread.Gate()
 
         let request = Task { () -> Bool in
             do throws(Either<Thread.Pool.Error, Thread.Pool.Test.Failure>) {
                 _ = try await pool.run { () throws(Thread.Pool.Test.Failure) -> Int in
-                    started.open()
+                    started.send()
                     release.wait()
                     return 1
                 }
@@ -302,7 +297,7 @@ extension Thread.Pool.Test.`Edge Case` {
                 return true
             }
         }
-        #expect(await started.opened(within: .seconds(5)))
+        await started.wait()
         request.cancel()
 
         #expect(await request.value)
@@ -311,19 +306,24 @@ extension Thread.Pool.Test.`Edge Case` {
     }
 
     @Test
-    func `cancellation rejects queued work and releases its reservation`() async {
+    func `cancellation rejects queued work and releases its reservation`() async throws {
+        let clock = Clock.Test()
         let pool = Thread.Pool(
-            .init(workers: .init(1), admitted: .init(UInt(1)), queued: .init(UInt(1)))
+            .init(
+                workers: .init(1),
+                admitted: .init(UInt(1)),
+                queued: .init(UInt(1)),
+                clock: Clock.`Any`(clock)
+            )
         )
-        let firstStarted = Thread.Gate()
+        let firstStarted = Thread.Executor.Test.Signal()
         let firstRelease = Thread.Gate()
         let secondStarted = Thread.Gate()
-        let secondFinished = Thread.Gate()
 
         let first = Task { () -> Int? in
             do throws(Thread.Pool.Error) {
                 return try await pool.run {
-                    firstStarted.open()
+                    firstStarted.send()
                     firstRelease.wait()
                     return 1
                 }
@@ -332,12 +332,11 @@ extension Thread.Pool.Test.`Edge Case` {
                 return nil
             }
         }
-        #expect(await firstStarted.opened(within: .seconds(5)))
+        await firstStarted.wait()
 
         let second = Task { () -> Thread.Pool.Error? in
-            defer { secondFinished.open() }
             do throws(Thread.Pool.Error) {
-                _ = try await pool.run {
+                _ = try await pool.run(timeout: .seconds(3600)) {
                     secondStarted.open()
                     return 2
                 }
@@ -346,22 +345,21 @@ extension Thread.Pool.Test.`Edge Case` {
                 return error
             }
         }
-        await Thread.Pool.Test.Admission.wait(in: pool)
+        try await clock.asleep(until: clock.now.advanced(by: .seconds(3600)))
         second.cancel()
 
-        #expect(await secondFinished.opened(within: .seconds(5)))
         #expect(await second.value == .cancelled)
         #expect(!secondStarted.isOpen)
 
         let third = Task { () -> Int? in
             do throws(Thread.Pool.Error) {
-                return try await pool.run { 3 }
+                return try await pool.run(timeout: .seconds(1800)) { 3 }
             } catch {
                 Issue.record("Third operation failed: \(error)")
                 return nil
             }
         }
-        await Thread.Pool.Test.Admission.wait(in: pool)
+        try await clock.asleep(until: clock.now.advanced(by: .seconds(1800)))
         firstRelease.open()
 
         let firstValue = await first.value
@@ -376,17 +374,17 @@ extension Thread.Pool.Test.`Edge Case` {
         let pool = Thread.Pool(
             .init(workers: .init(1), admitted: .init(UInt(1)), queued: .init(UInt(0)))
         )
-        let started = Thread.Gate()
+        let started = Thread.Executor.Test.Signal()
         let release = Thread.Gate()
-        let requestFinished = Thread.Gate()
         let shutdownFinished = Thread.Gate()
+        let drained = Thread.Gate()
 
         let request = Task { () -> Thread.Pool.Error? in
-            defer { requestFinished.open() }
             do throws(Thread.Pool.Error) {
                 _ = try await pool.run {
-                    started.open()
+                    started.send()
                     release.wait()
+                    drained.open()
                     return 1
                 }
                 return nil
@@ -394,40 +392,44 @@ extension Thread.Pool.Test.`Edge Case` {
                 return error
             }
         }
-        #expect(await started.opened(within: .seconds(5)))
+        await started.wait()
 
         let shutdown = Task.detached {
             pool.shutdown()
             shutdownFinished.open()
+            return drained.isOpen
         }
 
-        #expect(await requestFinished.opened(within: .seconds(5)))
         #expect(await request.value == .shutdown)
-        #expect(!(await shutdownFinished.opened(within: .milliseconds(200))))
+        #expect(!shutdownFinished.isOpen)
 
         release.open()
-        #expect(await shutdownFinished.opened(within: .seconds(5)))
-        await shutdown.value
+        #expect(await shutdown.value)
     }
 
     @Test
-    func `shutdown rejects queued work without executing it`() async {
+    func `shutdown rejects queued work without executing it`() async throws {
+        let clock = Clock.Test()
         let pool = Thread.Pool(
-            .init(workers: .init(1), admitted: .init(UInt(1)), queued: .init(UInt(1)))
+            .init(
+                workers: .init(1),
+                admitted: .init(UInt(1)),
+                queued: .init(UInt(1)),
+                clock: Clock.`Any`(clock)
+            )
         )
-        let firstStarted = Thread.Gate()
+        let firstStarted = Thread.Executor.Test.Signal()
         let firstRelease = Thread.Gate()
-        let firstFinished = Thread.Gate()
         let secondStarted = Thread.Gate()
-        let secondFinished = Thread.Gate()
         let shutdownFinished = Thread.Gate()
+        let drained = Thread.Gate()
 
         let first = Task { () -> Thread.Pool.Error? in
-            defer { firstFinished.open() }
             do throws(Thread.Pool.Error) {
                 _ = try await pool.run {
-                    firstStarted.open()
+                    firstStarted.send()
                     firstRelease.wait()
+                    drained.open()
                     return 1
                 }
                 return nil
@@ -435,12 +437,11 @@ extension Thread.Pool.Test.`Edge Case` {
                 return error
             }
         }
-        #expect(await firstStarted.opened(within: .seconds(5)))
+        await firstStarted.wait()
 
         let second = Task { () -> Thread.Pool.Error? in
-            defer { secondFinished.open() }
             do throws(Thread.Pool.Error) {
-                _ = try await pool.run {
+                _ = try await pool.run(timeout: .seconds(3600)) {
                     secondStarted.open()
                     return 2
                 }
@@ -449,23 +450,21 @@ extension Thread.Pool.Test.`Edge Case` {
                 return error
             }
         }
-        await Thread.Pool.Test.Admission.wait(in: pool)
+        try await clock.asleep(until: clock.now.advanced(by: .seconds(3600)))
 
         let shutdown = Task.detached {
             pool.shutdown()
             shutdownFinished.open()
+            return drained.isOpen
         }
 
-        #expect(await firstFinished.opened(within: .seconds(5)))
-        #expect(await secondFinished.opened(within: .seconds(5)))
         #expect(await first.value == .shutdown)
         #expect(await second.value == .shutdown)
         #expect(!secondStarted.isOpen)
-        #expect(!(await shutdownFinished.opened(within: .milliseconds(200))))
+        #expect(!shutdownFinished.isOpen)
 
         firstRelease.open()
-        #expect(await shutdownFinished.opened(within: .seconds(5)))
-        await shutdown.value
+        #expect(await shutdown.value)
     }
 }
 
@@ -516,24 +515,6 @@ extension Thread.Pool.Test.Integration {
     }
 }
 
-extension Thread.Pool.Test.Admission {
-    static func wait(
-        in pool: Thread.Pool
-    ) async {
-        for _ in 0..<500 {
-            if pool.lifecycle.waiting == 1 {
-                return
-            }
-            let interval = Task { try await Task.sleep(for: .milliseconds(10)) }
-            if case .failure = await interval.result {
-                Issue.record("Admission observation was cancelled")
-                return
-            }
-        }
-        Issue.record("Expected one operation waiting for admission")
-    }
-}
-
 extension Thread.Pool.Test.`Edge Case` {
 
     @Test
@@ -561,17 +542,23 @@ extension Thread.Pool.Test.`Edge Case` {
 extension Thread.Pool.Test.`Edge Case` {
 
     @Test
-    func `an earlier deadline fires while a later one is waited for`() async {
+    func `an earlier deadline fires while a later one is waited for`() async throws {
+        let clock = Clock.Test()
         let pool = Thread.Pool(
-            .init(workers: .init(2), admitted: .init(UInt(2)), queued: .init(UInt(0)))
+            .init(
+                workers: .init(2),
+                admitted: .init(UInt(2)),
+                queued: .init(UInt(0)),
+                clock: Clock.`Any`(clock)
+            )
         )
-        let started = Thread.Gate()
+        let started = Thread.Executor.Test.Signal()
         let release = Thread.Gate()
 
         let later = Task { () -> Int? in
             do throws(Thread.Pool.Error) {
                 return try await pool.run(timeout: .seconds(3600)) {
-                    started.open()
+                    started.send()
                     release.wait()
                     return 1
                 }
@@ -580,19 +567,23 @@ extension Thread.Pool.Test.`Edge Case` {
                 return nil
             }
         }
-        #expect(await started.opened(within: .seconds(5)))
+        await started.wait()
+        try await clock.asleep(until: clock.now.advanced(by: .seconds(3600)))
 
-        let failure: Thread.Pool.Error?
-        do throws(Thread.Pool.Error) {
-            _ = try await pool.run(timeout: .milliseconds(100)) {
-                release.wait()
-                return 2
+        let earlier = Task { () -> Thread.Pool.Error? in
+            do throws(Thread.Pool.Error) {
+                _ = try await pool.run(timeout: .milliseconds(100)) {
+                    release.wait()
+                    return 2
+                }
+                return nil
+            } catch {
+                return error
             }
-            failure = nil
-        } catch {
-            failure = error
         }
-        #expect(failure == .timeout)
+        try await clock.asleep(until: clock.now.advanced(by: .milliseconds(100)))
+        await clock.advance(by: .milliseconds(100))
+        #expect(await earlier.value == .timeout)
 
         release.open()
         #expect(await later.value == 1)

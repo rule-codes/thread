@@ -303,14 +303,13 @@ extension `Thread.Executor.Stealing Tests` {
         let order = Thread.Executor.Test.Order()
         let thief = Thread.Executor.Test.Order()
         let victim = Task(executorPreference: pool) {
-            let deadline = ContinuousClock.now + .seconds(10)
-            while !thief.isHeld && ContinuousClock.now < deadline {}
+            thief.awaitHold()
             for id in 0..<3 {
                 _ = Task(executorPreference: pool, priority: .background) { order.mark(id) }
             }
             _ = Task(executorPreference: pool, priority: .high) { order.mark(3) }
             thief.release()
-            while order.ran.isEmpty && ContinuousClock.now < deadline {}
+            order.awaitMark()
         }
         let held = Task(executorPreference: pool) { thief.hold() }
         await Thread.Executor.Test.Order.until { order.ran.count == 4 }

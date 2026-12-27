@@ -7,8 +7,9 @@ extension Thread.Executor.Test {
     final class Order: Sendable {
         // SAFETY: a Mutex, not an actor: it guards only short appends and reads of this record, none across an await; no atomic holds a collection.
         private let log = Mutex<[Int]>([])
-        private let held = Atomic<Bool>(false)
-        private let released = Atomic<Bool>(false)
+        private let held = Thread.Gate()
+        private let released = Thread.Gate()
+        private let marked = Thread.Gate()
     }
 
     actor Probe {
@@ -36,20 +37,20 @@ extension Thread.Executor.Test.Order {
 
     var ran: [Int] { log.withLock { $0 } }
 
-    var isHeld: Bool { held.load(ordering: .acquiring) }
+    var isHeld: Bool { held.isOpen }
 
     func mark(_ id: Int) {
         log.withLock { $0.append(id) }
+        marked.open()
     }
 
     func hold() {
-        held.store(true, ordering: .releasing)
-        let deadline = ContinuousClock.now + .seconds(10)
-        while !released.load(ordering: .acquiring) && ContinuousClock.now < deadline {}
+        held.open()
+        released.wait()
     }
 
     func release() {
-        released.store(true, ordering: .releasing)
+        released.open()
     }
 
     static func until(_ condition: () -> Bool) async {
@@ -64,6 +65,14 @@ extension Thread.Executor.Test.Order {
 }
 
 extension Thread.Executor.Test.Order {
+
+    func awaitHold() {
+        held.wait()
+    }
+
+    func awaitMark() {
+        marked.wait()
+    }
 
     func hold(_ start: () -> Task<Void, Never>) async -> Task<Void, Never> {
         let task = start()

@@ -59,13 +59,13 @@ extension `Thread.Executor.Requirements Tests` {
         let other = Thread.Executor()
         defer { other.shutdown() }
         let ran = Kernel.Thread.Test.Box(false)
-        let scheduled = Thread.Gate()
+        let scheduled = Thread.Executor.Test.Signal()
         let hand = Thread.Executor.Test.Hand(then: other) { job in
             enqueue(job)
-            scheduled.open()
+            scheduled.send()
         }
         let task = Task(executorPreference: hand) { ran.withLock { $0 = true } }
-        guard await scheduled.opened(within: .seconds(5)) else { return false }
+        await scheduled.wait()
         shutdown()
         await task.value
         return ran.withLock { $0 }

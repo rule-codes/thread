@@ -19,10 +19,6 @@ extension Thread.Pool {
 
 extension Thread.Pool.Lifecycle {
 
-    var waiting: Int {
-        state.synchronize { state in state.waiting.count }
-    }
-
     func deadline(after timeout: Swift.Duration?) -> Clock.`Any`<Swift.Duration>.Instant? {
         guard let timeout else { return nil }
         return clock.now.advanced(by: timeout)
