@@ -47,6 +47,17 @@
             }
 
             @Test
+            func `an actor whose last reference goes lets its executor go too`() {
+                weak var executor: Thread.Executor.Polling?
+                do {
+                    let (actor, _) = Self.make()
+                    executor = actor.executor
+                    withExtendedLifetime(actor) {}
+                }
+                #expect(executor == nil)
+            }
+
+            @Test
             func `a registration the driver refuses says why, and leaves nothing behind`() async throws {
                 let (actor, controller) = Self.make()
                 let pipe = try Kernel.Pipe.pipe()

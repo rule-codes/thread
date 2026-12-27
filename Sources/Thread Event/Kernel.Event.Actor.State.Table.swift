@@ -12,7 +12,7 @@
                 var edges: [Kernel.Event.ID: Kernel.Event.Actor.Edge] = [:]
                 var watched: [Kernel.Event.ID: Kernel.Event.Registration.Watched] = [:]
                 var messages: [Kernel.Event.Registration.Message] = []
-                weak var polling: Thread.Executor.Polling?
+                var polling: Thread.Executor.Polling?
             }
         }
 
