@@ -10,8 +10,13 @@
             struct Watched {
                 let entry: Entry
                 private var first: Waiter?
-                private var others: [Waiter] = []
+                private var others: [Waiter]
                 var latched: Kernel.Event.Interest = []
+
+                init(entry: Entry) {
+                    self.entry = entry
+                    self.others = []
+                }
             }
         }
 
