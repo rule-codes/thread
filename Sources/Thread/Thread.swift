@@ -1,1 +1,1 @@
-@frozen public enum Thread {}
+public enum Thread {}

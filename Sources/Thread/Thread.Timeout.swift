@@ -1,7 +1,7 @@
 public import Clock_Concurrency
 
 extension Thread {
-    @frozen public enum Timeout {}
+    public enum Timeout {}
 }
 
 extension Thread.Timeout {

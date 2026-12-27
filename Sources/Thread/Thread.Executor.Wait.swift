@@ -1,3 +1,3 @@
 extension Thread.Executor {
-    @frozen public enum Wait {}
+    public enum Wait {}
 }

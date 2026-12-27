@@ -1,4 +1,4 @@
 extension Thread.Executor {
 
-    @frozen public enum Timed {}
+    public enum Timed {}
 }

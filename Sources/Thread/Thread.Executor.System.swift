@@ -45,7 +45,7 @@
 
         public var timed: Thread.Executor.Timed.Count { core.tally }
 
-        public func enqueue<Kept: _Concurrency.Clock>(
+        public func enqueue<Kept: _Concurrency::Clock>(
             _ job: consuming ExecutorJob,
             after delay: Kept.Duration,
             tolerance: Kept.Duration? = nil,
@@ -54,7 +54,7 @@
             schedule(UnownedJob(job), at: .init(after: delay, clock: clock), tolerance: Thread.Executor.Timed.Instant.tolerance(tolerance))
         }
 
-        public func enqueue<Kept: _Concurrency.Clock>(
+        public func enqueue<Kept: _Concurrency::Clock>(
             _ job: consuming ExecutorJob,
             at instant: Kept.Instant,
             tolerance: Kept.Duration? = nil,
