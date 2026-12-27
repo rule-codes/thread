@@ -91,5 +91,23 @@
             }
         }
 
+        extension Kernel.Event.Error {
+
+            init(_ error: Kernel.File.Control.Error) {
+                switch error {
+                case .handle: self = .invalidDescriptor
+                case .platform(let error): self = .platform(error.code)
+                }
+            }
+
+            init(_ error: Kernel.Descriptor.Duplicate.Error) {
+                switch error {
+                case .handle: self = .invalidDescriptor
+                case .tooManyOpen: self = .platform(.EMFILE)
+                case .platform(let error): self = .platform(error.code)
+                }
+            }
+        }
+
     #endif
 #endif

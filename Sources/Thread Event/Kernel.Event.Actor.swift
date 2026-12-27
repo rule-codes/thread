@@ -351,10 +351,7 @@
                     do throws(Kernel.Process.Descriptor.Error) {
                         process = try Kernel.Process.Descriptor.create(pid: pid)
                     } catch {
-                        switch error {
-                        case .create(let code): throw .right(.platform(code))
-                        case .interrupted: throw .left(.cancelled)
-                        }
+                        throw Kernel.Event.Failure(error)
                     }
                     #if os(Linux)
                         try await wait(exit: Kernel.Descriptor(consume process))
@@ -387,7 +384,7 @@
                     do throws(Kernel.Descriptor.Duplicate.Error) {
                         duplicate = try Kernel.Descriptor.Duplicate.duplicate(process)
                     } catch {
-                        throw .right(.invalidDescriptor)
+                        throw .right(Kernel.Event.Error(error))
                     }
                     let registration = try register(lent: duplicate)
                     try await wait(ending: registration, on: duplicate)
@@ -413,10 +410,7 @@
                 do throws(Kernel.File.Control.Error) {
                     try Kernel.File.Control.set(descriptor, blocking: .disabled)
                 } catch {
-                    switch error {
-                    case .handle: throw .right(.invalidDescriptor)
-                    case .platform(let error): throw .right(.platform(error.code))
-                    }
+                    throw .right(Kernel.Event.Error(error))
                 }
                 if interest.contains(.write) { Self.survives }
                 let id: Kernel.Event.ID

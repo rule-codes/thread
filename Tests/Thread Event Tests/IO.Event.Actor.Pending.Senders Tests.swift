@@ -90,6 +90,22 @@
             }
 
             @Test
+            func `an event to write leaves a sender that waits for priority, and is kept for one claim`() {
+                let ends = Async.Channel<Kernel.Event, Never>.ends(capacity: 1)
+                let sender = Ownership.Slot(ends.sender)
+                var pending = Kernel.Event.Actor.Pending()
+                pending.senders.append(sender, for: .priority)
+
+                pending.signal(Kernel.Event(id: Kernel.Event.ID(UInt(0)), interest: .write, flags: []))
+
+                #expect(pending.senders.priority.first === sender)
+                #expect(pending.latched == .write)
+                let claims = [pending.claim(.write), pending.claim(.write)]
+                #expect(claims == [true, false])
+                pending.senders.closeAll()
+            }
+
+            @Test
             func `drain gives back the matched interest when no sender waits`() {
                 var senders = Kernel.Event.Actor.Pending.Senders()
                 let event = Kernel.Event(id: Kernel.Event.ID(UInt(0)), interest: [.read, .write], flags: [])

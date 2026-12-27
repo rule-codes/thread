@@ -140,6 +140,13 @@
                 }
 
                 @Test
+                func `a writer's descriptor is closed when finish returns, without another turn of the loop`() async throws {
+                    let events = try Kernel.Event.Actor()
+                    #expect(try await events.closesOnFinish())
+                    await events.shutdown()
+                }
+
+                @Test
                 func `a descriptor number that is used again gets its own events`() async throws {
                     let events = try Kernel.Event.Actor.shared()
                     for round in 0..<2_000 {
@@ -187,6 +194,19 @@
                     await events.shutdown()
                     #expect(await task.value == .left(.shutdown))
                 }
+            }
+        }
+
+        extension Kernel.Event.Actor {
+
+            fileprivate func closesOnFinish() async throws -> Bool {
+                let pipe = try Kernel.Pipe.pipe()
+                let ends = pipe.underlying
+                let number = ends.second._rawValue
+                let open = Kernel.Descriptor.Streams.file(number)
+                let writer = try await Kernel.Descriptor.Writer(ends.second, on: self)
+                try await writer.finish([Byte(bitPattern: 1)].span, ())
+                return open != nil && Kernel.Descriptor.Streams.file(number) != open
             }
         }
 

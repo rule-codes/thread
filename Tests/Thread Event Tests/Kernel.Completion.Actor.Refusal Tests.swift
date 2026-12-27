@@ -59,6 +59,30 @@
             }
 
             @Test
+            func `an operation without a descriptor counts as one submission`() async throws {
+                let (actor, backend) = Kernel.Completion.Actor.fake()
+                backend.reply = { Kernel.Completion.Event(token: $0.token, result: .init(rawValue: 0)) }
+
+                try await actor.submit(.noOperation) { _ in }
+
+                #expect(await actor.submissions == .one)
+                await actor.shutdown()
+            }
+
+            @Test
+            func `an actor whose last reference goes has closed its driver by then`() {
+                for _ in 0..<100 {
+                    let driver: Kernel.Completion.Fake
+                    do {
+                        let (actor, backend) = Kernel.Completion.Actor.fake()
+                        driver = backend
+                        withExtendedLifetime(actor) {}
+                    }
+                    #expect(driver.isClosed)
+                }
+            }
+
+            @Test
             func `an operation on a lent descriptor gives its event back`() async throws {
                 let (actor, backend) = Kernel.Completion.Actor.fake()
                 backend.reply = { Kernel.Completion.Event(token: $0.token, result: .init(rawValue: 3)) }
@@ -178,6 +202,27 @@
                 }
 
                 @Test
+                func `a notice that comes before the result is not taken for it`() async throws {
+                    let (actor, backend) = Kernel.Completion.Actor.fake()
+                    backend.response = { submission in
+                        [
+                            Kernel.Completion.Event(token: submission.token, result: .init(rawValue: 0), flags: .notice),
+                            Kernel.Completion.Event(token: submission.token, result: .init(rawValue: 1)),
+                        ]
+                    }
+                    await actor.pool(count: 1, size: 16)
+                    let pipe = try Kernel.Pipe.pipe()
+                    var lease = try await actor.lease(minimum: 1)
+                    lease.fill { output in output.append(Byte(1)) }
+
+                    #expect(try await actor.send(&lease, on: pipe.write).result.value == 1)
+
+                    #expect(await actor.notices == .one)
+                    lease.release()
+                    await actor.shutdown()
+                }
+
+                @Test
                 func `a cancelled send ends with its notice, not before`() async throws {
                     let (actor, backend) = Kernel.Completion.Actor.fake()
                     backend.response = { submission in
@@ -255,6 +300,50 @@
                     await actor.shutdown()
                 }
 
+                @Test
+                func `a series gives every event that came before it was asked, in order`() async throws {
+                    let (actor, _) = Kernel.Completion.Actor.fake()
+                    let pipe = try Kernel.Pipe.pipe()
+                    let series = try await actor.start(.accept, on: pipe.read)
+
+                    for value in Int32(4)...6 {
+                        await actor.dispatch(Kernel.Completion.Event(token: series.token, result: .init(rawValue: value), flags: .more))
+                    }
+
+                    for value in Int32(4)...6 {
+                        #expect(try await actor.next(series)?.result.rawValue == value)
+                    }
+                    #expect(!series.isFinished)
+                    await actor.shutdown()
+                }
+
+                @Test(.timeLimit(.minutes(1)))
+                func `a shutdown cancels a series and ends a wait on it, also when the driver never answers`() async throws {
+                    let (actor, backend) = Kernel.Completion.Actor.fake()
+                    let pipe = try Kernel.Pipe.pipe()
+                    let series = try await actor.start(.accept, on: pipe.read)
+                    let waiting = Task.immediate { await Self.failure { () async throws(Kernel.Completion.Failure) in _ = try await actor.next(series) } }
+                    _ = await actor.submissions
+
+                    await actor.shutdown()
+
+                    #expect(await waiting.value == .shutdown)
+                    #expect(backend.cancels == [series.token])
+                }
+
+                @Test(.timeLimit(.minutes(1)))
+                func `a series released from any thread is cancelled by the loop`() async throws {
+                    let (actor, backend) = Kernel.Completion.Actor.fake()
+                    let pipe = try Kernel.Pipe.pipe()
+                    let series = try await actor.start(.accept, on: pipe.read)
+
+                    actor.release(series)
+                    while backend.cancels.isEmpty { try await Task.sleep(for: .milliseconds(1)) }
+
+                    #expect(backend.cancels == [series.token])
+                    await actor.shutdown()
+                }
+
                 @Test(.enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"))
                 func `a series given up while events of it wait gives their buffers back`() async throws {
                     let actor = try Kernel.Completion.Actor()
@@ -279,6 +368,16 @@
             final class Held: Sendable {
                 let ends: Kernel.Pipe.Descriptors
                 init(_ ends: consuming Kernel.Pipe.Descriptors) { self.ends = ends }
+            }
+        }
+
+        extension Kernel.Completion.Fake {
+
+            fileprivate var cancels: [Kernel.Completion.Token] {
+                submissions.compactMap { submission in
+                    guard case .cancel(let target) = submission.opcode else { return nil }
+                    return target
+                }
             }
         }
 

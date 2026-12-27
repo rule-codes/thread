@@ -90,10 +90,7 @@
                 }
             }
 
-            if let err = submitError {
-                entry.cancel()
-                throw err
-            }
+            if let submitError { throw submitError }
 
             insert(entry, for: id)
         }
@@ -145,11 +142,7 @@
                     if table.withLock({ $0.note(event) }) { continue }
                 #endif
                 if let entry = table.withLock({ $0.entries.remove(forKey: event.token) }) {
-                    if entry.cancelled && !event.result.isSuccess {
-                        entry.cancel()
-                    } else {
-                        entry.resolve(with: event)
-                    }
+                    if !entry.cancelled || event.result.isSuccess { entry.resolve(with: event) }
                 } else {
                     #if os(Linux)
                         deliver(event)

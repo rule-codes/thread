@@ -112,6 +112,7 @@
 
                     #expect(failure == .right(.invalidDescriptor))
                     #expect(controller.armCount() == 1)
+                    #expect(await actor.registrations[id]?.senders.read.isEmpty == true)
                     await actor.shutdown()
                 }
 
@@ -148,6 +149,7 @@
 
                     cancelled.cancel()
                     let cancelledFailure = await cancelled.value
+                    #expect(await actor.registrations[id]?.senders.read.count == 1)
                     controller.pushEvent(Kernel.Event(id: id, interest: .read, flags: []))
                     let survivorFailure = await survivor.value
 

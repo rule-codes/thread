@@ -51,10 +51,7 @@
                 modify(interest) { swap(&senders, &$0) }
                 guard !senders.isEmpty else { return matched }
                 for slot in senders {
-                    if let sender = slot.take() {
-                        _ = sender.offer(directed)
-                        sender.finish()
-                    }
+                    _ = slot.take()?.offer(directed)
                 }
                 return []
             }

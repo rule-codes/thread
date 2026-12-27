@@ -194,6 +194,23 @@
                     try await actor.lease(slot: 16).release()
                     await actor.shutdown()
                 }
+
+                @Test(.enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"))
+                func `a slot given back twice is free once`() async throws {
+                    let actor = try Kernel.Completion.Actor()
+                    try await actor.register(slots: 1, size: 4096)
+                    let lease = try await actor.lease(slot: 16)
+                    let slot = lease.slot
+                    lease.release()
+
+                    let home = await actor.state.home
+                    home.free(try #require(slot))
+
+                    let again = try await actor.lease(slot: 16)
+                    await #expect(throws: Kernel.Lease.Error.exhausted) { _ = try await actor.lease(slot: 16) }
+                    again.release()
+                    await actor.shutdown()
+                }
             #endif
         }
     #endif

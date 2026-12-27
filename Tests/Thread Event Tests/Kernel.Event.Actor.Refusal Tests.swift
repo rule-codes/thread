@@ -37,6 +37,7 @@
                 #expect(await Self.failure { () async throws(Kernel.Event.Failure) in _ = try await actor.register(lent: pipe.read) } == .left(.shutdown))
                 #expect(await Self.failure { () async throws(Kernel.Event.Failure) in try await actor.wait(on: pipe.read, interest: .priority) } == .left(.shutdown))
                 #expect(await Self.failure { () async throws(Kernel.Event.Failure) in try await actor.wait(edge, for: .read) } == .left(.shutdown))
+                #expect(await Self.failure { () async throws(Kernel.Event.Failure) in try await actor.wait(edge, for: [.read, .write]) } == .left(.shutdown))
                 #expect(await Self.failure { () async throws(Kernel.Event.Failure) in try await registration.wait(for: .read) } == .left(.shutdown))
                 #expect(await Self.failure { () async throws(Kernel.Event.Failure) in try await registration.perform(for: .read) { _ in nil } } == .left(.shutdown))
                 do throws(Kernel.Event.Failure) {
@@ -55,6 +56,50 @@
                     withExtendedLifetime(actor) {}
                 }
                 #expect(executor == nil)
+            }
+
+            @Test
+            func `an actor whose last reference goes has closed its driver by then`() {
+                for _ in 0..<100 {
+                    let driver: Kernel.Event.Fake.Controller
+                    do {
+                        let (actor, controller) = Self.make()
+                        driver = controller
+                        withExtendedLifetime(actor) {}
+                    }
+                    #expect(driver.state.withLock { $0.isClosed })
+                }
+            }
+
+            @Test
+            func `a registration that ends is taken from the driver too`() async throws {
+                let (actor, controller) = Self.make()
+                let pipe = try Kernel.Pipe.pipe()
+                let owned = try await actor.register(try Kernel.Descriptor.Duplicate.duplicate(pipe.read), interest: .read)
+                let lent = try await actor.register(lent: pipe.read, interest: .read)
+                let held = try await actor.register(try Kernel.Descriptor.Duplicate.duplicate(pipe.read), for: .read)
+                #expect(controller.registrations().count == 3)
+
+                await actor.deregister(owned)
+                #expect(!controller.isRegistered(owned))
+                await actor.deregister(lent, lent: pipe.read)
+                #expect(!controller.isRegistered(lent))
+                await Kernel.Event.Registration.close(consume held)
+                #expect(controller.registrations().isEmpty)
+                await actor.shutdown()
+            }
+
+            @Test
+            func `a registration let go after a shutdown is freed with its descriptor`() async throws {
+                let (actor, _) = Self.make()
+                let pipe = try Kernel.Pipe.pipe()
+                weak var entry: Kernel.Event.Registration.Entry?
+                do {
+                    let registration = try await actor.register(try Kernel.Descriptor.Duplicate.duplicate(pipe.read), for: .read)
+                    entry = registration.entry
+                    await actor.shutdown()
+                }
+                #expect(entry == nil)
             }
 
             @Test
@@ -137,6 +182,63 @@
 
                 await actor.deregister(edge, lent: pipe.read)
                 #expect(await first.value == .right(.deregistered))
+                await actor.shutdown()
+            }
+
+            @Test
+            func `an event that ends a wait does not end the next one`() async throws {
+                let (actor, _) = Self.make()
+                let pipe = try Kernel.Pipe.pipe()
+                let edge = try await actor.register(lent: pipe.read)
+                let id = edge.id
+                func wait() -> Task<Kernel.Event.Failure?, Never> {
+                    Task.immediate { await Self.failure { () async throws(Kernel.Event.Failure) in try await actor.wait(.init(id: id), for: .write) } }
+                }
+
+                let first = wait()
+                _ = await actor.phase
+                await actor.push(Kernel.Event(id: id, interest: .write, flags: []))
+                #expect(await first.value == nil)
+
+                let second = wait()
+                _ = await actor.phase
+                await actor.deregister(edge, lent: pipe.read)
+                #expect(await second.value == .right(.deregistered))
+                await actor.shutdown()
+            }
+
+            @Test(arguments: [Kernel.Event.Interest.read, .write])
+            func `a cancelled wait on a descriptor that is not ready says so`(_ interest: Kernel.Event.Interest) async throws {
+                let (actor, _) = Self.make()
+                let pipe = Held(try Kernel.Pipe.pipe())
+                let waiting = Task.immediate { await Self.failure { () async throws(Kernel.Event.Failure) in try await actor.wait(on: pipe.ends.read, interest: interest) } }
+                _ = await actor.phase
+                waiting.cancel()
+                #expect(await waiting.value == .left(.cancelled))
+                await actor.shutdown()
+            }
+
+            @Test
+            func `an event is kept for one later wait of its own interest, and only when no wait took it`() async throws {
+                let (actor, _) = Self.make()
+                let pipe = try Kernel.Pipe.pipe()
+                let registration = try await actor.register(try Kernel.Descriptor.Duplicate.duplicate(pipe.read), for: .read)
+                let id = registration.entry.id
+                let waits = [Kernel.Event.Interest.read, .priority].map { interest in
+                    Task.immediate { await Self.failure { () async throws(Kernel.Event.Failure) in try await registration.wait(for: interest) } }
+                }
+                _ = await actor.phase
+
+                await actor.push(Kernel.Event(id: id, interest: [.read, .priority], flags: []))
+                for wait in waits { #expect(await wait.value == nil) }
+                #expect(await actor.state.watched[id]?.latched == [])
+
+                await actor.push(Kernel.Event(id: id, interest: .read, flags: []))
+                #expect(await actor.state.watched[id]?.latched == .read)
+                try await registration.wait(for: .read)
+                #expect(await actor.state.watched[id]?.latched == [])
+
+                await Kernel.Event.Registration.close(registration)
                 await actor.shutdown()
             }
 
@@ -234,6 +336,13 @@
                 #expect(Kernel.Event.Error(Kernel.IO.Read.Error.platform(.init(code: .EIO))) == .platform(.EIO))
                 #expect(Kernel.Event.Error(Kernel.IO.Write.Error.platform(.init(code: .EIO))) == .platform(.EIO))
                 #expect(Kernel.Event.Error(Kernel.IO.Write.Error.platform(.init(code: .EPIPE))) == .writeClosed)
+                #expect(Kernel.Event.Error(Kernel.File.Control.Error.platform(.init(code: .EPERM))) == .platform(.EPERM))
+                #expect(Kernel.Event.Error(Kernel.Descriptor.Duplicate.Error.handle(.invalid)) == .invalidDescriptor)
+                #expect(Kernel.Event.Error(Kernel.Descriptor.Duplicate.Error.platform(.init(code: .EIO))) == .platform(.EIO))
+                #if os(macOS) || os(Linux)
+                    #expect(Kernel.Event.Failure(Kernel.Process.Descriptor.Error.create(.ESRCH)) == .right(.platform(.ESRCH)))
+                    #expect(Kernel.Event.Failure(Kernel.Process.Descriptor.Error.interrupted) == .left(.cancelled))
+                #endif
             }
 
             @Test
@@ -254,6 +363,13 @@
             final class Held: Sendable {
                 let ends: Kernel.Pipe.Descriptors
                 init(_ ends: consuming Kernel.Pipe.Descriptors) { self.ends = ends }
+            }
+        }
+
+        extension Kernel.Event.Actor {
+
+            fileprivate func push(_ event: Kernel.Event) {
+                state.dispatch([event].span)
             }
         }
     #endif

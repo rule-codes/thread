@@ -19,6 +19,18 @@
                 await actor.shutdown()
             }
 
+            @Test
+            func `a cancelled wait on the id of a running process says so`() async throws {
+                let actor = try Kernel.Event.Actor()
+                let child = try Child()
+
+                #expect(await actor.cancelWait(for: child) == .left(.cancelled))
+
+                try child.end()
+                try child.reap()
+                await actor.shutdown()
+            }
+
             #if os(Linux)
                 @Test
                 func `a wait on a process descriptor ends once the process ends, and leaves nothing registered`() async throws {
@@ -94,6 +106,12 @@
                 for wait in waits { outcomes.append(await wait.value) }
                 for child in children { try child.reap() }
                 return outcomes
+            }
+
+            fileprivate func cancelWait(for child: Child) async -> Kernel.Event.Failure? {
+                let wait = started(child.id)
+                wait.cancel()
+                return await wait.value
             }
 
             private func started(_ process: ISO.`9945`.Kernel.Process.ID) -> Task<Kernel.Event.Failure?, Never> {
