@@ -25,6 +25,39 @@
                     precondition(Task.defaultExecutor as AnyObject === Thread.Executor.Factory.stealing)
                 }
             }
+
+            @Test
+            func `after install the main actor runs through Main, and a task and its sleep on a Stealing worker`() async {
+                await #expect(processExitsWith: .success) {
+                    Thread.Executor.Factory.install()
+                    let main = Thread.Executor.Main.shared
+                    precondition(MainActor.executor as AnyObject === main)
+                    let checks = Task { @MainActor in
+                        precondition(main.isIsolatingCurrentContext() == true)
+                        let (isOnWorker, sleeps) = await Self.sleep()
+                        precondition(isOnWorker)
+                        precondition(sleeps == 1)
+                        main.stop()
+                    }
+                    Self.run(main)
+                    await checks.value
+                }
+            }
+
+            static func run(_ main: Thread.Executor.Main) { main.run() }
+
+            @concurrent
+            static func sleep() async -> (isOnWorker: Bool, sleeps: Int) {
+                let stealing = Thread.Executor.Factory.stealing
+                let isOnWorker = stealing.isIsolatingCurrentContext() == true
+                let before = stealing.timed.jobs
+                do {
+                    try await Task.sleep(for: .milliseconds(1))
+                } catch {
+                    return (isOnWorker, 0)
+                }
+                return (isOnWorker, stealing.timed.jobs - before)
+            }
         }
     }
 #endif

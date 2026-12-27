@@ -280,25 +280,16 @@
             }
 
             let order = OrderCounter()
-            // SAFETY: allocated once and never reassigned; only the one read task for this
-            // buffer writes through it, and the deferred deallocate runs after both reads end.
-            nonisolated(unsafe) let bufA = UnsafeMutableRawBufferPointer.allocate(byteCount: 1, alignment: 1)
-            defer { unsafe bufA.deallocate() }
-            // SAFETY: allocated once and never reassigned; only the one read task for this
-            // buffer writes through it, and the deferred deallocate runs after both reads end.
-            nonisolated(unsafe) let bufB = UnsafeMutableRawBufferPointer.allocate(byteCount: 1, alignment: 1)
-            defer { unsafe bufB.deallocate() }
+            @Sendable func read(_ index: Int, from descriptor: borrowing Kernel.Descriptor) async throws(Basic.Error) -> Cardinal {
+                let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: 1, alignment: 1)
+                defer { unsafe buffer.deallocate() }
+                let count = unsafe try await io.read(from: descriptor, into: buffer)
+                order.append(index)
+                return count
+            }
 
-            async let a: Cardinal = {
-                let n = unsafe try await io.read(from: pipeA.read, into: bufA)
-                order.append(1)
-                return n
-            }()
-            async let b: Cardinal = {
-                let n = unsafe try await io.read(from: pipeB.read, into: bufB)
-                order.append(2)
-                return n
-            }()
+            async let a = read(1, from: pipeA.read)
+            async let b = read(2, from: pipeB.read)
 
             _ = try await a
             _ = try await b

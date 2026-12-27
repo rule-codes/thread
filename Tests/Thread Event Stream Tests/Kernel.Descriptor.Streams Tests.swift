@@ -64,6 +64,26 @@
                 }
 
                 @Test
+                func `a read with no room gives no bytes and is not the end, and one on a write end says why`() async throws {
+                    let events = try Kernel.Event.Actor.shared()
+                    let pipe = try Kernel.Pipe.pipe()
+                    let ends = pipe.underlying
+                    let reading = try await events.register(ends.first, for: .read)
+                    var full = OutputSpan<Byte>()
+                    let end: Void? = try await reading.read(into: &full)
+                    #expect(end == nil)
+
+                    let writing = try await events.register(ends.second, for: .write)
+                    let bytes = UnsafeMutableBufferPointer<Byte>.allocate(capacity: 4)
+                    defer { unsafe bytes.deallocate() }
+                    var room = unsafe OutputSpan<Byte>(buffer: bytes, initializedCount: 0)
+                    do throws(Kernel.Event.Failure) {
+                        _ = try await writing.read(into: &room)
+                        Issue.record("the write end of a pipe was read")
+                    } catch { #expect(error == .right(.platform(.EBADF))) }
+                }
+
+                @Test
                 func `many tasks that write to one full descriptor are all woken`() async throws {
                     let events = try Kernel.Event.Actor.shared()
                     let pipe = try Kernel.Pipe.pipe()

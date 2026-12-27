@@ -14,19 +14,19 @@
 
             var origin: Origin
 
-            package let base: UnsafeMutableRawPointer
+            package let address: Memory.Address
 
             public let capacity: Int
 
-            public private(set) var count: Int
+            public private(set) var count = 0
 
             package private(set) var start = 0
 
-            package init(origin: consuming Origin, base: UnsafeMutableRawPointer, capacity: Int, count: Int) {
+            @unsafe
+            package init(origin: consuming Origin, address: Memory.Address, capacity: Int) {
                 self.origin = origin
-                unsafe self.base = base
-                self.capacity = capacity
-                self.count = count
+                self.address = address
+                self.capacity = max(capacity, 0)
             }
 
             deinit {
@@ -46,8 +46,7 @@
         }
     }
 
-    // SAFETY: a lease is the one owner of its bytes, and it gives them back under the lock of its home, so it can go to another task.
-    extension Kernel.Lease: @unchecked Sendable {}
+    extension Kernel.Lease: Sendable {}
 
     extension Kernel.Lease {
 
@@ -82,7 +81,8 @@
         public mutating func fill<E: Swift.Error>(
             _ body: (inout Swift.OutputSpan<Byte>) throws(E) -> Void
         ) throws(E) {
-            filled(0)
+            count = 0
+            start = 0
             try append(body)
         }
 
@@ -103,27 +103,43 @@
             do throws(E) {
                 try body(&output)
             } catch {
-                count += unsafe output.finalize(for: buffer)
+                unsafe took(&output, of: buffer)
                 throw error
             }
-            count += unsafe output.finalize(for: buffer)
+            unsafe took(&output, of: buffer)
         }
 
-        public mutating func truncate(to count: Cardinal) {
-            precondition(count <= Cardinal(UInt(self.count)), "a lease is shortened to at most the bytes it holds")
-            self.count = Int(bitPattern: count)
+        private mutating func took(
+            _ output: inout Swift.OutputSpan<Byte>,
+            of buffer: UnsafeMutableBufferPointer<Byte>
+        ) {
+            // SAFETY: the bytes are only counted. A body that put another span in the place of the lease's filled nothing of the lease.
+            count += unsafe output.withUnsafeMutableBufferPointer { bytes, filled in
+                unsafe bytes.baseAddress == buffer.baseAddress ? filled : 0
+            }
         }
 
-        public mutating func remove(first count: Cardinal) {
-            precondition(count <= Cardinal(UInt(self.count)), "a lease gives up no more bytes than it holds")
-            start += Int(bitPattern: count)
-            self.count -= Int(bitPattern: count)
+        public mutating func truncate(to count: Cardinal) throws(Kernel.Lease.Error) {
+            let kept = Int(clamping: count)
+            guard kept <= self.count else { throw .size }
+            self.count = kept
         }
 
-        package mutating func filled(_ count: Int) {
-            precondition(count >= 0 && count <= capacity, "a lease holds no more bytes than its capacity")
+        public mutating func remove(first count: Cardinal) throws(Kernel.Lease.Error) {
+            let removed = Int(clamping: count)
+            guard removed <= self.count else { throw .size }
+            start += removed
+            self.count -= removed
+        }
+
+        package mutating func filled(_ count: Int) throws(Kernel.Lease.Error) {
+            guard count >= 0, count <= capacity else { throw .size }
             self.count = count
             start = 0
+        }
+
+        package var base: UnsafeMutableRawPointer {
+            unsafe UnsafeMutableRawPointer(address)
         }
 
         package var first: UnsafeMutableRawPointer {

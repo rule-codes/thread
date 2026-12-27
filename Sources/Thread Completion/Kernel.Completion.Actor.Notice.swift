@@ -4,33 +4,11 @@
 
         extension Kernel.Completion.Actor {
 
-            // SAFETY: the continuation it holds is resumed once: it leaves `waiter` when it is resumed.
+            // SAFETY: the continuation it holds is resumed once: the notice leaves the table before it is resumed.
             @safe
-            // SAFETY: only the completion thread touches it: the actor's methods and the loop's tick both run there.
-            final class Notice: @unchecked Sendable {
-
-                private var arrived = false
-
-                private var waiter: UnsafeContinuation<Void, Never>?
-
-                init() {}
-            }
-        }
-
-        extension Kernel.Completion.Actor.Notice {
-
-            func arrive() {
-                arrived = true
-                if let waiter = unsafe waiter.take() {
-                    unsafe waiter.resume()
-                }
-            }
-
-            func wait() async {
-                guard !arrived else { return }
-                await unsafe withUnsafeContinuation { (continuation: UnsafeContinuation<Void, Never>) in
-                    unsafe self.waiter = continuation
-                }
+            enum Notice {
+                case expected
+                case awaited(UnsafeContinuation<Void, Never>)
             }
         }
     #endif

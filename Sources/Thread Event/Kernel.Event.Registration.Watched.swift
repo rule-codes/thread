@@ -33,7 +33,7 @@
             }
 
             mutating func signal(_ event: Kernel.Event) {
-                entry.count.add(1, ordering: .releasing)
+                entry.count.wrappingAdd(1, ordering: .releasing)
                 var unclaimed: Kernel.Event.Interest =
                     event.flags.contains(.error) || event.flags.contains(.hangup) ? [.read, .write, .priority] : event.interest
                 if let first, first.meets(event) {

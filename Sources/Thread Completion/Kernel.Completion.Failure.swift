@@ -27,6 +27,16 @@
             }
         }
 
+        #if !os(Windows)
+            init(_ error: Kernel.Lease.Error) {
+                switch error {
+                case .kernel(let error): self = .kernel(error)
+                case .exhausted: self = .kernel(.exhausted)
+                case .absent, .size, .shutdown, .cancelled: self = .kernel(.invalidSlot)
+                }
+            }
+        #endif
+
         public init(_ error: Error::Error) {
             self = .platform(error.code)
         }

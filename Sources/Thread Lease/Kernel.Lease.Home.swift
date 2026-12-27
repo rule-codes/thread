@@ -18,21 +18,17 @@
         extension Kernel.Lease.Home {
 
             package func hold(_ supply: consuming Kernel.Completion.Buffer.Supply) {
-                let size = Int(bitPattern: supply.size)
                 var incoming: Kernel.Completion.Buffer.Supply? = consume supply
-                state.withLock { state in
-                    unsafe state.supply = incoming.take()
-                    state.ring = size
-                }
+                state.withLock { $0.supply = incoming.take() }
+            }
+
+            package var isRegistered: Bool {
+                state.withLock { $0.slots != nil }
             }
 
             package func hold(_ slots: consuming Kernel.Completion.Buffer.Registered) {
-                let size = slots.size
                 var incoming: Kernel.Completion.Buffer.Registered? = consume slots
-                state.withLock { state in
-                    unsafe state.slots = incoming.take()
-                    state.size = size
-                }
+                state.withLock { $0.slots = incoming.take() }
             }
         }
 
@@ -42,25 +38,16 @@
                 minimum: Memory.Address.Count
             ) throws(Kernel.Lease.Error) -> (Kernel.Completion.Buffer.Registered.Slot, Memory.Address, Int) {
                 try state.withLock { state throws(Kernel.Lease.Error) in
-                    guard state.size > .zero else { throw .absent }
-                    guard minimum <= state.size else { throw .size }
-                    let slot: Kernel.Completion.Buffer.Registered.Slot?
-                    do throws(Memory.Pool.Error) {
-                        slot = try unsafe state.slots?.allocate()
-                    } catch {
-                        throw .exhausted
-                    }
-                    guard let slot, let pointer = unsafe state.slots?.pointer(at: slot) else { throw .absent }
-                    return unsafe (slot, Memory.Address(pointer), Int(bitPattern: state.size))
+                    guard let lent = try state.slots?.lend(minimum: minimum) else { throw .absent }
+                    return lent
                 }
             }
 
             package func free(_ slot: Kernel.Completion.Buffer.Registered.Slot) {
                 state.withLock { state in
                     do throws(Memory.Pool.Error) {
-                        try unsafe state.slots?.deallocate(at: slot)
+                        try state.slots?.deallocate(at: slot)
                     } catch {
-                        preconditionFailure("a lease holds a slot that its home allocated")
                     }
                 }
             }
@@ -71,26 +58,22 @@
             package func lease(
                 _ event: Kernel.Completion.Event
             ) throws(Kernel.Lease.Error) -> Kernel.Lease? {
-                var lease: Kernel.Lease? = nil
-                try state.withLock { state throws(Kernel.Lease.Error) in
-                    guard state.ring > 0 else { throw .absent }
-                    var buffer: Kernel.Completion.Buffer.Provided?
+                var buffer: Kernel.Completion.Buffer.Provided? = nil
+                let size = try state.withLock { state throws(Kernel.Lease.Error) in
+                    guard let size = state.supply?.size else { throw .absent }
                     do throws(Kernel.Completion.Error) {
-                        buffer = try unsafe state.supply?.take(event)
+                        buffer = try state.supply?.take(event)
                     } catch {
                         throw error == .exhausted ? .exhausted : .kernel(error)
                     }
-                    guard let buffer = buffer.take() else { return }
-                    let count = buffer.count
-                    let address = buffer.address
-                    // SAFETY: the buffer lies in the ring's memory, which the ring keeps while the lease holds the buffer.
-                    lease = unsafe Kernel.Lease(
-                        origin: .provided(buffer, self),
-                        base: UnsafeMutableRawPointer(mutating: address.pointer),
-                        capacity: state.ring,
-                        count: count
-                    )
+                    return Int(bitPattern: size)
                 }
+                guard let buffer = buffer.take() else { return nil }
+                let count = buffer.count
+                let address = buffer.address
+                // SAFETY: the buffer lies in the ring's memory, which the ring keeps while the lease holds the buffer.
+                var lease = unsafe Kernel.Lease(origin: .provided(buffer, self), address: address, capacity: size)
+                try lease.filled(count)
                 return lease
             }
 
@@ -102,14 +85,27 @@
             }
         }
 
+        extension Kernel.Completion.Buffer.Registered {
+
+            fileprivate mutating func lend(
+                minimum: Memory.Address.Count
+            ) throws(Kernel.Lease.Error) -> (Slot, Memory.Address, Int) {
+                guard minimum <= size else { throw .size }
+                let slot: Slot
+                do throws(Memory.Pool.Error) {
+                    slot = try allocate()
+                } catch {
+                    throw .exhausted
+                }
+                return unsafe (slot, Memory.Address(pointer(at: slot)), Int(bitPattern: size))
+            }
+        }
+
         extension Kernel.Completion.Buffer.Provided {
 
             fileprivate var address: Memory.Address {
                 span.withUnsafeBufferPointer { bytes in
-                    guard let start = bytes.baseAddress else {
-                        preconditionFailure("a buffer of a ring has an address")
-                    }
-                    return unsafe Memory.Address(start)
+                    Memory.Address(Ordinal(UInt(bitPattern: bytes.baseAddress)))
                 }
             }
         }

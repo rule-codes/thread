@@ -32,7 +32,7 @@
         extension Kernel.Descriptor.Reader: Stream.Reader {
 
             public mutating func read(into output: inout OutputSpan<Byte>) async throws(Kernel.Completion.Failure) -> Void? {
-                precondition(!output.isFull, "a read needs free capacity")
+                guard !output.isFull else { return nil }
                 if ended { return () }
                 let capacity = Swift.min(output.freeCapacity, Kernel.Descriptor.Block.capacity)
                 while true {

@@ -3,20 +3,13 @@
 
     #if !os(Windows)
         import Synchronization
-        import Thread
-        import Thread_Lease
 
         extension Kernel.Event.Actor {
 
-            // SAFETY: only the polling thread touches it: the loop's tick runs there, and so does every method of the actor, whose executor is that loop.
-            final class State: @unchecked Sendable {
-                var phase: Phase = .running
-                var registrations: [Kernel.Event.ID: Pending] = [:]
-                var edges: [Kernel.Event.ID: Edge] = [:]
-                var watched: [Kernel.Event.ID: Kernel.Event.Registration.Watched] = [:]
-                unowned var loop: Thread.Executor.Polling.Loop?
-                var tokens: UInt64 = 0
-                var reserve: Kernel.Lease.Reserve?
+            final class State: Sendable {
+
+                // SAFETY: a lock, not an actor: the loop's tick is synchronous and cannot await; the tick and the actor's methods run on one thread, so the lock is never waited for.
+                let table = Mutex<Table>(Table())
 
                 // SAFETY: a task's cancellation handler runs on any thread and must not wait; it leaves its cancellation here, and the loop's thread takes them at its next tick.
                 let cancellations = Mutex<[Kernel.Event.Actor.Edge.Cancellation]>([])
@@ -24,38 +17,19 @@
                 // SAFETY: a cancelled task and the last release of a registration run on any thread and must not wait; they leave a message here, and the loop's thread takes it at its next tick.
                 let messages = Mutex<[Kernel.Event.Registration.Message]>([])
 
-                private var taken: [Kernel.Event.Registration.Message] = []
-
                 init() {}
             }
         }
 
         extension Kernel.Event.Actor.State {
 
+            var phase: Phase { table.withLock { $0.phase } }
+
             func dispatch(_ events: Span<Kernel.Event>) {
-                for index in events.indices {
-                    let event = events[index]
-                    if let index = watched.index(forKey: event.id) {
-                        watched.values[index].signal(event)
-                        continue
+                table.withLock { table in
+                    for index in events.indices {
+                        table.dispatch(events[index])
                     }
-                    if let edge = edges.index(forKey: event.id) {
-                        edges.values[edge].signal(event)
-                        continue
-                    }
-                    guard var registration = registrations[event.id] else { continue }
-                    registration.latched.formUnion(registration.senders.drain(event: event, for: .read))
-                    registration.latched.formUnion(registration.senders.drain(event: event, for: .write))
-                    registration.latched.formUnion(registration.senders.drain(event: event, for: .priority))
-                    if !Kernel.Event.Actor.Pending.Senders.changes.isEmpty {
-                        registration.latched.formUnion(
-                            registration.senders.drain(
-                                event: event,
-                                for: Kernel.Event.Actor.Pending.Senders.changes
-                            )
-                        )
-                    }
-                    registrations[event.id] = registration
                 }
             }
 
@@ -68,69 +42,68 @@
             }
 
             func receive() {
-                var received = taken
-                taken = []
-                messages.withLock { swap(&received, &$0) }
-                defer {
-                    received.removeAll(keepingCapacity: true)
-                    taken = received
-                }
-                for message in received {
-                    switch message {
-                    case .cancel(let id, let token):
-                        modify(watched: id) { $0.cancel(token: token) }
-
-                    case .end(let id):
-                        modify(watched: id) { $0.cancel() }
-
-                    case .remove(let id):
-                        guard let removed = watched.removeValue(forKey: id) else { continue }
-                        loop?.deregister(id, lent: removed.entry.descriptor)
-                    }
+                table.withLock { table in
+                    messages.withLock { swap(&table.messages, &$0) }
+                    table.receive()
                 }
             }
 
-            func modify<R>(
+            func modify<R: Sendable>(
                 _ id: Kernel.Event.ID,
                 _ body: (inout Kernel.Event.Actor.Edge) -> R
             ) -> R? {
-                guard let edge = edges.index(forKey: id) else { return nil }
-                return body(&edges.values[edge])
+                table.withLock { Table.modify(&$0.edges, id, body) }
             }
 
             @discardableResult
-            func modify<R>(
+            func modify<R: Sendable>(
                 watched id: Kernel.Event.ID,
                 _ body: (inout Kernel.Event.Registration.Watched) -> R
             ) -> R? {
-                guard let index = watched.index(forKey: id) else { return nil }
-                return body(&watched.values[index])
+                table.withLock { Table.modify(&$0.watched, id, body) }
             }
 
             @discardableResult
-            func modify<R>(
+            func modify<R: Sendable>(
                 pending id: Kernel.Event.ID,
                 _ body: (inout Kernel.Event.Actor.Pending) -> R
             ) -> R? {
-                guard let index = registrations.index(forKey: id) else { return nil }
-                return body(&registrations.values[index])
+                table.withLock { Table.modify(&$0.registrations, id, body) }
+            }
+
+            func claim(
+                _ id: Kernel.Event.ID,
+                _ direction: Kernel.Event.Actor.Edge.Direction
+            ) throws(Kernel.Event.Failure) -> Bool {
+                try table.withLock { table throws(Kernel.Event.Failure) in
+                    guard table.phase == .running else { throw .left(.shutdown) }
+                    let claimed = Table.modify(&table.edges, id) { edge in
+                        (isLatched: edge[direction].claim(), isWaiting: edge[direction].isWaiting)
+                    }
+                    guard let claimed else { throw .right(.notRegistered) }
+                    guard !claimed.isWaiting else { throw .right(.alreadyRegistered) }
+                    return claimed.isLatched
+                }
+            }
+
+            func remove(_ id: Kernel.Event.ID) -> Bool {
+                table.withLock { table in
+                    guard let edge = table.edges.removeValue(forKey: id) else { return false }
+                    edge.end()
+                    return true
+                }
+            }
+
+            func remove(pending id: Kernel.Event.ID) -> Bool {
+                table.withLock { table in
+                    guard let registration = table.registrations.removeValue(forKey: id) else { return false }
+                    registration.senders.closeAll()
+                    return true
+                }
             }
 
             func cleanup() {
-                guard phase == .running else { return }
-                phase = .shuttingDown
-                for (_, registration) in registrations {
-                    registration.senders.closeAll()
-                }
-                registrations.removeAll()
-                for (_, edge) in edges {
-                    edge.end()
-                }
-                edges.removeAll()
-                for (_, entry) in watched {
-                    entry.end()
-                }
-                watched.removeAll()
+                table.withLock { $0.cleanup() }
             }
         }
 

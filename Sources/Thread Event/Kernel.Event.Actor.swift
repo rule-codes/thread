@@ -17,6 +17,10 @@
 
                 let state: State
 
+                private var reserve: Kernel.Lease.Reserve?
+
+                private var tokens: UInt64 = 0
+
                 public init(maxEventsPerPoll: Kernel.Event.Count = 256) throws(Kernel.Event.Failure) {
                     let source: Kernel.Event.Source
                     do throws(Kernel.Event.Driver.Error) {
@@ -38,11 +42,11 @@
                         maxEventsPerPoll: maxEventsPerPoll.underlying,
                         tick: { poll in .init(state: state, poll: poll) }
                     )
-                    state.loop = polling.loop
+                    state.table.withLock { $0.polling = polling }
                 }
 
                 deinit {
-                    state.reserve?.close()
+                    reserve?.close()
                     polling.shutdown()
                 }
             }
@@ -122,11 +126,11 @@
 
             var phase: State.Phase { state.phase }
 
-            var registrations: [Kernel.Event.ID: Pending] { state.registrations }
+            var registrations: [Kernel.Event.ID: Pending] { state.table.withLock { $0.registrations } }
 
             public func shutdown() async {
-                state.reserve?.close()
-                state.reserve = nil
+                reserve?.close()
+                reserve = nil
                 state.cleanup()
             }
         }
@@ -134,15 +138,15 @@
         extension Kernel.Event.Actor {
 
             public func pool(count: Memory.Pool.Count, size: Memory.Address.Count) {
-                state.reserve?.close()
-                state.reserve = Kernel.Lease.Reserve(count: count, size: size)
+                reserve?.close()
+                reserve = Kernel.Lease.Reserve(count: count, size: size)
             }
 
             public func lease(
                 minimum: Memory.Address.Count
             ) async throws(Kernel.Lease.Error) -> Kernel.Lease {
                 guard state.phase == .running else { throw .shutdown }
-                guard let reserve = state.reserve else { throw .absent }
+                guard let reserve else { throw .absent }
                 return try await reserve.lease(minimum: minimum)
             }
         }
@@ -163,7 +167,7 @@
                     throw .right(Kernel.Event.Error(error))
                 }
 
-                state.registrations[id] = Pending()
+                state.table.withLock { $0.registrations[id] = Pending() }
                 return id
             }
 
@@ -181,7 +185,7 @@
                     throw .right(Kernel.Event.Error(error))
                 }
 
-                state.registrations[id] = Pending()
+                state.table.withLock { $0.registrations[id] = Pending() }
                 return id
             }
 
@@ -197,9 +201,7 @@
                 from registrationID: Kernel.Event.ID,
                 interest: Kernel.Event.Interest
             ) {
-                guard var registration = state.registrations[registrationID] else { return }
-                registration.senders.remove(sender, for: interest)
-                state.registrations[registrationID] = registration
+                state.modify(pending: registrationID) { $0.senders.remove(sender, for: interest) }
             }
 
             func wait(
@@ -208,10 +210,7 @@
             ) async throws(Kernel.Event.Failure) {
 
                 guard state.phase == .running else { throw .left(.shutdown) }
-                if let latched = state.registrations[registrationID]?.latched, !latched.isDisjoint(with: interest) {
-                    state.modify(pending: registrationID) { $0.latched.subtract(interest) }
-                    return
-                }
+                if state.modify(pending: registrationID, { $0.claim(interest) }) == true { return }
                 let ends = Async.Channel<Kernel.Event, Never>.ends(capacity: 1)
                 let sender = Ownership.Slot(ends.sender)
                 var receiver = ends.receiver
@@ -244,34 +243,17 @@
             ) async throws(Kernel.Event.Failure) {
                 guard Edge.Direction(interest) != nil else {
                     let registrationID = try register(lent: fd, interest: interest)
-                    let result: Result<Void, Kernel.Event.Failure>
-                    do throws(Kernel.Event.Failure) {
-                        try await wait(for: registrationID, interest: interest)
-                        result = .success(())
-                    } catch {
-                        result = .failure(error)
-                    }
-                    deregister(registrationID, lent: fd)
-                    try result.get()
+                    defer { deregister(registrationID, lent: fd) }
+                    try await wait(for: registrationID, interest: interest)
                     return
                 }
                 let registration = try register(lent: fd)
-                let result: Result<Void, Kernel.Event.Failure>
-                do throws(Kernel.Event.Failure) {
-                    try await wait(registration, for: interest)
-                    result = .success(())
-                } catch {
-                    result = .failure(error)
-                }
-                deregister(registration, lent: fd)
-                try result.get()
+                defer { end(registration.id, lent: fd) }
+                try await wait(registration, for: interest)
             }
 
             func deregister(_ registrationID: Kernel.Event.ID) {
-                guard let registration = state.registrations.removeValue(forKey: registrationID) else {
-                    return
-                }
-                registration.senders.closeAll()
+                guard state.remove(pending: registrationID) else { return }
                 do throws(Kernel.Event.Driver.Error) {
                     try polling.loop.waitSource.source.deregister(id: registrationID)
                 } catch {
@@ -280,10 +262,7 @@
             }
 
             func deregister(_ registrationID: Kernel.Event.ID, lent fd: borrowing Kernel.Descriptor) {
-                guard let registration = state.registrations.removeValue(forKey: registrationID) else {
-                    return
-                }
-                registration.senders.closeAll()
+                guard state.remove(pending: registrationID) else { return }
                 do throws(Kernel.Event.Driver.Error) {
                     try polling.loop.waitSource.source.deregister(id: registrationID, lent: fd)
                 } catch {
@@ -304,7 +283,7 @@
                 } catch {
                     throw .right(Kernel.Event.Error(error))
                 }
-                state.edges[id] = Edge()
+                state.table.withLock { $0.edges[id] = Edge() }
                 return Registration(id: id)
             }
 
@@ -312,21 +291,15 @@
                 _ registration: borrowing Registration,
                 for interest: Kernel.Event.Interest
             ) async throws(Kernel.Event.Failure) {
-                guard state.phase == .running else { throw .left(.shutdown) }
                 guard let direction = Edge.Direction(interest) else {
-                    throw .right(.platform(.EINVAL))
+                    throw state.phase == .running ? .right(.platform(.EINVAL)) : .left(.shutdown)
                 }
                 let id = registration.id
-                guard let slot = state.edges[id]?[direction] else { throw .right(.notRegistered) }
-                if slot.latched {
-                    _ = state.modify(id) { $0[direction].latched = false }
-                    return
-                }
-                guard !slot.isWaiting else { throw .right(.alreadyRegistered) }
+                if try state.claim(id, direction) { return }
                 guard !Task.isCancelled else { throw .left(.cancelled) }
 
-                state.tokens &+= 1
-                let token = state.tokens
+                tokens &+= 1
+                let token = tokens
                 let state = self.state
                 let outcome = await withTaskCancellationHandler {
                     await unsafe withUnsafeContinuation { (waiter: UnsafeContinuation<Edge.Outcome, Never>) in
@@ -356,9 +329,11 @@
                 _ registration: consuming Registration,
                 lent fd: borrowing Kernel.Descriptor
             ) {
-                let id = registration.id
-                guard let edge = state.edges.removeValue(forKey: id) else { return }
-                edge.end()
+                end(registration.id, lent: fd)
+            }
+
+            private func end(_ id: Kernel.Event.ID, lent fd: borrowing Kernel.Descriptor) {
+                guard state.remove(id) else { return }
                 do throws(Kernel.Event.Driver.Error) {
                     try polling.loop.waitSource.source.deregister(id: id, lent: fd)
                 } catch {
@@ -418,18 +393,11 @@
                 }
 
                 private func wait(
-                    ending registration: consuming Registration,
+                    ending registration: borrowing Registration,
                     on process: borrowing Kernel.Descriptor
                 ) async throws(Kernel.Event.Failure) {
-                    let result: Result<Void, Kernel.Event.Failure>
-                    do throws(Kernel.Event.Failure) {
-                        try await wait(registration, for: .read)
-                        result = .success(())
-                    } catch {
-                        result = .failure(error)
-                    }
-                    deregister(registration, lent: process)
-                    try result.get()
+                    defer { end(registration.id, lent: process) }
+                    try await wait(registration, for: .read)
                 }
             }
         #endif
@@ -457,7 +425,7 @@
                     throw .right(Kernel.Event.Error(error))
                 }
                 let entry = Kernel.Event.Registration.Entry(id: id, descriptor: descriptor)
-                state.watched[id] = Kernel.Event.Registration.Watched(entry: entry)
+                state.table.withLock { $0.watched[id] = Kernel.Event.Registration.Watched(entry: entry) }
                 return Kernel.Event.Registration(entry: entry, events: self)
             }
 
@@ -480,8 +448,8 @@
                 guard entry.count.load(ordering: .acquiring) == seen else { return }
                 guard !Task.isCancelled, !entry.cancelled.load(ordering: .acquiring) else { throw .left(.cancelled) }
 
-                state.tokens &+= 1
-                let token = state.tokens
+                tokens &+= 1
+                let token = tokens
                 let outcome = await withTaskCancellationHandler {
                     await unsafe withUnsafeContinuation { (continuation: UnsafeContinuation<Edge.Outcome, Never>) in
                         let waiter = unsafe Kernel.Event.Registration.Waiter(interest: interest, token: token, continuation: continuation)

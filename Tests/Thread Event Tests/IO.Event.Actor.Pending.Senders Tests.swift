@@ -53,6 +53,42 @@
                 #expect(senders.read.isEmpty)
             }
 
+            @Test(.timeLimit(.minutes(1)), arguments: [Kernel.Event.Interest.read, .write, .priority])
+            func `each interest has its own senders, which an event, a removal and a close end`(
+                _ interest: Kernel.Event.Interest
+            ) async throws(Async.Channel<Kernel.Event, Never>.Interruption) {
+                let delivered = Async.Channel<Kernel.Event, Never>.ends(capacity: 1)
+                let removed = Async.Channel<Kernel.Event, Never>.ends(capacity: 1)
+                let closed = Async.Channel<Kernel.Event, Never>.ends(capacity: 1)
+                let first = Ownership.Slot(delivered.sender)
+                let second = Ownership.Slot(removed.sender)
+                let third = Ownership.Slot(closed.sender)
+                var receiver = delivered.receiver
+                var cut = removed.receiver
+                var last = closed.receiver
+                let other: Kernel.Event.Interest = interest == .read ? .write : .read
+                let event = Kernel.Event(id: Kernel.Event.ID(UInt(0)), interest: interest, flags: [])
+                var senders = Kernel.Event.Actor.Pending.Senders()
+
+                senders.append(first, for: interest)
+                #expect(senders.drain(event: event, for: other).isEmpty)
+                #expect(senders.drain(event: event, for: interest).isEmpty)
+                let got = try await receiver.next()
+                #expect(got == event)
+                #expect(senders.drain(event: event, for: interest) == interest)
+
+                senders.append(second, for: interest)
+                senders.remove(second, for: interest)
+                let end = try await cut.next()
+                #expect(end == nil)
+                #expect(senders.drain(event: event, for: interest) == interest)
+
+                senders.append(third, for: interest)
+                senders.closeAll()
+                let final = try await last.next()
+                #expect(final == nil)
+            }
+
             @Test
             func `drain gives back the matched interest when no sender waits`() {
                 var senders = Kernel.Event.Actor.Pending.Senders()

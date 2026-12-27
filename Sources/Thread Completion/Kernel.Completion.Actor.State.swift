@@ -10,22 +10,15 @@
 
     extension Kernel.Completion.Actor {
 
-        // SAFETY: only the completion thread touches it: the loop's tick runs there, and so does every method of the actor, whose executor is that loop.
-        final class State: @unchecked Sendable {
-            var entries: Registry = Registry()
-            var next: UInt64 = 1
-            var submitted: UInt = 0
-            var reserve: Kernel.Lease.Reserve?
+        final class State: Sendable {
+            private let next = Atomic<UInt64>(1)
+            private let count = Atomic<UInt>(0)
             #if !os(Windows)
                 let home = Kernel.Lease.Home()
-                var group: Kernel.Completion.Buffer.Group = .none
             #endif
-            #if os(Linux)
-                var series: Streams = Streams()
-                var notices: Notices = Notices()
-                var noticed: UInt = 0
-            #endif
-            weak var completion: Thread.Executor.Completion?
+
+            // SAFETY: a lock, not an actor: the loop's tick is synchronous and cannot await; the tick and the actor's methods run on one thread, so the lock is never waited for.
+            let table = Mutex<Table>(Table())
 
             // SAFETY: a task's cancellation handler and the last release of a series run on any thread and must not wait; they leave a message here, and the loop's thread takes it at its next tick.
             let messages = Mutex<[Kernel.Completion.Actor.Message]>([])
@@ -36,33 +29,14 @@
 
     extension Kernel.Completion.Actor.State {
 
-        // swift-format-ignore: UseShorthandTypeNames
-        typealias Registry = Dictionary::Dictionary<  // swiftlint:disable:this syntactic_sugar
-            Kernel.Completion.Token, Kernel.Completion.Entry
-        >
-    }
+        var submitted: UInt { count.load(ordering: .relaxed) }
 
-    #if os(Linux)
-        extension Kernel.Completion.Actor.State {
-
-            // swift-format-ignore: UseShorthandTypeNames
-            typealias Streams = Dictionary::Dictionary<  // swiftlint:disable:this syntactic_sugar
-                Kernel.Completion.Token, Kernel.Completion.Actor.Series
-            >
-
-            // swift-format-ignore: UseShorthandTypeNames
-            typealias Notices = Dictionary::Dictionary<  // swiftlint:disable:this syntactic_sugar
-                Kernel.Completion.Token, Kernel.Completion.Actor.Notice
-            >
+        func record() {
+            count.wrappingAdd(1, ordering: .relaxed)
         }
-    #endif
-
-    extension Kernel.Completion.Actor.State {
 
         func token() -> Kernel.Completion.Token {
-            let raw = next
-            next &+= 1
-            return Kernel.Completion.Token(raw)
+            Kernel.Completion.Token(next.wrappingAdd(1, ordering: .relaxed).oldValue)
         }
 
         func submit(
@@ -75,7 +49,7 @@
                 _ = try kernel.flush()
                 try kernel.submit(submission)
             }
-            submitted &+= 1
+            record()
         }
 
         func submit(
@@ -89,7 +63,7 @@
                 _ = try kernel.flush()
                 try kernel.submit(submission, target: target)
             }
-            submitted &+= 1
+            record()
         }
 
         func submit(
@@ -121,16 +95,23 @@
                 throw err
             }
 
-            entries.insert(key: id, value: consume entry)
+            insert(entry, for: id)
+        }
+
+        func insert(_ entry: consuming Kernel.Completion.Entry, for id: Kernel.Completion.Token) {
+            var entry: Kernel.Completion.Entry? = consume entry
+            table.withLock { table in
+                if let entry = entry.take() { table.entries.insert(key: id, value: consume entry) }
+            }
         }
 
         func cancel(_ target: Kernel.Completion.Token) {
-            guard entries.modify(forKey: target, { $0.cancelled = true }) != nil else { return }
+            guard table.withLock({ $0.entries.modify(forKey: target, { $0.cancelled = true }) != nil }) else { return }
             submit(cancel: target)
         }
 
         func submit(cancel target: Kernel.Completion.Token) {
-            guard let completion else { return }
+            guard let completion = table.withLock({ $0.completion }) else { return }
             let submission = Kernel.Completion.Submission(opcode: .cancel(target: target), token: token())
             do throws(Kernel.Completion.Error) {
                 try submit(submission, to: completion.kernel)
@@ -161,9 +142,9 @@
             for index in events.indices {
                 let event = events[index]
                 #if os(Linux)
-                    if note(event) { continue }
+                    if table.withLock({ $0.note(event) }) { continue }
                 #endif
-                if let entry = entries.remove(forKey: event.token) {
+                if let entry = table.withLock({ $0.entries.remove(forKey: event.token) }) {
                     if entry.cancelled && !event.result.isSuccess {
                         entry.cancel()
                     } else {
@@ -181,43 +162,33 @@
     #if os(Linux)
         extension Kernel.Completion.Actor.State {
 
-            func note(_ event: Kernel.Completion.Event) -> Bool {
-                guard let notice = notices.modify(forKey: event.token, { $0 }) else { return false }
-                if event.flags.contains(.notice) {
-                    _ = notices.remove(forKey: event.token)
-                    noticed &+= 1
-                    notice.arrive()
+            func deliver(_ event: Kernel.Completion.Event) {
+                let isLast = !event.flags.contains(.more)
+                let found = table.withLock { table in
+                    isLast
+                        ? table.series.remove(forKey: event.token)
+                        : table.series.modify(forKey: event.token) { $0 }
+                }
+                guard let series = found else { return }
+                let abandoned = series.state.withLock { state in
+                    guard state.abandoned else {
+                        state.deliver(event)
+                        return false
+                    }
+                    if isLast { state.finish() }
                     return true
                 }
-                if !event.flags.contains(.more) {
-                    _ = notices.remove(forKey: event.token)
-                    notice.arrive()
-                }
-                return false
-            }
-
-            func deliver(_ event: Kernel.Completion.Event) {
-                guard let series = series.modify(forKey: event.token, { $0 }) else { return }
-                if series.abandoned {
-                    discard(event, of: series)
-                    if !event.flags.contains(.more) { series.finish() }
-                } else {
-                    series.deliver(event)
-                }
-                if !event.flags.contains(.more) {
-                    _ = self.series.remove(forKey: event.token)
-                }
+                if abandoned { discard(event, of: series) }
             }
 
             func cancel(_ series: Kernel.Completion.Actor.Series) {
-                guard !series.delivered, !series.cancelled else { return }
-                series.cancelled = true
+                guard series.state.withLock({ $0.cancel() }) else { return }
                 submit(cancel: series.token)
             }
 
             func abandon(_ series: Kernel.Completion.Actor.Series) {
-                series.abandoned = true
-                while let event = series.take() {
+                series.state.withLock { $0.abandoned = true }
+                while let event = series.state.withLock({ $0.take() }) {
                     discard(event, of: series)
                 }
                 cancel(series)

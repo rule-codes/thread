@@ -19,22 +19,28 @@
             var isWaiting: Bool { unsafe waiter != nil }
 
             mutating func signal() {
-                guard let waiter = unsafe waiter else {
-                    latched = true
-                    return
-                }
-                unsafe self.waiter = nil
-                unsafe waiter.resume(returning: .ready)
+                if !resume(.ready) { latched = true }
+            }
+
+            mutating func claim() -> Bool {
+                guard latched else { return false }
+                latched = false
+                return true
             }
 
             mutating func cancel(token: UInt64) {
-                guard token == self.token, let waiter = unsafe waiter else { return }
-                unsafe self.waiter = nil
-                unsafe waiter.resume(returning: .cancelled)
+                guard token == self.token else { return }
+                _ = resume(.cancelled)
             }
 
             consuming func end() {
-                unsafe waiter?.resume(returning: .ended)
+                _ = resume(.ended)
+            }
+
+            private mutating func resume(_ outcome: Kernel.Event.Actor.Edge.Outcome) -> Bool {
+                guard let waiter = unsafe waiter.take() else { return false }
+                unsafe waiter.resume(returning: outcome)
+                return true
             }
         }
 

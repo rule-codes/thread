@@ -11,7 +11,9 @@
                 var read: [Ownership.Slot<Sender>] = []
                 var write: [Ownership.Slot<Sender>] = []
                 var priority: [Ownership.Slot<Sender>] = []
-                var changed: [Ownership.Slot<Sender>] = []
+                #if os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
+                    var changed: [Ownership.Slot<Sender>] = []
+                #endif
             }
         }
 
@@ -19,60 +21,20 @@
 
             typealias Sender = Async.Channel<Kernel.Event, Never>.Sender
 
-            static var changes: Kernel.Event.Interest {
-                #if os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
-                    .vnode
-                #else
-                    []
-                #endif
-            }
-        }
-
-        extension Kernel.Event.Actor.Pending.Senders {
-
             mutating func append(
                 _ sender: Ownership.Slot<Sender>,
                 for interest: Kernel.Event.Interest
             ) {
-                if interest.contains(.read) {
-                    read.append(sender)
-                } else if interest.contains(.write) {
-                    write.append(sender)
-                } else if !interest.isDisjoint(with: Self.changes) {
-                    changed.append(sender)
-                } else {
-                    priority.append(sender)
-                }
+                modify(interest) { $0.append(sender) }
             }
-        }
-
-        extension Kernel.Event.Actor.Pending.Senders {
 
             mutating func remove(
                 _ sender: Ownership.Slot<Sender>,
                 for interest: Kernel.Event.Interest
             ) {
-                if interest.contains(.read) {
-                    Self.finish(sender, in: &read)
-                } else if interest.contains(.write) {
-                    Self.finish(sender, in: &write)
-                } else if !interest.isDisjoint(with: Self.changes) {
-                    Self.finish(sender, in: &changed)
-                } else {
-                    Self.finish(sender, in: &priority)
-                }
+                modify(interest) { $0.removeAll { $0 === sender } }
+                sender.take()?.finish()
             }
-
-            private static func finish(
-                _ sender: Ownership.Slot<Sender>,
-                in senders: inout [Ownership.Slot<Sender>]
-            ) {
-                guard let index = senders.firstIndex(where: { $0 === sender }) else { return }
-                senders.remove(at: index).take()?.finish()
-            }
-        }
-
-        extension Kernel.Event.Actor.Pending.Senders {
 
             mutating func drain(
                 event: Kernel.Event,
@@ -85,37 +47,37 @@
                     interest: matched,
                     flags: event.flags
                 )
-                let senders: [Ownership.Slot<Sender>]
-                if interest.contains(.read) {
-                    senders = read
-                    read.removeAll()
-                } else if interest.contains(.write) {
-                    senders = write
-                    write.removeAll()
-                } else if interest == Self.changes {
-                    senders = changed
-                    changed.removeAll()
-                } else {
-                    senders = priority
-                    priority.removeAll()
-                }
+                var senders: [Ownership.Slot<Sender>] = []
+                modify(interest) { swap(&senders, &$0) }
                 guard !senders.isEmpty else { return matched }
                 for slot in senders {
-                    guard let sender = slot.take() else { continue }
-                    _ = sender.offer(directed)
-                    sender.finish()
+                    if let sender = slot.take() {
+                        _ = sender.offer(directed)
+                        sender.finish()
+                    }
                 }
                 return []
             }
-        }
-
-        extension Kernel.Event.Actor.Pending.Senders {
 
             func closeAll() {
                 for sender in read { sender.take()?.finish() }
                 for sender in write { sender.take()?.finish() }
                 for sender in priority { sender.take()?.finish() }
-                for sender in changed { sender.take()?.finish() }
+                #if os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
+                    for sender in changed { sender.take()?.finish() }
+                #endif
+            }
+
+            private mutating func modify(
+                _ interest: Kernel.Event.Interest,
+                _ body: (inout [Ownership.Slot<Sender>]) -> Void
+            ) {
+                if interest.contains(.read) { return body(&read) }
+                if interest.contains(.write) { return body(&write) }
+                #if os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
+                    if !interest.isDisjoint(with: .vnode) { return body(&changed) }
+                #endif
+                body(&priority)
             }
         }
 

@@ -8,7 +8,7 @@
         extension Kernel.Event.Registration {
 
             public func read(into output: inout OutputSpan<Byte>) async throws(Kernel.Event.Failure) -> Void? {
-                precondition(!output.isFull, "a read needs free capacity")
+                guard !output.isFull else { return nil }
                 let count = try await perform(for: .read) { descriptor throws(Kernel.Event.Failure) -> Cardinal? in
                     do throws(Kernel.IO.Read.Error) {
                         return try Kernel.IO.Read.read(descriptor, into: &output)
@@ -33,7 +33,7 @@
                             throw .right(Kernel.Event.Error(error))
                         }
                     }
-                    rest = rest.extracting(droppingFirst: Int(clamping: count))
+                    rest = rest.extracting(droppingFirst: Int(clamping: count.rawValue))
                 }
             }
         }

@@ -1,0 +1,156 @@
+[
+  {
+    "place": "Sources/Thread Completion/Kernel.Completion.Actor.Series.State.swift deliver unseen",
+    "digest": "12f70b50c2e9aff5-b356a7e457bc018f",
+    "claim": "safe",
+    "reason": "An UnsafeContinuation must be resumed exactly once. `deliver` takes the waiter out of `waiters` with removeFirst() in the expression that resumes it, and `add` puts each continuation in once.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Completion/Kernel.Completion.Actor.Series.State.swift wake unseen",
+    "digest": "aacd07313fbe8e1a-e444353f9603126d",
+    "claim": "safe",
+    "reason": "An UnsafeContinuation must be resumed exactly once. `wake` takes each waiter out of `waiters` with popLast() before it resumes it, and `add` puts each continuation in once.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Completion/Kernel.Completion.Actor.State.Table.swift note unseen",
+    "digest": "022e5fef9e1bf251-7a10e43bdf7a48d3",
+    "claim": "safe",
+    "reason": "An UnsafeContinuation must be resumed exactly once. `note` removes the notice that holds the waiter from `notices` in the condition that leads here, so no second event finds it.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Completion/Kernel.Completion.Actor.State.Table.swift wait unseen",
+    "digest": "aea2ff8295a449f5-e1cd7067a20ebe3a",
+    "claim": "safe",
+    "reason": "An UnsafeContinuation must be resumed exactly once. `wait(notice:_:)` resumes the waiter only where `notices.modify` found no notice, so the waiter was stored nowhere.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Completion/Kernel.Completion.Actor.swift shared unseen",
+    "digest": "bd3dba082e07a28f-77b98b7eb0318a5f",
+    "claim": "safe",
+    "reason": "Result.get() takes every value: it returns the actor of `.success` and throws the error of `.failure`. `_shared` is one of the two.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Completion/Kernel.Completion.Actor.swift send unseen",
+    "digest": "f5e868e9895b8032-381afc733e2a4f69",
+    "claim": "safe",
+    "reason": "Result.get() takes every value: it returns the event of `.success` and throws the error of `.failure`. `outcome` is set to one of the two by the do and catch before it.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Completion/Kernel.Completion.Entry.swift deinit unseen",
+    "digest": "3995aa05438d34b9-1b2ac3f6cd1e88bd",
+    "claim": "safe",
+    "reason": "An UnsafeContinuation must be resumed exactly once. `continuation` is private to the noncopyable Entry, and its deinit, which runs once, is the only code that resumes it: resolve(with:) and cancel() only end the entry.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Event Stream/Kernel.Event.Registration.swift write index",
+    "digest": "86aa617f32787601-bfa74090f2d1deaa",
+    "claim": "safe",
+    "reason": "extracting(droppingFirst:) needs a count that is not negative, and takes one past the end. `count.rawValue` is a UInt, and Int(clamping:) of a UInt gives 0 to Int.max.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Event/Kernel.Event.Actor.Edge.Slot.swift resume unseen",
+    "digest": "7de591764651ba5c-e45a918596fd021d",
+    "claim": "safe",
+    "reason": "An UnsafeContinuation must be resumed exactly once. `resume(_:)` takes the waiter out of the slot with `waiter.take()` in the guard before it.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Event/Kernel.Event.Actor.State.Table.swift modify unseen",
+    "digest": "df8872dd5ed77531-4a48442b85556997",
+    "claim": "safe",
+    "reason": "Dictionary.index(forKey:) takes every key and answers nil for one it does not hold; the key handed over is the id of an event or a registration.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Event/Kernel.Event.Actor.State.Table.swift modify index",
+    "digest": "d0eafd4eb2da5c27-4a48442b85556997",
+    "claim": "safe",
+    "reason": "The index comes from `values.index(forKey: id)` in the guard before it, and nothing changes `values` between the two: `modify` holds it inout.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Event/Kernel.Event.Actor.swift shared unseen",
+    "digest": "8ea8b991a419e4fe-eb7c8e87cc3c0180",
+    "claim": "safe",
+    "reason": "Result.get() takes every value: it returns the actor of `.success` and throws the error of `.failure`. `_shared` is one of the two.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Event/Kernel.Event.Registration.Waiter.swift resume unseen",
+    "digest": "7af24664bfdcde05-119972b6abb01b9a",
+    "claim": "safe",
+    "reason": "An UnsafeContinuation must be resumed exactly once. A waiter lives only in `Watched`, whose resume(_:where:) sets `first` to nil or removes it from `others` as it resumes it, and whose end() consumes the list.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Factory/Thread.Executor.Factory.swift install unseen",
+    "digest": "4b86645d3f3d764d-3896135025ff9fc9",
+    "claim": "safe",
+    "reason": "_createExecutors(factory:) takes a type and calls its `mainExecutor` and `defaultExecutor`. Both are of this type, and give the two static values Main.shared and `stealing`.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Lease/Kernel.Lease.swift span precondition",
+    "digest": "49023d742064fb07-150f1f813c622564",
+    "claim": "safe",
+    "reason": "`count` is never negative and `start + count` never passes `capacity`: filled(_:) guards both, truncate(to:) and remove(first:) guard against `count`, and append adds what an output span of `freeCapacity` bytes was given.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Lease/Kernel.Lease.swift mutableSpan precondition",
+    "digest": "8e9f6e86ff064d87-150f1f813c622564",
+    "claim": "safe",
+    "reason": "`count` is never negative and `start + count` never passes `capacity`: filled(_:) guards both, truncate(to:) and remove(first:) guard against `count`, and append adds what an output span of `freeCapacity` bytes was given.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Lease/Kernel.Lease.swift freeCapacity arithmetic",
+    "digest": "6615005fe0395fe7-9b4230ff7966d712",
+    "claim": "safe",
+    "reason": "`capacity` is at least 0 by the max in init, and `count` is between 0 and `capacity`: filled(_:), truncate(to:) and remove(first:) guard it, and append adds at most `freeCapacity`.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Lease/Kernel.Lease.swift append unseen",
+    "digest": "94abd1e7fb16a5b9-4383c0771177d063",
+    "claim": "safe",
+    "reason": "copyMemory needs a count that is not negative and bytes that are the lease's own. `count` is never negative and `start + count` never passes `capacity`: filled(_:), truncate(to:) and remove(first:) guard both.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Lease/Kernel.Lease.swift append precondition",
+    "digest": "0303c1438949ee05-4383c0771177d063",
+    "claim": "safe",
+    "reason": "The count is `freeCapacity`, which is `capacity - count` and never negative, for `count` never passes `capacity`: filled(_:), truncate(to:) and remove(first:) guard it, and append adds at most `freeCapacity`.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Lease/Kernel.Lease.swift took arithmetic",
+    "digest": "85203717dde3b72a-7a762b074749c16a",
+    "claim": "safe",
+    "reason": "What is added is the number of bytes in the output span over `buffer`, which holds `freeCapacity` bytes, `capacity - count`; or 0 for another span. So the sum is at most `capacity`.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Lease/Kernel.Lease.swift remove arithmetic",
+    "digest": "917eab251cb92fa7-605436186d828382",
+    "claim": "safe",
+    "reason": "`removed` is at most `count` by the guard before it, and `start + count` never passes `capacity`, so the sum is at most `capacity`.",
+    "writer": 9604
+  },
+  {
+    "place": "Sources/Thread Lease/Kernel.Lease.swift remove arithmetic",
+    "digest": "3ab96675a4c9f970-605436186d828382",
+    "claim": "safe",
+    "reason": "`removed` is at most `self.count` by the guard before it, and Int(clamping:) gives no negative number, so the result is between 0 and the count before.",
+    "writer": 9604
+  }
+]

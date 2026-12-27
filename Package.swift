@@ -127,14 +127,6 @@ let package = Package(
                 .target(name: "Thread")
             ]
         ),
-        .executableTarget(
-            name: "Thread Factory Fixture",
-            dependencies: [
-                .target(name: "Thread"),
-                .target(name: "Thread Factory"),
-                .product(name: "Kernel Thread", package: "kernel"),
-            ]
-        ),
         .target(
             name: "Thread Lease",
             dependencies: [

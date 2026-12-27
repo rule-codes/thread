@@ -39,7 +39,7 @@
                 }
             }
 
-            static func apply(_ change: Change, to lease: inout Kernel.Lease) {
+            static func apply(_ change: Change, to lease: inout Kernel.Lease) throws {
                 #expect(bytes(of: lease) == bytes("lease"))
                 #expect(lease.freeCapacity == lease.capacity - 5)
                 switch change {
@@ -77,14 +77,14 @@
                     #expect(Array(bytes(of: lease).prefix(6)) == bytes("lease."))
 
                 case .shorten:
-                    lease.truncate(to: Cardinal(3))
+                    try lease.truncate(to: Cardinal(3))
                     #expect(bytes(of: lease) == bytes("lea"))
                     append("d", to: &lease)
                     #expect(bytes(of: lease) == bytes("lead"))
 
                 case .advance:
                     let start = unsafe lease.first
-                    lease.remove(first: Cardinal(2))
+                    try lease.remove(first: Cardinal(2))
                     #expect(unsafe lease.first == start + 2)
                     #expect(bytes(of: lease) == bytes("ase"))
                     #expect(lease.freeCapacity == lease.capacity - 3)
@@ -93,12 +93,12 @@
                     append("s", to: &lease)
                     #expect(unsafe lease.first == lease.base)
                     #expect(bytes(of: lease) == bytes("uses"))
-                    lease.remove(first: Cardinal.one)
+                    try lease.remove(first: Cardinal.one)
                     lease.fill { output in output.append(Byte(0x21)) }
                     #expect(bytes(of: lease) == bytes("!"))
 
                 case .empty:
-                    lease.remove(first: Cardinal(5))
+                    try lease.remove(first: Cardinal(5))
                     #expect(lease.count == 0)
                     #expect(lease.freeCapacity == lease.capacity)
                     append("new", to: &lease)
@@ -113,7 +113,7 @@
                 var lease = try await actor.lease(minimum: 16)
                 let base = unsafe lease.base
                 Self.append("lease", to: &lease)
-                Self.apply(change, to: &lease)
+                try Self.apply(change, to: &lease)
                 lease.release()
 
                 let again = try await actor.lease(minimum: 16)
@@ -147,7 +147,7 @@
                     try await actor.register(slots: 1, size: 4096)
                     var lease = try await actor.lease(slot: 16)
                     Self.append("lease", to: &lease)
-                    Self.apply(change, to: &lease)
+                    try Self.apply(change, to: &lease)
                     lease.release()
 
                     let again = try await actor.lease(slot: 16)
@@ -168,7 +168,7 @@
                         try Self.write(Self.bytes("lease"), to: pair.client)
                         let lease = try await actor.receive(from: try Kernel.Descriptor.Duplicate.duplicate(pair.server))
                         switch consume lease {
-                        case .some(var lease): Self.apply(change, to: &lease)
+                        case .some(var lease): try Self.apply(change, to: &lease)
                         case .none: Issue.record("the kernel chose no buffer")
                         }
                     }
@@ -188,7 +188,7 @@
                     let pipe = try Kernel.Pipe.pipe()
                     var lease = registered ? try await actor.lease(slot: 16) : try await actor.lease(minimum: 16)
                     Self.append("lease", to: &lease)
-                    lease.remove(first: Cardinal(2))
+                    try lease.remove(first: Cardinal(2))
 
                     let written = try await actor.write(
                         from: lease,
@@ -214,7 +214,7 @@
                     let pair = try `Kernel.Completion.Actor.Send Tests`.pair()
                     var lease = try await actor.lease(minimum: 16)
                     Self.append("lease", to: &lease)
-                    lease.remove(first: Cardinal(2))
+                    try lease.remove(first: Cardinal(2))
 
                     let event = try await actor.send(&lease, on: pair.client)
 

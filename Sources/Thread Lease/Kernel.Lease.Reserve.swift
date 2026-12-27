@@ -12,7 +12,10 @@
 
             let size: Memory.Address.Count
 
+            let bytes: Int
+
             package init?(count: Memory.Pool.Count, size: Memory.Address.Count) {
+                guard let bytes = Int(exactly: size.underlying.rawValue) else { return nil }
                 let capacity: Pool.Capacity
                 do throws(Pool.Error) {
                     capacity = try Pool.Capacity(count.underlying)
@@ -20,6 +23,7 @@
                     return nil
                 }
                 self.size = size
+                self.bytes = bytes
                 self.pool = Pool.Bounded<Memory.Heap>(
                     capacity: capacity,
                     create: { () async throws(Pool.Lifecycle.Error) -> sending Memory.Heap in
@@ -46,23 +50,13 @@
                 case .shutdown, .creationFailed, .timeout: throw .shutdown
                 }
             }
-            let address = Self.address(of: loan.resource)
+            let address = loan.resource.base
             // SAFETY: the heap of the loan stays where it is until the loan goes back, and the lease owns the loan.
             return unsafe Kernel.Lease(
                 origin: .pool(loan),
-                base: UnsafeMutableRawPointer(mutating: address.pointer),
-                capacity: Int(bitPattern: size),
-                count: 0
+                address: address,
+                capacity: bytes
             )
-        }
-
-        private static func address(of heap: borrowing Memory.Heap) -> Memory.Address {
-            heap.bytes.withUnsafeBytes { bytes in
-                guard let start = bytes.baseAddress else {
-                    preconditionFailure("a heap of a pool has bytes")
-                }
-                return unsafe Memory.Address(start)
-            }
         }
 
         package func close() {
