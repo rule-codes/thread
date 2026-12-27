@@ -142,7 +142,7 @@
                         Kernel.Completion.Event(token: 1, result: .init(rawValue: count), buffer: 0)
                     }
 
-                    await #expect(throws: Kernel.Lease.Error.size) {
+                    await #expect(throws: Kernel.Lease.Error.kernel(.invalidSlot)) {
                         _ = try await actor.lease(event(257))
                     }
                     await #expect(throws: Kernel.Lease.Error.exhausted) {
