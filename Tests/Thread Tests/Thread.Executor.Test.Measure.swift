@@ -8,6 +8,8 @@ extension Thread.Executor.Test {
     actor Sink {
         nonisolated let executor: any SerialExecutor
 
+        private var touches = 0
+
         init(_ executor: any SerialExecutor) {
             self.executor = executor
         }
@@ -16,7 +18,7 @@ extension Thread.Executor.Test {
             unsafe executor.asUnownedSerialExecutor()
         }
 
-        func touch() {}
+        func touch() { touches &+= 1 }
     }
 }
 

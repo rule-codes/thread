@@ -108,11 +108,13 @@ extension Thread.Executor.Test.Performance {
         let cooperative = Thread.Executor.Cooperative()
         let sinks = [Thread.Executor.Test.Sink(cooperative)]
         let receipt = try await Thread.Executor.Test.measure("cooperative executor, 8 producers", operations: 8_000) {
+            let done = Thread.Gate()
             Task.detached {
                 await Thread.Executor.Test.produce(producers: 8, calls: 1_000, into: sinks)
+                done.open()
                 cooperative.stop()
             }
-            cooperative.run()
+            cooperative.run(until: { done.isOpen })
         }
         cooperative.shutdown()
         #expect(receipt.measurement.values.count == 10)
