@@ -21,6 +21,6 @@ extension Thread.Executor.Wait.Condvar {
     }
 
     public func wait(until deadline: Clock.Continuous.Deadline) -> Bool {
-        sync.wait(until: deadline)
+        sync.wait(condition: 0, until: deadline)
     }
 }

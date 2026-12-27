@@ -16,10 +16,10 @@ extension Thread.Executor.Wait.Condvar {
 extension Property where Tag == Thread.Executor.Wait.Condvar.Wake, Base == Thread.Executor.Wait.Condvar {
 
     public func callAsFunction() {
-        base.sync.signal()
+        base.sync.signal(condition: 0)
     }
 
     public func all() {
-        base.sync.broadcast()
+        base.sync.broadcast(condition: 0)
     }
 }

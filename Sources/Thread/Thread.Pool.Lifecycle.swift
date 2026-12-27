@@ -106,12 +106,12 @@ extension Thread.Pool.Lifecycle {
     }
 
     func wait() {
-        state.wait { state in state.count == 0 ? () : nil }
+        state.wait(condition: 0) { state in state.count == 0 ? () : nil }
     }
 
     private func broadcastWhenIdle() {
         if state.synchronize({ state in state.count == 0 }) {
-            state.broadcast()
+            state.broadcast(condition: 0)
         }
     }
 

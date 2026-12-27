@@ -17,16 +17,16 @@ extension Thread.Gate {
             return true
         }
         if didOpen {
-            state.broadcast()
+            state.broadcast(condition: 0)
         }
     }
 
     public func wait() {
-        state.wait { isOpen in isOpen ? () : nil }
+        state.wait(condition: 0) { isOpen in isOpen ? () : nil }
     }
 
     public func wait(timeout: Swift.Duration) -> Bool {
-        state.wait(until: .after(timeout, from: Clock.Continuous.now)) { isOpen, _ in isOpen ? true : nil } ?? false
+        state.wait(condition: 0, until: .after(timeout, from: Clock.Continuous.now)) { isOpen, _ in isOpen ? true : nil } ?? false
     }
 
     public var isOpen: Bool {
