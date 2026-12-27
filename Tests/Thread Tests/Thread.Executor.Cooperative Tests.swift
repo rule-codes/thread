@@ -127,7 +127,7 @@ extension `Thread.Executor.Cooperative Tests` {
 
         await #expect(processExitsWith: .failure) {
             let executor = Thread.Executor.Cooperative()
-            let thread = Kernel.Thread.trap { executor.run() }
+            let thread = try Kernel.Thread.spawn { executor.run() }
             try await Task.sleep(for: .milliseconds(100))
             executor.run()
             _ = thread
@@ -135,10 +135,10 @@ extension `Thread.Executor.Cooperative Tests` {
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func `run returns on shutdown from another thread`() async {
+    func `run returns on shutdown from another thread`() async throws {
         let executor = Thread.Executor.Cooperative()
 
-        let thread = Kernel.Thread.trap { executor.run() }
+        let thread = try Kernel.Thread.spawn { executor.run() }
 
         do { try await Task.sleep(for: .milliseconds(50)) } catch {}
         executor.shutdown()
@@ -150,27 +150,10 @@ extension `Thread.Executor.Cooperative Tests` {
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func `stop causes run to return`() async {
+    func `stop causes run to return`() async throws {
         let executor = Thread.Executor.Cooperative()
 
-        let thread = Kernel.Thread.trap { executor.run() }
-
-        do { try await Task.sleep(for: .milliseconds(50)) } catch {}
-        executor.stop()
-
-        do throws(Kernel.Thread.Error) {
-            try thread.join()
-        } catch {
-        }
-
-        executor.shutdown()
-    }
-
-    @Test(.timeLimit(.minutes(1)))
-    func `stop from another thread causes run(until:) to return`() async {
-        let executor = Thread.Executor.Cooperative()
-
-        let thread = Kernel.Thread.trap { executor.run(until: { false }) }
+        let thread = try Kernel.Thread.spawn { executor.run() }
 
         do { try await Task.sleep(for: .milliseconds(50)) } catch {}
         executor.stop()
@@ -179,15 +162,32 @@ extension `Thread.Executor.Cooperative Tests` {
             try thread.join()
         } catch {
         }
+
         executor.shutdown()
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func `actor method runs on donated thread`() async {
+    func `stop from another thread causes run(until:) to return`() async throws {
+        let executor = Thread.Executor.Cooperative()
+
+        let thread = try Kernel.Thread.spawn { executor.run(until: { false }) }
+
+        do { try await Task.sleep(for: .milliseconds(50)) } catch {}
+        executor.stop()
+
+        do throws(Kernel.Thread.Error) {
+            try thread.join()
+        } catch {
+        }
+        executor.shutdown()
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `actor method runs on donated thread`() async throws {
         let executor = Thread.Executor.Cooperative()
         let helper = Cooperator(executor)
 
-        let thread = Kernel.Thread.trap { executor.run() }
+        let thread = try Kernel.Thread.spawn { executor.run() }
 
         do { try await Task.sleep(for: .milliseconds(50)) } catch {}
 
@@ -204,13 +204,13 @@ extension `Thread.Executor.Cooperative Tests` {
     }
 
     @Test(.timeLimit(.minutes(2)))
-    func `each job runs once under many producers`() async {
+    func `each job runs once under many producers`() async throws {
         let executor = Thread.Executor.Cooperative()
         let producers = 8
         let perProducer = 500
         let tally = Tally(executor, slots: producers * perProducer)
 
-        let thread = Kernel.Thread.trap { executor.run() }
+        let thread = try Kernel.Thread.spawn { executor.run() }
 
         await withTaskGroup(of: Void.self) { group in
             for producer in 0..<producers {
@@ -236,10 +236,10 @@ extension `Thread.Executor.Cooperative Tests` {
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func `shutdown dominates stop`() async {
+    func `shutdown dominates stop`() async throws {
         let executor = Thread.Executor.Cooperative()
 
-        let thread = Kernel.Thread.trap { executor.run() }
+        let thread = try Kernel.Thread.spawn { executor.run() }
 
         do { try await Task.sleep(for: .milliseconds(50)) } catch {}
 

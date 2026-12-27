@@ -47,10 +47,14 @@ extension Thread.Executor.Test.Turn {
     }
 
     static func limit(_ limit: Swift.Duration) {
-        _ = Kernel.Thread.trap {
-            let never = Kernel.Thread.Test.Harness(false)
-            do { try never.wait(until: { $0 }, timeout: limit) } catch {}
-            fatalError("the exit test did not end within \(limit)")
+        do throws(Kernel.Thread.Error) {
+            _ = try Kernel.Thread.spawn {
+                let never = Kernel.Thread.Test.Harness(false)
+                do { try never.wait(until: { $0 }, timeout: limit) } catch {}
+                fatalError("the exit test did not end within \(limit)")
+            }
+        } catch {
+            fatalError("the exit test has no thread to end it: \(error)")
         }
     }
 }

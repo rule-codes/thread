@@ -29,7 +29,7 @@ extension Thread.Watch {
 
 extension Thread.Watch {
     static func start<Watched: TaskExecutor>(_ loop: Loop<Watched>) {
-        let handle = unsafe Kernel.Thread.trap(Ownership.Retained<Loop<Watched>>(loop)) { retained in
+        let handle = unsafe Kernel.Thread.trap(.init(), Ownership.Retained<Loop<Watched>>(loop)) { retained in
             retained.consume().run()
         }
         #if os(Windows)
