@@ -169,14 +169,14 @@
   },
   {
     "place": "Sources/Thread/Thread.Executor.Stealing.swift enqueue call",
-    "digest": "1ee12935395dd6dd-5f803e3103cbb970",
+    "digest": "f7c6e0e0240ba20a-94d7830e534b109f",
     "claim": "precondition",
     "reason": "TaskExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls, enqueue(_:) before shutdown() or a clock that measures in Swift.Duration.",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Executor.Stealing.swift enqueue call",
-    "digest": "c179014d1c77dfc5-32605557eb15f1a2",
+    "digest": "73b4d18f30a62eeb-e46c53b1c5431a19",
     "claim": "precondition",
     "reason": "TaskExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls, enqueue(_:) before shutdown() or a clock that measures in Swift.Duration.",
     "writer": 9764
