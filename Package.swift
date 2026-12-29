@@ -250,6 +250,7 @@ let package = Package(
                     package: "microsoft-windows-32",
                     condition: .when(platforms: [.windows])
                 ),
+                .product(name: "Stack Atomic", package: "stack"),
                 .product(name: "Benchmark", package: "benchmark"),
                 .product(name: "Benchmark Clock", package: "benchmark"),
             ]

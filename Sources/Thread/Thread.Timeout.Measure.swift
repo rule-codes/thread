@@ -8,7 +8,10 @@ extension Thread.Timeout {
 }
 
 extension Thread.Timeout.Measure {
-    func arm(_ limit: Swift.Duration) -> ((@escaping @Sendable () -> Void) -> @Sendable () -> Void)? {
+    func arm(
+        _ limit: Swift.Duration,
+        thread: Kernel.Thread.Spawn.Options = .init()
+    ) -> ((@escaping @Sendable () -> Void) -> @Sendable () -> Void)? {
         switch self {
         case .continuous:
             return nil
@@ -16,7 +19,7 @@ extension Thread.Timeout.Measure {
         case .kernel:
             return { fire in
                 do throws(Kernel.Thread.Error) {
-                    try Kernel.Thread.spawn {
+                    try Kernel.Thread.spawn(thread) {
                         Kernel.Thread.sleep(limit)
                         fire()
                     }.detach()

@@ -1,3 +1,4 @@
+import Kernel_Thread
 import Synchronization
 import Testing
 
@@ -52,3 +53,15 @@ extension `Thread.Timeout.Measure Tests` {
         #expect(Thread.Timeout.Measure.kernel.arm(.seconds(1)) != nil)
     }
 }
+
+#if !os(Windows)
+    extension `Thread.Timeout.Measure Tests` {
+        @Test
+        func `a limit whose thread the system refuses ends at once`() throws {
+            let expired = `Thread.Timeout Tests`.Count()
+            let arm = try #require(Thread.Timeout.Measure.kernel.arm(.seconds(60), thread: .init(stack: .init(size: 1))))
+            _ = arm { expired.add() }
+            #expect(expired.total == 1)
+        }
+    }
+#endif

@@ -93,9 +93,6 @@ extension Thread.Pool {
                 if lifecycle.submit(id, delivery, cancelled: Task.isCancelled) {
                     request.start(on: self)
                 }
-                if Task.isCancelled {
-                    lifecycle.resolve(id)?.end(with: .cancelled)
-                }
             }
         } onCancel: {
             lifecycle.resolve(id)?.end(with: .cancelled)

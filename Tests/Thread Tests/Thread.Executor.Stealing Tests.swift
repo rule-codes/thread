@@ -151,6 +151,12 @@ extension `Thread.Executor.Stealing Tests` {
     }
 }
 
+private final class Inline: TaskExecutor {
+    func enqueue(_ job: consuming ExecutorJob) {
+        unsafe job.runSynchronously(on: asUnownedTaskExecutor())
+    }
+}
+
 private final class Rendezvous: Sendable {
     let arrived = Atomic<Int>(0)
     let parties: Int
@@ -256,6 +262,33 @@ extension `Thread.Executor.Stealing Tests` {
             #expect(met, "round \(round): not every worker took a waiting job")
             if !met { break }
             do { try await Task.sleep(for: .milliseconds(2)) } catch {}
+        }
+        pool.shutdown()
+    }
+}
+
+extension `Thread.Executor.Stealing Tests` {
+
+    @Test(.timeLimit(.minutes(2)))
+    func `timed jobs that fall due together run on as many threads as the pool has`() async {
+        let count = 3
+        let pool = Thread.Executor.Stealing(.init(count: 3))
+        for round in 0..<20 {
+            let rendezvous = Rendezvous(parties: count)
+            let clock = ContinuousClock()
+            let due = clock.now.advanced(by: .milliseconds(5))
+            let jobs = await Task(executorPreference: pool) {
+                (0..<count).map { _ in
+                    let hand = Thread.Executor.Test.Hand(then: Inline()) { job in
+                        pool.enqueue(ExecutorJob(job), at: due, clock: clock)
+                    }
+                    return Task(executorPreference: hand) { rendezvous.meet() }
+                }
+            }.value
+            var met = true
+            for job in jobs { met = await job.value && met }
+            #expect(met, "round \(round): a due job waited while a thread of the pool slept")
+            if !met { break }
         }
         pool.shutdown()
     }

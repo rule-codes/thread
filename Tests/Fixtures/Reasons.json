@@ -376,5 +376,103 @@
     "claim": "safe",
     "reason": "`waited` is below `limit` by the test before it, and not negative, for it is the time since `start` on a clock that never goes back.",
     "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Stealing.Worker.swift Thread.Executor.Stealing.Worker.join unrun",
+    "digest": "ad14697918a950b0",
+    "claim": "unreachable",
+    "reason": "Joining or detaching a thread fails only for one that was joined or detached before, or that joins itself. The handle is taken out of the lock before it is joined, so it is used once, and `Crew.join()` leaves out the worker it runs on. The compiler asks for the catch.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Stealing.Worker.swift Thread.Executor.Stealing.Worker.detach unrun",
+    "digest": "5b97d60be21c16ee",
+    "claim": "unreachable",
+    "reason": "Joining or detaching a thread fails only for one that was joined or detached before, or that joins itself. The handle is taken out of the lock before it is detached, so it is used once. The compiler asks for the catch.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Timed.Link.swift Thread.Executor.Timed.Link.word unrun",
+    "digest": "29c5577d9b8cdd64",
+    "claim": "unreachable",
+    "reason": "`Inbox.Word` refuses only an address that is zero or not aligned. `node` is a reference that `init(_:)` made from a `Node` or that `init(word:)` read back from such an address, and an object is never at zero nor unaligned.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Watch.swift Thread.Watch.start unrun",
+    "digest": "29771d62cd3a11d9",
+    "claim": "unreachable",
+    "reason": "Joining or detaching a thread fails only for one that was joined or detached before, or that joins itself. The handle is the one `Kernel.Thread.trap` just gave, and it is used here only. The compiler asks for the catch.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Stealing.Crew.swift Thread.Executor.Stealing.Crew.join call",
+    "digest": "7bf7dc9cd0435c09",
+    "claim": "unnoticeable",
+    "reason": "It only detaches the thread of the pool's own job that ends the pool. `detach()` gives the thread back to the system, which frees what it keeps of the thread when it ends. Without it that memory stays taken; the thread, its jobs and every answer are the same.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Stealing.Crew.swift Thread.Executor.Stealing.Crew.fence call",
+    "digest": "00f91c2582220798",
+    "claim": "unnoticeable",
+    "reason": "What a fence orders is when one processor sees a write of another; no input and no answer shows it. A push into the inbox is a compare-exchange, itself a full barrier on the processors the tests run on. A job in a worker's own deque is run by that worker after its current one, so without the fence it only waits longer for a thread that could have been woken.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Stealing.Crew.swift Thread.Executor.Stealing.Crew.notify call",
+    "digest": "68f18959684c76ef",
+    "claim": "unnoticeable",
+    "reason": "What a fence orders is when one processor sees a write of another; no input and no answer shows it. A push into the inbox is a compare-exchange, itself a full barrier on the processors the tests run on. A job in a worker's own deque is run by that worker after its current one, so without the fence it only waits longer for a thread that could have been woken.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Stealing.Crew.swift Thread.Executor.Stealing.Crew.sleep call",
+    "digest": "ae3d977c1913d2ed",
+    "claim": "unnoticeable",
+    "reason": "`wrappingAdd` before it is itself sequentially consistent, a full barrier on the processors the tests run on. The fence states the order for the others, and no input and no answer shows it.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Stealing.Crew.swift Thread.Executor.Stealing.Crew.sleep call",
+    "digest": "837dd2c51658c64b",
+    "claim": "unnoticeable",
+    "reason": "`sleepers` only spares `notify` the lock when nobody sleeps. When it stays above zero, `notify` takes the lock each time and finds `permits` and `asleep` there, which alone decide the wake: the same answer, slower.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Stealing.Worker.Owner.swift Thread.Executor.Stealing.Worker.Owner.nextRandom result",
+    "digest": "1434bcf1f3c15b80",
+    "claim": "unnoticeable",
+    "reason": "The number only chooses the worker at which a thief starts to look; it then asks every other worker in turn. With 0 it always starts at the first: the same jobs are found, with more thieves at one victim.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Stealing.Worker.Owner.swift Thread.Executor.Stealing.Worker.Owner.steal comparison",
+    "digest": "9bbe9053f9f59f50",
+    "claim": "unnoticeable",
+    "reason": "With one worker the loops ask every worker but the thief itself, which is none, and give nil too. The guard only spares them.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Stealing.Worker.swift Thread.Executor.Stealing.Worker.detach call",
+    "digest": "4e374d7e2860f576",
+    "claim": "unnoticeable",
+    "reason": "`detach()` gives the thread back to the system, which frees what it keeps of the thread when it ends. Without it that memory stays taken; the thread, its jobs and every answer are the same.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Watch.swift Thread.Watch.start call",
+    "digest": "051165b85dae7b4a",
+    "claim": "unnoticeable",
+    "reason": "`detach()` gives the thread back to the system, which frees what it keeps of the thread when it ends. Without it that memory stays taken; the thread, its jobs and every answer are the same.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Timeout.Timer.swift Thread.Timeout.Timer.cancel call",
+    "digest": "c96568986d33b59e",
+    "claim": "unnoticeable",
+    "reason": "The task never reads its cancellation: when it runs it asks `phase`, which `claim` in the line before has already set to cancelled, so `fire` is not called with it or without it. Its job stays with the executor until the limit either way.",
+    "writer": 9764
   }
 ]

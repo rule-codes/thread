@@ -33,10 +33,10 @@ extension Thread.Pool.Lifecycle {
         }
     }
 
-    func submit(_ id: ObjectIdentifier, _ delivery: Delivery, cancelled: Bool) -> Bool {
+    func submit(_ id: ObjectIdentifier, _ delivery: Delivery, cancelled: @autoclosure () -> Bool) -> Bool {
         let (starts, refusal, replaced) = state.synchronize {
             state -> (Bool, Thread.Pool.Error?, Task<Void, Never>?) in
-            guard state.open, !cancelled else {
+            guard state.open, !cancelled() else {
                 state.count &-= 1
                 return (false, state.open ? .cancelled : .shutdown, nil)
             }

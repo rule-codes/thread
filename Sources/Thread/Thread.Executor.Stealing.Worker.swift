@@ -45,8 +45,9 @@ extension Thread.Executor.Stealing.Worker {
         thread: Kernel.Thread.Spawn.Options
     ) {
         var started: Kernel.Thread.Handle? = Kernel.Thread.trap(thread, crew) { crew in
-            guard let deques = self.deques.withLock({ $0.take() }) else { return }
-            unsafe Owner(worker: self, crew: crew, executor: executor, deques: deques).run()
+            if let deques = self.deques.withLock({ $0.take() }) {
+                unsafe Owner(worker: self, crew: crew, executor: executor, deques: deques).run()
+            }
         }
         handle.withLock { $0 = started.take() }
     }
