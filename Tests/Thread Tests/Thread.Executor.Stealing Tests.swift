@@ -645,18 +645,20 @@ extension `Thread.Executor.Stealing Tests` {
         let pool = Thread.Executor.Stealing(.init(count: 1))
         let hand = { @Sendable in
             Thread.Executor.Test.Hand(then: pool) { job in
-                pool.enqueue(ExecutorJob(job), after: .zero, clock: ContinuousClock())
+                pool.enqueue(ExecutorJob(job), after: .seconds(3600), clock: ContinuousClock())
             }
         }
         let earlier = pool.hops.capture()
-        await Task(executorPreference: hand()) {}.value
+        let outside = Task(executorPreference: hand()) {}
         #expect(pool.hops.since(earlier) == 1)
-        await Task(executorPreference: pool) {
+        let inside = await Task(executorPreference: pool) {
             let earlier = pool.hops.capture()
             let own = Task(executorPreference: hand()) {}
             #expect(pool.hops.since(earlier) == 1)
             return own
-        }.value.value
+        }.value
         pool.shutdown()
+        await outside.value
+        await inside.value
     }
 }
