@@ -68,9 +68,7 @@ extension Thread.Timeout {
             return nil
         }
         let ending = Ending<Answer>()
-        let fire: @Sendable () -> Void = {
-            if ending.end(with: nil) { expired?() }
-        }
+        let fire: @Sendable () -> Void = { _ = ending.end(with: nil, before: expired) }
         let disarm: @Sendable () -> Void
         if let arm {
             disarm = arm(fire)

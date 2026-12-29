@@ -13,21 +13,16 @@ extension `Thread.Timeout Tests` {
         var total: Int { value.load(ordering: .relaxed) }
     }
 
-    struct Armed: Clock.`Protocol`, Sendable {
+    struct Late: Clock.`Protocol`, Sendable {
         typealias Instant = Clock.Test.Instant
 
         let base = Clock.Test()
-        let sleeps: AsyncStream<Void>
-        let begun: AsyncStream<Void>.Continuation
-
-        init() {
-            (sleeps, begun) = AsyncStream<Void>.makeStream()
-        }
+        let delay: Swift.Duration
 
         var now: Instant { base.now }
 
         func sleep(until deadline: Instant, tolerance: Swift.Duration?) async throws(CancellationError) {
-            begun.yield()
+            await Thread.Timeout.pause(delay)
             do {
                 try await base.sleep(until: deadline, tolerance: tolerance)
             } catch {
@@ -74,6 +69,25 @@ extension `Thread.Timeout Tests` {
             #expect(expired.total == 1)
             #expect(finished.total == 0)
             releasing.yield()
+        }
+
+        @Test
+        func `the wait gives nil only once expired has run, however long that takes`() async {
+            let expired = Count()
+            let answer = await Thread.Timeout.answer(
+                within: .milliseconds(20),
+                measured: .kernel,
+                expired: {
+                    Self.block(milliseconds: 50)
+                    expired.add()
+                },
+                { () async -> Int in
+                    await Thread.Timeout.pause(.seconds(30))
+                    return 1
+                }
+            )
+            #expect(answer == nil)
+            #expect(expired.total == 1)
         }
 
         @Test
@@ -175,10 +189,9 @@ extension `Thread.Timeout Tests` {
             #expect(ContinuousClock.now - started < .seconds(20))
         }
 
-        @Test
-        func `a limit kept on a clock passes when the clock reaches it, and not before`() async {
-            let (clock, expired) = (Armed(), Count())
-            var begun = clock.sleeps.makeAsyncIterator()
+        @Test(arguments: [Swift.Duration.zero, .milliseconds(50)])
+        func `a limit kept on a clock passes when the clock reaches it, and not before`(armedAfter delay: Swift.Duration) async throws {
+            let (clock, expired) = (Late(delay: delay), Count())
             let waiting = Task {
                 await Thread.Timeout.answer(
                     within: .milliseconds(200),
@@ -191,7 +204,7 @@ extension `Thread.Timeout Tests` {
                     }
                 )
             }
-            await begun.next()
+            try await clock.base.asleep()
             await clock.base.advance(by: .milliseconds(199))
             #expect(expired.total == 0)
             await clock.base.advance(by: .milliseconds(1))
@@ -201,10 +214,10 @@ extension `Thread.Timeout Tests` {
 
         @Test
         func `an answer before a clock's limit is given, and the limit is disarmed`() async {
-            let (clock, expired) = (Armed(), Count())
+            let (clock, expired) = (Clock.Test(), Count())
             let answer = await Thread.Timeout.answer(within: .milliseconds(200), clock: clock, on: Thread.Executor(), expired: { expired.add() }, { 42 })
             #expect(answer == 42)
-            await clock.base.run()
+            await clock.run()
             #expect(expired.total == 0)
         }
     }
