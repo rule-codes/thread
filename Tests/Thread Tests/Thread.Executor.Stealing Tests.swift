@@ -1,5 +1,7 @@
+import Executor
 import Kernel_Test_Support
 import Kernel_Thread
+import Stack_Atomic
 import Synchronization
 import Testing
 
@@ -288,6 +290,28 @@ extension `Thread.Executor.Stealing Tests` {
             var met = true
             for job in jobs { met = await job.value && met }
             #expect(met, "round \(round): a due job waited while a thread of the pool slept")
+            if !met { break }
+        }
+        pool.shutdown()
+    }
+
+    @Test(.timeLimit(.minutes(2)))
+    func `jobs that one worker takes from the inbox together run on as many threads as the pool has`() async {
+        let count = 3
+        let pool = Thread.Executor.Stealing(.init(count: 3))
+        for round in 0..<20 {
+            let rendezvous = Rendezvous(parties: count)
+            let jobs = await Task(executorPreference: pool) {
+                (0..<count).map { _ in
+                    let hand = Thread.Executor.Test.Hand(then: Inline()) { job in
+                        _ = pool.crew.inbox.push(.init(job))
+                    }
+                    return Task(executorPreference: hand) { rendezvous.meet() }
+                }
+            }.value
+            var met = true
+            for job in jobs { met = await job.value && met }
+            #expect(met, "round \(round): a job waited while a thread of the pool slept")
             if !met { break }
         }
         pool.shutdown()

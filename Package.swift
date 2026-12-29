@@ -241,6 +241,7 @@ let package = Package(
                 .target(name: "Thread Factory"),
                 .product(name: "Clock Concurrency", package: "clock"),
                 .product(name: "Either", package: "either"),
+                .product(name: "Executor", package: "executor"),
                 .product(name: "Kernel Completion", package: "kernel"),
                 .product(name: "Kernel Event", package: "kernel"),
                 .product(name: "Kernel Thread", package: "kernel"),

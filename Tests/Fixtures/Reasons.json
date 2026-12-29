@@ -474,5 +474,12 @@
     "claim": "unnoticeable",
     "reason": "The task never reads its cancellation: when it runs it asks `phase`, which `claim` in the line before has already set to cancelled, so `fire` is not called with it or without it. Its job stays with the executor until the limit either way.",
     "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Pool.swift Thread.Pool.submit unrun",
+    "digest": "6b28afeae6ef2c77",
+    "claim": "unreachable",
+    "reason": "`failure` is nil only where `start(on:)` ended the delivery, and it does so after `Request.execute()`, which publishes an outcome on each of its paths; the outcome is taken only here. The compiler asks for the branch because `outcome()` answers an optional.",
+    "writer": 9764
   }
 ]
