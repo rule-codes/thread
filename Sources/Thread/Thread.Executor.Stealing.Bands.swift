@@ -23,24 +23,25 @@ extension Thread.Executor.Stealing.Bands: Sendable where Element: Sendable & ~Co
 
 extension Thread.Executor.Stealing.Bands where Element: ~Copyable {
 
-    subscript(band: Executor.Job.Band) -> Element {
-        _read {
-            switch band {
-            case .background: yield background
-            case .utility: yield utility
-            case .default: yield standard
-            case .initiated: yield initiated
-            case .interactive: yield interactive
-            }
+    @inline(__always)
+    func read<Value>(_ band: Executor.Job.Band, _ body: (borrowing Element) -> Value) -> Value {
+        switch band {
+        case .background: body(background)
+        case .utility: body(utility)
+        case .default: body(standard)
+        case .initiated: body(initiated)
+        case .interactive: body(interactive)
         }
-        _modify {
-            switch band {
-            case .background: yield &background
-            case .utility: yield &utility
-            case .default: yield &standard
-            case .initiated: yield &initiated
-            case .interactive: yield &interactive
-            }
+    }
+
+    @inline(__always)
+    mutating func write<Value>(_ band: Executor.Job.Band, _ body: (inout Element) -> Value) -> Value {
+        switch band {
+        case .background: body(&background)
+        case .utility: body(&utility)
+        case .default: body(&standard)
+        case .initiated: body(&initiated)
+        case .interactive: body(&interactive)
         }
     }
 }

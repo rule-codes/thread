@@ -190,3 +190,25 @@ extension Thread.Executor.Sharded.Test.Unit {
         #expect(await Self.names(.init()) == ["sharded-0", "sharded-1"])
     }
 }
+
+extension Thread.Executor.Sharded.Test.Unit {
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a pool drains while one of its shards still runs a job and no other takes any`() async {
+        let pool = Thread.Executor.Sharded(.init(count: 2))
+        let started = Thread.Gate()
+        let release = Thread.Gate()
+        let job = Task(executorPreference: pool.executor(at: 1)) {
+            started.open()
+            release.wait()
+        }
+        started.wait()
+        let shutdown = Task.detached { pool.shutdown() }
+        await Thread.Executor.Test.Order.until { pool.runtime != .running }
+        #expect(pool.runtime == .draining)
+        release.open()
+        await job.value
+        await shutdown.value
+        #expect(pool.runtime == .terminated)
+    }
+}

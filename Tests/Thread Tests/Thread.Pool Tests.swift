@@ -642,3 +642,173 @@ extension Thread.Pool.Test.Unit {
         pool.shutdown()
     }
 }
+
+extension Thread.Pool.Test {
+
+    struct Faulty: Clock.`Protocol` {
+        typealias Instant = Clock.Test.Instant
+
+        let base = Clock.Test()
+        let sleeps = Kernel.Thread.Test.Box(0)
+
+        var now: Instant { base.now }
+
+        func sleep(until deadline: Instant, tolerance: Swift.Duration?) async throws(CancellationError) {
+            sleeps.withLock { $0 += 1 }
+            throw CancellationError()
+        }
+    }
+
+    struct Deaf: Clock.`Protocol` {
+        typealias Instant = Clock.Test.Instant
+
+        let base = Clock.Test()
+
+        var now: Instant { base.now }
+
+        func sleep(until deadline: Instant, tolerance: Swift.Duration?) async throws(CancellationError) {
+            do { try await base.sleep(until: deadline, tolerance: tolerance) } catch {}
+        }
+    }
+
+    final class Idle: Thread.Pool.Work {
+        func start(on pool: Thread.Pool) {}
+    }
+
+    static func failure(of run: () async throws(Thread.Pool.Error) -> Void) async -> Thread.Pool.Error? {
+        do throws(Thread.Pool.Error) {
+            try await run()
+            return nil
+        } catch {
+            return error
+        }
+    }
+}
+
+extension Thread.Pool.Test.`Edge Case` {
+
+    @Test
+    func `a run of a cancelled task starts nothing and gives its place back`() async throws {
+        let pool = Thread.Pool(.init(workers: 1, admitted: 1, queued: 0))
+        let started = Thread.Gate()
+        let failure = await Task {
+            unsafe withUnsafeCurrentTask { task in unsafe task?.cancel() }
+            return await Thread.Pool.Test.failure { () async throws(Thread.Pool.Error) in
+                try await pool.run { started.open() }
+            }
+        }.value
+        #expect(failure == .cancelled)
+        #expect(!started.isOpen)
+        #expect(try await pool.run { 42 } == 42)
+        pool.shutdown()
+    }
+
+    @Test
+    func `work submitted after the pool closed is refused and gives its place back`() async throws {
+        let pool = Thread.Pool(.init(workers: 1))
+        try pool.lifecycle.reserve()
+        #expect(pool.lifecycle.close().isEmpty)
+        let work = Thread.Pool.Test.Idle()
+        let failure = await withCheckedContinuation { continuation in
+            let starts = pool.lifecycle.submit(
+                ObjectIdentifier(work),
+                .init(continuation: continuation, work: work, deadline: nil),
+                cancelled: false
+            )
+            #expect(!starts)
+        }
+        #expect(failure == .shutdown)
+        pool.shutdown()
+    }
+
+    @Test
+    func `a later deadline waits its turn behind an earlier one`() async throws {
+        let clock = Clock.Test()
+        let pool = Thread.Pool(.init(workers: 1, admitted: 1, queued: 2, clock: Clock.`Any`(clock)))
+        let started = Thread.Executor.Test.Signal()
+        let release = Thread.Gate()
+        let first = Task {
+            await Thread.Pool.Test.failure { () async throws(Thread.Pool.Error) in
+                try await pool.run {
+                    started.send()
+                    release.wait()
+                }
+            }
+        }
+        await started.wait()
+        let earlier = Task {
+            await Thread.Pool.Test.failure { () async throws(Thread.Pool.Error) in try await pool.run(timeout: .seconds(1)) {} }
+        }
+        try await clock.asleep(until: clock.now.advanced(by: .seconds(1)))
+        let ended = Thread.Gate()
+        let later = Task.immediate {
+            let failure = await Thread.Pool.Test.failure { () async throws(Thread.Pool.Error) in
+                try await pool.run(timeout: .seconds(2)) {}
+            }
+            ended.open()
+            return failure
+        }
+        await clock.advance(by: .seconds(1))
+        #expect(await earlier.value == .timeout)
+        try await clock.asleep(until: clock.now.advanced(by: .seconds(1)))
+        #expect(!ended.isOpen)
+        await clock.advance(by: .seconds(1))
+        #expect(await later.value == .timeout)
+        release.open()
+        #expect(await first.value == nil)
+        pool.shutdown()
+    }
+
+    @Test
+    func `a clock that fails to sleep is asked again by the next timeout`() async throws {
+        let clock = Thread.Pool.Test.Faulty()
+        let pool = Thread.Pool(.init(workers: 1, clock: Clock.`Any`(clock)))
+        for _ in 0..<10_000 where clock.sleeps.withLock({ $0 }) < 2 {
+            #expect(try await pool.run(timeout: .seconds(1)) { 42 } == 42)
+        }
+        #expect(clock.sleeps.withLock { $0 } >= 2)
+        pool.shutdown()
+    }
+
+    @Test
+    func `a replaced timer whose clock does not hear the cancellation expires nothing`() async throws {
+        let clock = Thread.Pool.Test.Deaf()
+        let pool = Thread.Pool(.init(workers: 2, admitted: 2, queued: 0, clock: Clock.`Any`(clock)))
+        let release = Thread.Gate()
+        let started = Thread.Executor.Test.Signal()
+        let later = Task {
+            await Thread.Pool.Test.failure { () async throws(Thread.Pool.Error) in
+                try await pool.run(timeout: .seconds(2)) {
+                    started.send()
+                    release.wait()
+                }
+            }
+        }
+        await started.wait()
+        try await clock.base.asleep(until: clock.now.advanced(by: .seconds(2)))
+        let earlier = Task {
+            await Thread.Pool.Test.failure { () async throws(Thread.Pool.Error) in
+                try await pool.run(timeout: .seconds(1)) { release.wait() }
+            }
+        }
+        try await clock.base.asleep(until: clock.now.advanced(by: .seconds(1)))
+        release.open()
+        #expect(await later.value == nil)
+        #expect(await earlier.value == nil)
+        pool.shutdown()
+    }
+
+    @Test
+    func `a request that starts twice stops the process`() async {
+        await Thread.Executor.Test.Turn.exit.take()
+        defer { Thread.Executor.Test.Turn.exit.give() }
+
+        await #expect(processExitsWith: .failure) {
+            let pool = Thread.Pool(.init(workers: 1))
+            let request = Thread.Pool.Request<Int, Never> { 42 }
+            request.start(on: pool)
+            request.start(on: pool)
+            await Thread.Timeout.pause(.seconds(5))
+        }
+    }
+}

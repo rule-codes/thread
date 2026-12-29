@@ -414,7 +414,7 @@ extension `Thread.Executor.Stealing Tests` {
             var pool: Thread.Executor.Stealing? = Thread.Executor.Stealing(.init(count: 4))
             let crew = pool?.crew
             pool = nil
-            let stopped = crew?.workers.allSatisfy { $0.exited.isSet } == true
+            let stopped = crew?.workers.allSatisfy { $0.exited.load(ordering: .acquiring) } == true
             #expect(stopped, "round \(round): a worker still ran after the pool's deinit")
             if !stopped { break }
         }
@@ -464,5 +464,79 @@ extension `Thread.Executor.Stealing Tests` {
         let depth = await Task(executorPreference: executor) { Thread.Executor.Test.Descent.descend(32 << 20) }.value
         #expect(depth > 0)
         executor.shutdown()
+    }
+}
+
+extension `Thread.Executor.Stealing Tests` {
+
+    private final class Kept: TaskExecutor {
+        // SAFETY: enqueue is synchronous and may run on any thread, so no actor can hold the jobs.
+        let jobs = Mutex<[UnownedJob]>([])
+
+        func enqueue(_ job: consuming ExecutorJob) {
+            let job = UnownedJob(job)
+            jobs.withLock { $0.append(job) }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `due jobs that neither a worker's deque nor a closed inbox takes still run`() async {
+        let kept = Kept()
+        let ran = Atomic<Int>(0)
+        let tasks = (0..<1100).map { _ in
+            Task(executorPreference: kept) { _ = ran.wrappingAdd(1, ordering: .relaxed) }
+        }
+        let worker = Thread.Executor.Stealing.Worker(id: 0)
+        let crew = Thread.Executor.Stealing.Crew(workers: [worker], timed: .init(), followsOverride: false)
+        #expect(crew.close())
+        let owner = unsafe Thread.Executor.Stealing.Worker.Owner(
+            worker: worker,
+            crew: crew,
+            executor: UnownedTaskExecutor(ordinary: kept),
+            deques: Thread.Executor.Stealing.Worker.empty()
+        )
+        while !kept.jobs.withLock({ $0.isEmpty }) {
+            let jobs = kept.jobs.withLock { jobs in
+                defer { jobs.removeAll() }
+                return jobs
+            }
+            for job in jobs {
+                owner.schedule(job, at: .continuous(Clock.Continuous.now), tolerance: .zero)
+            }
+            owner.drain()
+        }
+        for task in tasks { await task.value }
+        #expect(ran.load(ordering: .relaxed) == 1100)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a pool that one of its own jobs shuts down ends its threads and returns`() async {
+        let pool = Thread.Executor.Stealing(.init(count: 2))
+        let runtime = await Task(executorPreference: pool) {
+            pool.shutdown()
+            return pool.runtime
+        }.value
+        #expect(runtime == .draining)
+        await Thread.Executor.Test.Order.until { pool.runtime == .terminated }
+        #expect(pool.runtime == .terminated)
+    }
+
+    @Test
+    func `a timed job that comes after shutdown stops the process, which names the executor`() async {
+        await Thread.Executor.Test.Turn.exit.take()
+        defer { Thread.Executor.Test.Turn.exit.give() }
+
+        let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let pool = Thread.Executor.Stealing(.init(count: 1))
+            pool.shutdown()
+            let hand = Thread.Executor.Test.Hand { job in
+                pool.enqueue(ExecutorJob(job), after: .zero, clock: ContinuousClock())
+            }
+            await Task(executorPreference: hand) {}.value
+        }
+        if _isDebugAssertConfiguration() {
+            let message = result.map { Swift.String(decoding: $0.standardErrorContent, as: UTF8.self) } ?? ""
+            #expect(message.contains("Thread.Executor.Stealing.enqueue(_:) after shutdown() closed its inbox"))
+        }
     }
 }

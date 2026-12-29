@@ -41,7 +41,7 @@
 
         @Test
         func `Stealing.init allocates what a pool of four workers keeps`() {
-            Self.record("Thread.Executor.Stealing.init(_:)", expected: 134) {
+            Self.record("Thread.Executor.Stealing.init(_:)", expected: 131) {
                 Benchmark.consume(Thread.Executor.Stealing(.init(count: 4)))
             }
         }

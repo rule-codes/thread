@@ -231,3 +231,24 @@ extension `Thread.Executor.Runtime Tests` {
         }
     }
 }
+
+extension `Thread.Executor.Runtime Tests` {
+    @Test
+    func `Thread.Executor traps on a timed enqueue after shutdown and names itself`() async {
+        await Thread.Executor.Test.Turn.exit.take()
+        defer { Thread.Executor.Test.Turn.exit.give() }
+
+        let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let executor = Thread.Executor()
+            executor.shutdown()
+            let hand = Thread.Executor.Test.Hand { job in
+                executor.enqueue(ExecutorJob(job), after: .zero, clock: ContinuousClock())
+            }
+            await Task(executorPreference: hand) {}.value
+        }
+        if _isDebugAssertConfiguration() {
+            let message = result.map { Swift.String(decoding: $0.standardErrorContent, as: UTF8.self) } ?? ""
+            #expect(message.contains("Thread.Executor.enqueue(_:at:tolerance:clock:) after shutdown() closed its inbox"))
+        }
+    }
+}

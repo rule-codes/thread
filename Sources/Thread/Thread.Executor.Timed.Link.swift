@@ -23,10 +23,7 @@ extension Thread.Executor.Timed.Link {
 extension Thread.Executor.Timed.Link: __StackAtomicLinkProtocol {
 
     init(word: Thread.Executor.Timed.Inbox.Word) {
-        guard let pointer = unsafe UnsafeRawPointer(bitPattern: word.bits) else {
-            preconditionFailure("a timed node's word is its address")
-        }
-        unsafe self.node = Unmanaged<Thread.Executor.Timed.Node>.fromOpaque(pointer)
+        unsafe self.node = unsafeBitCast(word.bits, to: Unmanaged<Thread.Executor.Timed.Node>.self)
     }
 
     var word: Thread.Executor.Timed.Inbox.Word {

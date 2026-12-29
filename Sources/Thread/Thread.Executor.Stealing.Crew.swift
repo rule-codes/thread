@@ -46,6 +46,16 @@ extension Thread.Executor.Stealing.Crew {
         idle.synchronize { _ in }
         idle.broadcast(condition: 0)
     }
+
+    func close() -> Bool {
+        timed.close() && inbox.close()
+    }
+
+    func join() {
+        let own = current?.worker
+        for worker in workers where worker !== own { worker.join() }
+        own?.detach()
+    }
 }
 
 extension Thread.Executor.Stealing.Crew {

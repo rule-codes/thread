@@ -13,7 +13,7 @@ extension Thread.Executor.Stealing {
     final class Worker: Sendable {
         let id: Index<Kernel.Thread>
         let thieves: Bands<Queue::Queue<UnownedJob>.DoubleEnded.Stealing.Thief>
-        let exited: CPU.Atomic.Flag
+        let exited: Atomic<Bool>
 
         // SAFETY: a lock, because the worker's thread takes its deques once, when it starts, and has no actor to await them from.
         private let deques: Mutex<Deques?>
@@ -22,13 +22,11 @@ extension Thread.Executor.Stealing {
 
         init(id: Index<Kernel.Thread>) {
             self.id = id
-            let deques = Deques { _ in
-                Queue::Queue<UnownedJob>.DoubleEnded.Stealing(capacity: Index<UnownedJob>.Count(1024))
-            }
-            self.thieves = Bands { band in deques[band].thief }
+            let deques = Self.empty()
+            self.thieves = Bands { band in deques.read(band) { $0.thief } }
             self.deques = Mutex(deques)
             self.handle = Mutex(nil)
-            self.exited = .init()
+            self.exited = Atomic(false)
         }
     }
 }
@@ -36,6 +34,10 @@ extension Thread.Executor.Stealing {
 extension Thread.Executor.Stealing.Worker {
 
     typealias Deques = Thread.Executor.Stealing.Bands<Queue::Queue<UnownedJob>.DoubleEnded.Stealing>
+
+    static func empty() -> Deques {
+        Deques { _ in Queue::Queue<UnownedJob>.DoubleEnded.Stealing(capacity: Index<UnownedJob>.Count(1024)) }
+    }
 
     func start(
         crew: Thread.Executor.Stealing.Crew,
@@ -49,8 +51,11 @@ extension Thread.Executor.Stealing.Worker {
         handle.withLock { $0 = started.take() }
     }
 
-    func join() throws(Kernel.Thread.Error) {
-        try handle.withLock({ $0.take() })?.join()
+    func join() {
+        do throws(Kernel.Thread.Error) {
+            try handle.withLock({ $0.take() })?.join()
+        } catch {
+        }
     }
 
     func detach() {
@@ -70,7 +75,7 @@ extension Thread.Executor.Stealing.Worker {
     func steal(contended: inout Bool) -> UnownedJob? {
         var candidate: Executor.Job.Band? = .interactive
         while let band = candidate {
-            switch thieves[band].steal() {
+            switch thieves.read(band, { $0.steal() }) {
             case .stolen(let job):
                 return job
 

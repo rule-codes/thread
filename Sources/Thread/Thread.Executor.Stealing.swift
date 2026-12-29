@@ -5,6 +5,7 @@ import Index
 public import Kernel_Thread
 import Ordinal
 import Stack_Atomic
+import Synchronization
 import Tagged
 
 extension Thread.Executor {
@@ -36,16 +37,8 @@ extension Thread.Executor {
 
         deinit {
             crew.end()
-            let current = crew.current
-            current?.drain()
-            for worker in crew.workers where worker !== current?.worker {
-
-                do throws(Kernel.Thread.Error) {
-                    try worker.join()
-                } catch {
-                }
-            }
-            current?.worker.detach()
+            crew.current?.drain()
+            crew.join()
         }
     }
 }
@@ -132,20 +125,14 @@ extension Thread.Executor.Stealing {
 
     public func shutdown() {
         crew.end()
-        for worker in crew.workers {
-
-            do throws(Kernel.Thread.Error) {
-                try worker.join()
-            } catch {
-            }
-        }
+        crew.join()
     }
 }
 
 extension Thread.Executor.Stealing {
 
     public var runtime: Executor.Runtime {
-        if crew.workers.allSatisfy({ $0.exited.isSet }) { return .terminated }
+        if crew.workers.allSatisfy({ $0.exited.load(ordering: .acquiring) }) { return .terminated }
         return crew.shutdown.isSet ? .draining : .running
     }
 
