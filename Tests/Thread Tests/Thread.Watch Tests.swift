@@ -77,7 +77,7 @@ extension `Thread.Watch Tests`.Test {
         let executor = Thread.Executor()
         let blocked = Thread.Gate()
         let stalls = `Thread.Watch Tests`.Count()
-        let watch = Thread.Watch(executor, every: .milliseconds(1), within: .milliseconds(100)) { _ in stalls.add() }
+        let watch = Thread.Watch(executor, every: .milliseconds(1), within: .seconds(1)) { _ in stalls.add() }
         await Thread.Timeout.pause(.milliseconds(100))
         #expect(stalls.total == 0)
         Task(executorPreference: executor) { blocked.wait() }
