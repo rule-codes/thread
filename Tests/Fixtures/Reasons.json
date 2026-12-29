@@ -159,5 +159,194 @@
     "claim": "unnoticeable",
     "reason": "The buffer goes back to its ring either way: `buffer` is the last owner, and its deinit gives it back when `recycle` ends. The lock only orders the return with a `lease` or `recycle` on another thread, and no result shows that order.",
     "writer": 9604
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Current.swift local precondition",
+    "digest": "03a49d952c06e69c-8a8e5e339d279bfe",
+    "claim": "precondition",
+    "reason": "enqueue(_:) and isIsolatingCurrentContext() of an executor read the slot, and SerialExecutor and TaskExecutor let neither fail. It is reached only where the process has used up its thread-local keys, before its first executor; the stop names that cause.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Sharded.swift executor index",
+    "digest": "4f6b0902c7bd8938-9ae48eee63818efa",
+    "claim": "safe",
+    "reason": "`turn % count` is below `executors.count`, and `executors` is a let that init(_:) fills with at least one executor, for its count is Kernel.Thread.Count.max(options.count, .one).",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Sharded.swift executor conversion",
+    "digest": "7f5da3c641dd06dc-9ae48eee63818efa",
+    "claim": "safe",
+    "reason": "The remainder is below `executors.count`, which is an Int.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Sharded.swift executor arithmetic",
+    "digest": "166b5eb48fdeacc7-9ae48eee63818efa",
+    "claim": "safe",
+    "reason": "The divisor is not zero: `executors` is a let that init(_:) fills with at least one executor, for its count is Kernel.Thread.Count.max(options.count, .one).",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Stealing.Crew.swift fence unseen",
+    "digest": "0c913eada3e576eb-44e0de42e72acd25",
+    "claim": "safe",
+    "reason": "atomicMemoryFence(ordering:) takes every ordering but relaxed, and `fence()` hands over the constant .sequentiallyConsistent.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Stealing.Worker.swift start call",
+    "digest": "acdc2b407e5dbda0-1c9872411cf2446b",
+    "claim": "precondition",
+    "reason": "Kernel.Thread.trap(_:_:_:) stops where the system starts no thread. A pool that TaskExecutor asks to run every job cannot run without its threads, and the stop stands in that one function for every executor of the package.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Stealing.swift enqueue call",
+    "digest": "cc68aa3cdce6f735-3d2b880f3ca0b8db",
+    "claim": "precondition",
+    "reason": "TaskExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls, enqueue(_:) before shutdown() or a clock that measures in Swift.Duration.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Stealing.swift enqueue precondition",
+    "digest": "81ce316ee2f62f80-3d2b880f3ca0b8db",
+    "claim": "precondition",
+    "reason": "TaskExecutor.enqueue(_:) can neither fail nor return a job. It is reached by a job that comes from outside the workers after shutdown() closed the inbox, when no thread is left to run it.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Stealing.swift enqueue call",
+    "digest": "730d7ee9060d2171-df17febfd263f6b9",
+    "claim": "precondition",
+    "reason": "TaskExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls, enqueue(_:) before shutdown() or a clock that measures in Swift.Duration.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Stealing.swift schedule call",
+    "digest": "775ac13b0b2d1286-ffef3711f32eaeba",
+    "claim": "precondition",
+    "reason": "It is the body of SchedulingExecutor.enqueue(_:after:tolerance:clock:), which can neither fail nor return a job; the condition is that of enqueue(_:): no job from outside after shutdown().",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Timed.Instant.swift init precondition",
+    "digest": "527640ce5a9f5163-5163dbfc6e0f08be",
+    "claim": "precondition",
+    "reason": "SchedulingExecutor.enqueue(_:after:tolerance:clock:) takes every Clock and can neither fail nor return a job; the wait of the executors measures in Swift.Duration, and a duration of another type has no conversion to it.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Timed.Instant.swift init call",
+    "digest": "ccf2307a704d2f32-a6ec6e3c5aa820cf",
+    "claim": "precondition",
+    "reason": "SchedulingExecutor.enqueue(_:at:tolerance:clock:) takes every Clock and can neither fail nor return a job; the condition is that of init(after:clock:), a clock that measures in Swift.Duration.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Timed.Link.swift take unseen",
+    "digest": "213f4bbe77d97151-9e268badad0ae526",
+    "claim": "safe",
+    "reason": "takeRetainedValue() needs one retain that is still held: init(_:) of the link makes it with passRetained, and take() is the only code that gives it up.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Timed.Link.swift init precondition",
+    "digest": "f4030b51a30defc7-260c703c5849900d",
+    "claim": "precondition",
+    "reason": "__StackAtomicLinkProtocol.init(word:) cannot fail. It is reached only by a word of zero, and the stack hands back only words that `word` gave it.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Timed.Link.swift word precondition",
+    "digest": "44bc76fcc19a4cf3-260c703c5849900d",
+    "claim": "precondition",
+    "reason": "__StackAtomicLinkProtocol.word cannot fail. The word is the address of a class instance, which is neither zero nor unaligned.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Timed.Link.swift link unseen",
+    "digest": "9ba4b9f9733bb83c-62f207c151c9c0f8",
+    "claim": "safe",
+    "reason": "_withUnsafeGuaranteedRef needs an object that lives for the call: the link holds the retain that init(_:) made until take().",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Timed.Link.swift link unseen",
+    "digest": "a5b9be835eabc6c2-62f207c151c9c0f8",
+    "claim": "safe",
+    "reason": "_withUnsafeGuaranteedRef needs an object that lives for the call: the link holds the retain that init(_:) made until take().",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.holding.swift holding unseen",
+    "digest": "4829ae32bd83317b-583b0e6896769601",
+    "claim": "safe",
+    "reason": "release() needs one retain that is still held: `holding` makes it with passRetained in the line before the defer, which runs once.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Pool.Lifecycle.Delivery.swift end unseen",
+    "digest": "edc7df606b2436b0-f11649134c981b5f",
+    "claim": "safe",
+    "reason": "A CheckedContinuation must be resumed exactly once. Each caller of end(with:) has a delivery that was never stored (the refusal in submit) or that it took out of `deliveries` under the lock (resolve, close, expire).",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Pool.Lifecycle.swift deadline call",
+    "digest": "7c425b9e0f789e41-2f55ade0e89f70b4",
+    "claim": "safe",
+    "reason": "Thread.Timeout.reachable(_:) bounds the timeout to 272 years, and the clock of a pool counts from its own start, so the sum stays far below the largest Swift.Duration.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Pool.Request.swift execute precondition",
+    "digest": "92dcd5722c6b5113-9c8577e86a7a862d",
+    "claim": "safe",
+    "reason": "`operation` is taken only here, and start(on:) calls execute() once for each request: the lifecycle hands a request out in submit when a place is free, or in finish() when it removes it from `waiting`.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Pool.swift submit precondition",
+    "digest": "8ab929a6f61c2915-f6337f804417a20d",
+    "claim": "safe",
+    "reason": "`failure` is nil only where start(on:) ended the delivery, and it does so after execute(), which publishes an outcome on each of its paths; the outcome is taken only here.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Timeout.Ending.swift begin unseen",
+    "digest": "de66979f9e43013b-7c5f7c439668fbcb",
+    "claim": "safe",
+    "reason": "A CheckedContinuation must be resumed exactly once. begin(_:) resumes it only where an answer had already come, and then it is not stored in `waiting`.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Timeout.Ending.swift end unseen",
+    "digest": "ab9046c8926ecd4c-856a83809287a910",
+    "claim": "safe",
+    "reason": "A CheckedContinuation must be resumed exactly once. end(with:before:) takes it out of `waiting` with take() under the lock, and `done` lets only one call come so far.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Timeout.Keeper.swift sleep index",
+    "digest": "1ea2caa307f4cf74-80ce52bdac3ffb80",
+    "claim": "safe",
+    "reason": "Thread.Timeout.reachable(_:) bounds the limit to between zero and 272 years, which an instant that measures in Swift.Duration can be advanced by.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Watch.Loop.swift run arithmetic",
+    "digest": "ea4fa342ddd1a5ec-ccf917eb8fd82579",
+    "claim": "safe",
+    "reason": "`waited` is below `limit` by the test before it, and not negative, for it is the time since `start` on a clock that never goes back.",
+    "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Watch.swift start call",
+    "digest": "a15b08ca4361b1a1-c1e66e2d047a0c53",
+    "claim": "precondition",
+    "reason": "Kernel.Thread.trap(_:_:_:) stops where the system starts no thread. A watch without its thread would never report, and the stop stands in that one function for the whole package.",
+    "writer": 9764
   }
 ]

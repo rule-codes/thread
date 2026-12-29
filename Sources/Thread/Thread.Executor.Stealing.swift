@@ -9,45 +9,43 @@ import Tagged
 
 extension Thread.Executor {
 
-    // SAFETY: every stored property is let; crew is not Sendable itself, but its inbox and its workers' thieves' handles are lock-free, each owner's handle is used only on its worker's thread, and its flags are atomic.
-    public final class Stealing: TaskExecutor, @unchecked Sendable {
+    public final class Stealing: TaskExecutor {
         public let hops = Executor::Executor.Hop.Count()
 
         let crew: Crew
         public let count: Kernel.Thread.Count
 
         public init(_ options: Options = .init()) {
-            self.count = options.count
+            self.count = Kernel.Thread.Count.max(options.count, .one)
             let timed = Thread.Executor.Timed.Count()
-            let workers = (0..<UInt(options.count.underlying)).map { position in
-                Worker(id: Index<Kernel.Thread>(Ordinal(position)), count: timed)
+            let workers = (0..<UInt(count.underlying)).map { position in
+                Worker(id: Index<Kernel.Thread>(Ordinal(position)))
             }
             let crew = Crew(
                 workers: workers,
-                count: options.count,
                 timed: timed,
                 followsOverride: options.override == .tracked
             )
             self.crew = crew
-            unsafe crew.executor = UnownedTaskExecutor(ordinary: self)
+            let executor = unsafe UnownedTaskExecutor(ordinary: self)
             let thread = options.thread.named("stealing")
             for worker in crew.workers {
-                worker.start(crew: crew, thread: thread.numbered(worker.id))
+                unsafe worker.start(crew: crew, executor: executor, thread: thread.numbered(worker.id))
             }
         }
 
         deinit {
             crew.end()
-            let current = crew.local.value
-            current?.drain(crew: crew)
-            for worker in crew.workers where worker !== current {
+            let current = crew.current
+            current?.drain()
+            for worker in crew.workers where worker !== current?.worker {
 
                 do throws(Kernel.Thread.Error) {
                     try worker.join()
                 } catch {
                 }
             }
-            current?.detach()
+            current?.worker.detach()
         }
     }
 }
@@ -59,7 +57,7 @@ extension Thread.Executor.Stealing {
 
     public func enqueue(_ job: UnownedJob) {
         hops.record()
-        if let worker = crew.local.value, worker.push(job) == nil {
+        if let owner = crew.current, owner.push(job) == nil {
             crew.notify()
             return
         }
@@ -69,12 +67,12 @@ extension Thread.Executor.Stealing {
             return true
         }
         if !published {
-            guard crew.local.value != nil else {
+            guard let owner = crew.current else {
                 preconditionFailure(
                     "Thread.Executor.Stealing.enqueue(_:) after shutdown() closed its inbox: the job cannot run on the executor's threads"
                 )
             }
-            crew.run(job)
+            owner.run(job)
         }
     }
 
@@ -99,9 +97,9 @@ extension Thread.Executor.Stealing {
     }
 
     func schedule(_ job: UnownedJob, at instant: Thread.Executor.Timed.Instant, tolerance: Swift.Duration) {
-        if let worker = crew.local.value {
+        if let owner = crew.current {
             hops.record()
-            worker.schedule(job, at: instant, tolerance: tolerance)
+            owner.schedule(job, at: instant, tolerance: tolerance)
             return
         }
         let link = Thread.Executor.Timed.Link(
@@ -126,15 +124,7 @@ extension Thread.Executor.Stealing {
 extension Thread.Executor.Stealing {
 
     public func isIsolatingCurrentContext() -> Bool? {
-        crew.local.value != nil
-    }
-
-    public func check() {
-        guard isIsolatingCurrentContext() == true else {
-            preconditionFailure(
-                "Thread.Executor.Stealing: current thread is not a worker thread of the pool"
-            )
-        }
+        crew.current != nil
     }
 }
 

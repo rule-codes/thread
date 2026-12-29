@@ -2,6 +2,7 @@ import Kernel_Completion
 import Kernel_Event
 import Kernel_Test_Support
 import Kernel_Thread
+import Synchronization
 import Testing
 
 @testable import Thread
@@ -85,19 +86,32 @@ import Testing
 
     extension `Thread.Executor.holding Tests` {
 
-        final class Watched: @unchecked Sendable {
-            // SAFETY: written before the first job is enqueued, and only read after.
-            weak var loop: AnyObject?
-            weak var executor: AnyObject?
+        final class Life: Sendable {}
+
+        struct Held {
+            weak var loop: (any AnyObject & Sendable)?
+            weak var executor: (any AnyObject & Sendable)?
+        }
+
+        final class Watched: Sendable {
+            // SAFETY: a lock, not an actor: the wakeup of a loop asks synchronously whether the loop still lives.
+            private let held = Mutex(Held())
+
+            func watch(loop: any AnyObject & Sendable, executor: any AnyObject & Sendable) {
+                held.withLock { $0 = Held(loop: loop, executor: executor) }
+            }
+
+            var isLooping: Bool { held.withLock { $0.loop != nil } }
+            var isExecuting: Bool { held.withLock { $0.executor != nil } }
         }
 
         static func released(_ watched: Watched, _ moment: Kernel.Thread.Test.Harness<Moment>) -> Bool {
-            for _ in 0..<10_000 where watched.executor != nil {
+            for _ in 0..<10_000 where watched.isExecuting {
                 do {
                     try moment.wait(until: { _ in false }, timeout: .milliseconds(1))
                 } catch {}
             }
-            return watched.executor == nil
+            return !watched.isExecuting
         }
 
         @Test
@@ -109,6 +123,7 @@ import Testing
                 let moment = Kernel.Thread.Test.Harness(`Thread.Executor.holding Tests`.Moment())
                 let watched = `Thread.Executor.holding Tests`.Watched()
                 try await `Thread.Executor.holding Tests`.release(moment) {
+                    let life = `Thread.Executor.holding Tests`.Life()
                     let source = Kernel.Event.Source(
                         driver: Kernel.Event.Driver(
                             add: { _, _, _, _ in },
@@ -119,13 +134,12 @@ import Testing
                                 if deadline == nil { `Thread.Executor.holding Tests`.sleep(moment) }
                                 return 0
                             },
-                            close: {}
+                            close: { withExtendedLifetime(life) {} }
                         ),
-                        wakeup: Kernel.Wakeup.Channel(signal: { `Thread.Executor.holding Tests`.signal(moment) { watched.loop != nil } })
+                        wakeup: Kernel.Wakeup.Channel(signal: { `Thread.Executor.holding Tests`.signal(moment) { watched.isLooping } })
                     )
                     let executor = Thread.Executor.Polling(source: source) { _ in .continue }
-                    watched.loop = executor.loop
-                    watched.executor = executor
+                    watched.watch(loop: life, executor: executor)
                     return executor
                 }
                 #expect(`Thread.Executor.holding Tests`.released(watched, moment))
@@ -142,6 +156,7 @@ import Testing
                 let moment = Kernel.Thread.Test.Harness(`Thread.Executor.holding Tests`.Moment())
                 let watched = `Thread.Executor.holding Tests`.Watched()
                 try await `Thread.Executor.holding Tests`.release(moment) {
+                    let life = `Thread.Executor.holding Tests`.Life()
                     let kernel = Kernel.Completion(
                         driver: Kernel.Completion.Driver(
                             submit: { _, _ in },
@@ -151,15 +166,14 @@ import Testing
                                 `Thread.Executor.holding Tests`.sleep(moment)
                                 return .wakeup
                             },
-                            close: {}
+                            close: { withExtendedLifetime(life) {} }
                         ),
-                        wakeup: Kernel.Wakeup.Channel(signal: { `Thread.Executor.holding Tests`.signal(moment) { watched.loop != nil } }),
+                        wakeup: Kernel.Wakeup.Channel(signal: { `Thread.Executor.holding Tests`.signal(moment) { watched.isLooping } }),
                         notification: nil,
                         capabilities: .init()
                     )
                     let executor = Thread.Executor.Completion(kernel: kernel) { _ in .continue }
-                    watched.loop = executor.loop
-                    watched.executor = executor
+                    watched.watch(loop: life, executor: executor)
                     return executor
                 }
                 #expect(`Thread.Executor.holding Tests`.released(watched, moment))

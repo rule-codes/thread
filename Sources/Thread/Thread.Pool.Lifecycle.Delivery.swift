@@ -8,3 +8,10 @@ extension Thread.Pool.Lifecycle {
         let deadline: Clock.`Any`<Swift.Duration>.Instant?
     }
 }
+
+extension Thread.Pool.Lifecycle.Delivery {
+
+    func end(with failure: Thread.Pool.Error?) {
+        continuation.resume(returning: failure)
+    }
+}

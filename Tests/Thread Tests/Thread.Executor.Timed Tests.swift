@@ -79,6 +79,103 @@ extension `Thread.Executor.Timed Tests` {
         #expect(ran.withLock { $0 })
     }
 
+    @Test(.timeLimit(.minutes(1)), arguments: [Swift.Duration(attoseconds: .max), .seconds(Int64.max)])
+    func `a job after a delay no clock can count waits, and runs when its executor shuts down`(delay: Swift.Duration) async {
+        let executor = Thread.Executor()
+        let pool = Thread.Executor.Stealing(.init(count: 1))
+        let other = Thread.Executor()
+        defer { other.shutdown() }
+        let hands = [
+            Thread.Executor.Test.Hand(then: other) { executor.enqueue(ExecutorJob($0), after: delay, clock: ContinuousClock()) },
+            Thread.Executor.Test.Hand(then: other) { executor.enqueue(ExecutorJob($0), after: delay, clock: SuspendingClock()) },
+            Thread.Executor.Test.Hand(then: other) { pool.enqueue(ExecutorJob($0), after: delay, clock: ContinuousClock()) },
+            Thread.Executor.Test.Hand(then: other) { pool.enqueue(ExecutorJob($0), after: delay, clock: SuspendingClock()) },
+        ]
+        let ran = Kernel.Thread.Test.Box(0)
+        let tasks = hands.map { hand in
+            Task(executorPreference: hand) { ran.withLock { $0 += 1 } }
+        }
+        await Task(executorPreference: executor) {}.value
+        await Task(executorPreference: pool) {}.value
+        #expect(ran.withLock { $0 } == 0)
+        executor.shutdown()
+        pool.shutdown()
+        for task in tasks { await task.value }
+        #expect(ran.withLock { $0 } == 4)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a timed job that a pool runs as it shuts down may schedule another, which runs too`() async {
+        let pool = Thread.Executor.Stealing(.init(count: 1))
+        let scheduled = Kernel.Thread.Test.Box(0)
+        let hand = Thread.Executor.Test.Hand { job in
+            let earlier = scheduled.withLock {
+                defer { $0 += 1 }
+                return $0
+            }
+            if earlier < 2 {
+                pool.enqueue(ExecutorJob(job), after: .seconds(3600), clock: ContinuousClock())
+            } else {
+                pool.enqueue(job)
+            }
+        }
+        let task = Task(executorPreference: hand) { 42 }
+        pool.shutdown()
+        #expect(await task.value == 42)
+        #expect(scheduled.withLock { $0 } >= 2)
+        #expect(pool.timed.jobs == 2)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a job whose instant lies as far back as a duration reaches runs at once`() async {
+        let pool = Thread.Executor.Stealing(.init(count: 1))
+        for clock in [SuspendingClock(), ContinuousClock()] as [any _Concurrency.Clock<Swift.Duration>] {
+            let hand = Thread.Executor.Test.Hand(then: pool) { job in
+                pool.enqueue(ExecutorJob(job), after: Swift.Duration(attoseconds: .min), clock: clock)
+            }
+            #expect(await Task(executorPreference: hand) { 42 }.value == 42)
+        }
+        pool.shutdown()
+    }
+
+    struct Ticks: _Concurrency.Clock {
+        struct Span: DurationProtocol, Hashable {
+            var ticks = 0
+            static var zero: Self { Self() }
+            static func + (lhs: Self, rhs: Self) -> Self { Self(ticks: lhs.ticks + rhs.ticks) }
+            static func - (lhs: Self, rhs: Self) -> Self { Self(ticks: lhs.ticks - rhs.ticks) }
+            static func / (lhs: Self, rhs: Int) -> Self { Self(ticks: lhs.ticks / rhs) }
+            static func * (lhs: Self, rhs: Int) -> Self { Self(ticks: lhs.ticks * rhs) }
+            static func / (lhs: Self, rhs: Self) -> Double { Double(lhs.ticks) / Double(rhs.ticks) }
+            static func < (lhs: Self, rhs: Self) -> Bool { lhs.ticks < rhs.ticks }
+        }
+
+        struct Instant: InstantProtocol {
+            var span = Span()
+            func advanced(by duration: Span) -> Self { Self(span: span + duration) }
+            func duration(to other: Self) -> Span { other.span - span }
+            static func < (lhs: Self, rhs: Self) -> Bool { lhs.span < rhs.span }
+        }
+
+        var now: Instant { Instant() }
+        var minimumResolution: Span { Span(ticks: 1) }
+        func sleep(until deadline: Instant, tolerance: Span?) async throws {}
+    }
+
+    @Test
+    func `a clock that does not measure in Swift.Duration stops the process and is named as the cause`() async {
+        await Thread.Executor.Test.Turn.exit.take()
+        defer { Thread.Executor.Test.Turn.exit.give() }
+
+        let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            _ = Thread.Executor.Timed.Instant(after: Ticks.Span(), clock: Ticks())
+        }
+        if _isDebugAssertConfiguration() {
+            let message = result.map { Swift.String(decoding: $0.standardErrorContent, as: UTF8.self) } ?? ""
+            #expect(message.contains("a timed job's clock measures in Swift.Duration"))
+        }
+    }
+
     @Test
     func `Stealing runs no timed job before its deadline, and two whose tolerances overlap in one wake of a worker`() async {
         let pool = Thread.Executor.Stealing(.init(count: 4))

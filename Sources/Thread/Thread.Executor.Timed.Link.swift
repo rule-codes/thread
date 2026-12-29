@@ -1,9 +1,10 @@
 import Stack_Atomic
+import Synchronization
 
 extension Thread.Executor.Timed {
 
-    // SAFETY: a node is written once before its push and read once after its take; the stack's release and acquire order the two.
-    @safe struct Link: @unchecked Sendable {
+    // SAFETY: a link holds one retain of its node, made in init(_:) and given up in take(); the stack hands each link out once.
+    @safe struct Link: Sendable {
         let node: Unmanaged<Node>
 
         init(_ node: Node) {
@@ -36,8 +37,8 @@ extension Thread.Executor.Timed.Link: __StackAtomicLinkProtocol {
     }
 
     var link: UInt {
-        get { unsafe node._withUnsafeGuaranteedRef { $0.link } }
-        nonmutating set { unsafe node._withUnsafeGuaranteedRef { $0.link = newValue } }
+        get { unsafe node._withUnsafeGuaranteedRef { $0.link.load(ordering: .relaxed) } }
+        nonmutating set { unsafe node._withUnsafeGuaranteedRef { $0.link.store(newValue, ordering: .relaxed) } }
     }
 }
 

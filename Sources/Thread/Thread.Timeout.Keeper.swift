@@ -21,7 +21,7 @@ extension Thread.Timeout.Keeper {
 
     func sleep<Kept: Clock.`Protocol`<Swift.Duration>>(on clock: Kept, for limit: Swift.Duration, then fire: @Sendable () -> Void) async {
         do {
-            try await clock.sleep(until: clock.now.advanced(by: limit), tolerance: nil)
+            try await clock.sleep(until: clock.now.advanced(by: Thread.Timeout.reachable(limit)), tolerance: nil)
         } catch {
             return
         }

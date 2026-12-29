@@ -1,7 +1,7 @@
 extension Thread.Timeout.Ending {
-    struct State {
+    struct State: ~Copyable {
         var waiting: CheckedContinuation<Answer?, Never>?
-        var ended: Parcel?
+        var ended = Parcel()
         var done = false
     }
 }

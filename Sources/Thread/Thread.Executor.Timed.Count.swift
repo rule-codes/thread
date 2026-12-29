@@ -21,7 +21,7 @@ extension Thread.Executor.Timed.Count {
 
     func record(jobs count: Int) {
         guard count > 0 else { return }
-        ran.add(count, ordering: .relaxed)
-        woke.add(1, ordering: .relaxed)
+        ran.wrappingAdd(count, ordering: .relaxed)
+        woke.wrappingAdd(1, ordering: .relaxed)
     }
 }

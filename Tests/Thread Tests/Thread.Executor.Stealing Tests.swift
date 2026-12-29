@@ -213,9 +213,9 @@ extension `Thread.Executor.Stealing Tests` {
         while !backlog.started.load(ordering: .acquiring) {}
 
         let workers = await Task(executorPreference: pool) { () -> (Int?, Int?) in
-            let parent = pool.crew.local.value.map { Int($0.id.ordinal.rawValue) }
+            let parent = pool.crew.current.map { Int($0.worker.id.ordinal.rawValue) }
             let child = await Task(executorPreference: pool) {
-                pool.crew.local.value.map { Int($0.id.ordinal.rawValue) }
+                pool.crew.current.map { Int($0.worker.id.ordinal.rawValue) }
             }.value
             return (parent, child)
         }.value
@@ -265,7 +265,7 @@ extension `Thread.Executor.Stealing Tests` {
 
     @Test(.timeLimit(.minutes(1)))
     func `a job that comes after a worker's last look and before its sleep wakes the worker`() {
-        let crew = Thread.Executor.Stealing.Crew(workers: [], count: .one, timed: .init(), followsOverride: false)
+        let crew = Thread.Executor.Stealing.Crew(workers: [], timed: .init(), followsOverride: false)
         let start = ContinuousClock.now
         let slept = crew.sleep(
             until: .at(.init(offset: Clock.Continuous.now.offset + .seconds(10))),
@@ -327,26 +327,42 @@ extension `Thread.Executor.Stealing Tests` {
         let pool = Thread.Executor.Stealing(.init(count: 2))
         #expect(pool.isIsolatingCurrentContext() == false)
         let inside = await Task(executorPreference: pool) { () -> Bool? in
-            pool.check()
             return pool.isIsolatingCurrentContext()
         }.value
         #expect(inside == true)
         pool.shutdown()
     }
 
-    @Test
-    func `check off a worker thread traps`() async {
-        await Thread.Executor.Test.Turn.exit.take()
-        defer { Thread.Executor.Test.Turn.exit.give() }
+    @Test(.timeLimit(.minutes(1)))
+    func `isolation holds on the threads of the pool that is asked, not on those of another`() async {
+        let pool = Thread.Executor.Stealing(.init(count: 1))
+        let other = Thread.Executor.Stealing(.init(count: 1))
+        let inside = await Task(executorPreference: pool) { other.isIsolatingCurrentContext() }.value
+        #expect(inside == false)
+        pool.shutdown()
+        other.shutdown()
+    }
 
-        await #expect(processExitsWith: .failure) {
-            Thread.Executor.Stealing(.init(count: 1)).check()
+    @Test
+    func `a program may hold more crews than a process has thread-local slots`() {
+        let crews = (0..<1100).map { _ in
+            Thread.Executor.Stealing.Crew(workers: [], timed: .init(), followsOverride: false)
         }
+        #expect(crews.allSatisfy { $0.current == nil })
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a pool asked for no threads has one, which runs its jobs`() async {
+        let pool = Thread.Executor.Stealing(.init(count: 0))
+        #expect(pool.count == 1)
+        #expect(pool.affinities.count == 1)
+        #expect(await Task(executorPreference: pool) { 42 }.value == 42)
+        pool.shutdown()
     }
 }
 
-// SAFETY: its one stored property is a let; it holds the pool without a retain so that the jobs it forwards do not keep the pool alive.
-@safe private final class Forward: TaskExecutor, @unchecked Sendable {
+// SAFETY: it holds the pool without a retain, so that the jobs it forwards do not keep the pool alive; a job runs only while the pool drains.
+@safe private final class Forward: TaskExecutor {
     let pool: Unmanaged<Thread.Executor.Stealing>
 
     init(_ pool: Thread.Executor.Stealing) {

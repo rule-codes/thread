@@ -14,14 +14,18 @@ extension Thread.Executor.Timed.Instant {
         }
         self =
             if clock is SuspendingClock {
-                .suspending(Clock.Suspending.Instant(offset: Clock.Suspending.now.offset + delay))
+                .suspending(Self.instant(delay, after: Clock.Suspending.now))
             } else {
-                .continuous(Clock.Continuous.Instant(offset: Clock.Continuous.now.offset + delay))
+                .continuous(Self.instant(delay, after: Clock.Continuous.now))
             }
     }
 
     init<Kept: _Concurrency.Clock>(at instant: Kept.Instant, clock: Kept) {
         self.init(after: clock.now.duration(to: instant), clock: clock)
+    }
+
+    private static func instant<Domain>(_ delay: Swift.Duration, after now: Clock.Instant<Domain>) -> Clock.Instant<Domain> {
+        Clock.Deadline.after(delay, from: now).instant ?? Clock.Instant(offset: Swift.Duration(attoseconds: .max))
     }
 
     static func tolerance<Span>(_ tolerance: Span?) -> Swift.Duration {
@@ -33,10 +37,10 @@ extension Thread.Executor.Timed.Instant {
         var delay: Swift.Duration {
             switch self {
             case .continuous(let instant):
-                max(instant.offset - Clock.Continuous.now.offset, .zero)
+                Clock.Deadline.at(instant).remaining(at: Clock.Continuous.now) ?? Swift.Duration(attoseconds: .max)
 
             case .suspending(let instant):
-                max(instant.offset - Clock.Suspending.now.offset, .zero)
+                Clock.Deadline.at(instant).remaining(at: Clock.Suspending.now) ?? Swift.Duration(attoseconds: .max)
             }
         }
     #endif

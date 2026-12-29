@@ -21,7 +21,7 @@ extension Thread.Pool.Lifecycle {
 
     func deadline(after timeout: Swift.Duration?) -> Clock.`Any`<Swift.Duration>.Instant? {
         guard let timeout else { return nil }
-        return clock.now.advanced(by: timeout)
+        return clock.now.advanced(by: Thread.Timeout.reachable(timeout))
     }
 
     func reserve() throws(Thread.Pool.Error) {
@@ -37,10 +37,9 @@ extension Thread.Pool.Lifecycle {
         let (starts, refusal, replaced) = state.synchronize {
             state -> (Bool, Thread.Pool.Error?, Task<Void, Never>?) in
             guard state.open, !cancelled else {
-                state.count -= 1
+                state.count &-= 1
                 return (false, state.open ? .cancelled : .shutdown, nil)
             }
-            precondition(state.deliveries[id] == nil, "Thread-pool delivery identity reused")
             state.deliveries[id] = delivery
             let replaced = delivery.deadline.flatMap { arm(&state, until: $0) }
             guard state.free > 0 else {
@@ -52,7 +51,7 @@ extension Thread.Pool.Lifecycle {
         }
         replaced?.cancel()
         if let refusal {
-            delivery.continuation.resume(returning: refusal)
+            delivery.end(with: refusal)
             broadcastWhenIdle()
         }
         return starts
@@ -60,24 +59,22 @@ extension Thread.Pool.Lifecycle {
 
     func resolve(
         _ id: ObjectIdentifier
-    ) -> CheckedContinuation<Thread.Pool.Error?, Never>? {
-        let (continuation, waited) = state.synchronize {
-            state -> (CheckedContinuation<Thread.Pool.Error?, Never>?, Bool) in
+    ) -> Delivery? {
+        let (delivery, waited) = state.synchronize { state -> (Delivery?, Bool) in
             guard let delivery = state.deliveries.removeValue(forKey: id) else { return (nil, false) }
-            return (delivery.continuation, withdraw(&state, id))
+            return (delivery, withdraw(&state, id))
         }
         if waited {
             broadcastWhenIdle()
         }
-        return continuation
+        return delivery
     }
 
     func finish() -> (any Thread.Pool.Work)? {
         let next = state.synchronize { state -> (any Thread.Pool.Work)? in
-            state.count -= 1
-            precondition(state.count >= 0, "Thread-pool releases outnumber reservations")
+            state.count &-= 1
             guard !state.waiting.isEmpty else {
-                state.free += 1
+                state.free &+= 1
                 return nil
             }
             let id = state.waiting.removeFirst()
@@ -87,18 +84,18 @@ extension Thread.Pool.Lifecycle {
         return next
     }
 
-    func close() -> [CheckedContinuation<Thread.Pool.Error?, Never>] {
-        let (continuations, timer) = state.synchronize { state in
+    func close() -> [Delivery] {
+        let (deliveries, timer) = state.synchronize { state in
             state.open = false
-            let continuations = state.deliveries.values.map(\.continuation)
+            let deliveries = Array(state.deliveries.values)
             state.deliveries.removeAll(keepingCapacity: true)
-            state.count -= state.waiting.count
+            state.count &-= state.waiting.count
             state.waiting.removeAll()
             let timer = state.timer.take()
-            return (continuations, timer)
+            return (deliveries, timer)
         }
         timer?.task.cancel()
-        return continuations
+        return deliveries
     }
 
     func wait() {
@@ -114,7 +111,7 @@ extension Thread.Pool.Lifecycle {
     private func withdraw(_ state: inout State, _ id: ObjectIdentifier) -> Bool {
         guard let index = state.waiting.firstIndex(of: id) else { return false }
         state.waiting.remove(at: index)
-        state.count -= 1
+        state.count &-= 1
         return true
     }
 
@@ -151,16 +148,16 @@ extension Thread.Pool.Lifecycle {
     }
 
     private func expire(_ generation: UInt64, through until: Clock.`Any`<Swift.Duration>.Instant) {
-        let expired = state.synchronize { state -> [CheckedContinuation<Thread.Pool.Error?, Never>] in
+        let expired = state.synchronize { state -> [Delivery] in
             guard state.timer?.generation == generation else { return [] }
-            var expired: [CheckedContinuation<Thread.Pool.Error?, Never>] = []
+            var expired: [Delivery] = []
             var next: Clock.`Any`<Swift.Duration>.Instant?
             for (id, delivery) in state.deliveries {
                 guard let deadline = delivery.deadline else { continue }
                 if deadline <= until {
                     state.deliveries[id] = nil
                     _ = withdraw(&state, id)
-                    expired.append(delivery.continuation)
+                    expired.append(delivery)
                 } else {
                     next = min(next ?? deadline, deadline)
                 }
@@ -172,8 +169,8 @@ extension Thread.Pool.Lifecycle {
             }
             return expired
         }
-        for continuation in expired {
-            continuation.resume(returning: .timeout)
+        for delivery in expired {
+            delivery.end(with: .timeout)
         }
         broadcastWhenIdle()
     }

@@ -46,13 +46,13 @@ extension Thread.Executor.Timed.Schedules {
         var fired = 0
         if !continuous.isEmpty {
             continuous.drain(now: Clock.Continuous.now) { job in
-                fired += 1
+                fired &+= 1
                 body(job)
             }
         }
         if !suspending.isEmpty {
             suspending.drain(now: Clock.Suspending.now) { job in
-                fired += 1
+                fired &+= 1
                 body(job)
             }
         }
@@ -61,12 +61,12 @@ extension Thread.Executor.Timed.Schedules {
 
     mutating func flush(_ body: (UnownedJob) -> Void) {
         var fired = 0
-        while let job = continuous.pop(now: Clock.Continuous.Instant(offset: .seconds(Int64.max))) {
-            fired += 1
+        while let job = continuous.pop(now: Clock.Continuous.Instant(offset: Swift.Duration(attoseconds: .max))) {
+            fired &+= 1
             body(job)
         }
-        while let job = suspending.pop(now: Clock.Suspending.Instant(offset: .seconds(Int64.max))) {
-            fired += 1
+        while let job = suspending.pop(now: Clock.Suspending.Instant(offset: Swift.Duration(attoseconds: .max))) {
+            fired &+= 1
             body(job)
         }
         count.record(jobs: fired)
@@ -75,9 +75,9 @@ extension Thread.Executor.Timed.Schedules {
     var continuousWake: Clock.Continuous.Instant? { continuous.wake }
 
     var suspendingWake: Clock.Continuous.Instant? {
-        guard let wake = suspending.wake else { return nil }
-        let left = max(wake.offset - Clock.Suspending.now.offset, .zero)
-        return Clock.Continuous.Instant(offset: Clock.Continuous.now.offset + left)
+        suspending.wake
+            .flatMap { wake in Clock.Deadline.at(wake).remaining(at: Clock.Suspending.now) }
+            .flatMap { left in Clock.Deadline.after(left, from: Clock.Continuous.now).instant }
     }
 
     var wake: Clock.Continuous.Deadline {

@@ -185,13 +185,10 @@ extension `Thread.Executor.Requirements Tests` {
     }
 
     @Test
-    func `Sharded check holds on a shard thread`() async {
+    func `Sharded isolates on a shard thread`() async {
         let pool = Thread.Executor.Sharded(.init(count: 2))
         defer { pool.shutdown() }
-        let inside = await Task(executorPreference: pool.next()) { () -> Bool? in
-            pool.check()
-            return pool.isIsolatingCurrentContext()
-        }.value
+        let inside = await Task(executorPreference: pool.next()) { pool.isIsolatingCurrentContext() }.value
         #expect(inside == true)
     }
 

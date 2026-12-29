@@ -39,6 +39,31 @@ extension Thread.Pool.Test.Unit {
     }
 
     @Test
+    func `a pool that admits nothing refuses each run for its capacity`() async {
+        let pool = Thread.Pool(.init(workers: 1, admitted: 0, queued: 4))
+        await #expect(throws: Thread.Pool.Error.capacity) { try await pool.run { 1 } }
+        pool.shutdown()
+    }
+
+    @Test
+    func `bounds past the largest Int, and no workers, give a pool that runs`() async throws {
+        let pool = Thread.Pool(.init(workers: 0, admitted: .init(UInt.max), queued: .init(UInt.max)))
+        #expect(try await pool.run { 42 } == 42)
+        pool.shutdown()
+    }
+
+    @Test(arguments: [Swift.Duration(attoseconds: .max), .seconds(Int64.max)])
+    func `a timeout longer than a clock can count does not end the wait`(timeout: Swift.Duration) async throws {
+        let clock = Clock.Test()
+        await clock.advance(by: .seconds(1))
+        for clock in [Clock.`Any`<Swift.Duration>(clock), Clock.`Any`(ContinuousClock())] {
+            let pool = Thread.Pool(.init(workers: 1, clock: clock))
+            #expect(try await pool.run(timeout: timeout) { 42 } == 42)
+            pool.shutdown()
+        }
+    }
+
+    @Test
     func `shutdown rejects new work`() async {
         let pool = Thread.Pool(.init(workers: .init(1)))
         pool.shutdown()

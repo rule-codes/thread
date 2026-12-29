@@ -212,6 +212,24 @@ extension `Thread.Timeout Tests` {
             #expect(await waiting.value == nil)
         }
 
+        @Test(arguments: [Swift.Duration(attoseconds: .max), .seconds(Int64.max)])
+        func `a limit longer than a clock can count does not end the wait`(limit: Swift.Duration) async {
+            let clock = Clock.Test()
+            await clock.advance(by: .seconds(1))
+            #expect(await Thread.Timeout.answer(within: limit, { 42 }) == 42)
+            #expect(await Thread.Timeout.answer(within: limit, clock: clock, on: Thread.Executor(), { 42 }) == 42)
+            #expect(await Thread.Timeout.answer(within: limit, clock: ContinuousClock(), on: Thread.Executor(), { 42 }) == 42)
+        }
+
+        @Test
+        func `a limit within reach stays itself, and one past it is the longest`() {
+            #expect(Thread.Timeout.reachable(.seconds(-1)) == .zero)
+            #expect(Thread.Timeout.reachable(.zero) == .zero)
+            #expect(Thread.Timeout.reachable(.seconds(3600)) == .seconds(3600))
+            #expect(Thread.Timeout.reachable(Thread.Timeout.longest) == Thread.Timeout.longest)
+            #expect(Thread.Timeout.reachable(Thread.Timeout.longest + .nanoseconds(1)) == Thread.Timeout.longest)
+        }
+
         @Test
         func `an answer before a clock's limit is given, and the limit is disarmed`() async {
             let (clock, expired) = (Clock.Test(), Count())

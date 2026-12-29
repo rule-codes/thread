@@ -58,6 +58,15 @@ extension Thread.Executor.Sharded.Test.Unit {
         pool.shutdown()
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func `a pool asked for no threads has one, which every index names`() async {
+        let pool = Thread.Executor.Sharded(.init(count: 0))
+        #expect(pool.count == 1)
+        #expect(pool.next() === pool.executor(at: 7))
+        #expect(await Task(executorPreference: pool.next()) { 42 }.value == 42)
+        pool.shutdown()
+    }
+
     @Test
     func `shutdown completes gracefully`() {
         let pool = Thread.Executor.Sharded(.init(count: 2))

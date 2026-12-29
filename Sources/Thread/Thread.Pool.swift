@@ -11,7 +11,7 @@ extension Thread {
 
         public init(_ options: Options = .init()) {
             let admitted = Int(clamping: options.admitted)
-            let maximum = Int(clamping: options.admitted.add.saturating(options.queued))
+            let maximum = admitted == 0 ? 0 : Int(clamping: options.admitted.add.saturating(options.queued))
             self.executors = Thread.Executor.Sharded(.init(count: options.workers, thread: options.thread.named("pool")))
             self.lifecycle = Thread.Pool.Lifecycle(admitted: admitted, maximum: maximum, clock: options.clock)
         }
@@ -27,7 +27,7 @@ extension Thread.Pool {
 
     public func shutdown() {
         let deliveries = lifecycle.close()
-        for element in deliveries { element.resume(returning: .shutdown) }
+        for element in deliveries { element.end(with: .shutdown) }
         lifecycle.wait()
         executors.shutdown()
     }
@@ -94,11 +94,11 @@ extension Thread.Pool {
                     request.start(on: self)
                 }
                 if Task.isCancelled {
-                    lifecycle.resolve(id)?.resume(returning: .cancelled)
+                    lifecycle.resolve(id)?.end(with: .cancelled)
                 }
             }
         } onCancel: {
-            lifecycle.resolve(id)?.resume(returning: .cancelled)
+            lifecycle.resolve(id)?.end(with: .cancelled)
         }
 
         if let failure {

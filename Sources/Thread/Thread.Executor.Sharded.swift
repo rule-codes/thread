@@ -15,10 +15,10 @@ extension Thread.Executor {
         private let cursor: CPU.Cache.Padded<Atomic<UInt>>
 
         public init(_ options: Options = .init()) {
-            self.count = options.count
+            self.count = Kernel.Thread.Count.max(options.count, .one)
             let override = options.override
             let thread = options.thread.named("sharded")
-            self.executors = (0..<UInt(options.count.underlying)).map { position in
+            self.executors = (0..<UInt(count.underlying)).map { position in
                 Thread.Executor(override: override, thread: thread.numbered(Index<Kernel.Thread>(Ordinal(position))))
             }
             self.cursor = .init(Atomic<UInt>(0))
@@ -37,8 +37,7 @@ extension Thread.Executor.Sharded {
     }
 
     private func executor(at turn: UInt) -> Thread.Executor {
-        precondition(!executors.isEmpty, "Thread.Executor.Sharded: a pool of no threads has no executor")
-        return executors[Int(turn % UInt(executors.count))]
+        executors[Int(turn % UInt(executors.count))]
     }
 
     public func isIsolatingCurrentContext() -> Bool? {
@@ -46,14 +45,6 @@ extension Thread.Executor.Sharded {
             if executor.isIsolatingCurrentContext() == true { return true }
         }
         return false
-    }
-
-    public func check() {
-        guard isIsolatingCurrentContext() == true else {
-            preconditionFailure(
-                "Thread.Executor.Sharded: current thread is not a shard thread"
-            )
-        }
     }
 
     public func shutdown() {

@@ -26,7 +26,7 @@
 
     extension Allocations {
         // SAFETY: the counted suite is serialized; the job is allocated once, zeroed, and never freed or run.
-        nonisolated(unsafe) static let queued: UnownedJob = {
+        static let queued: UnownedJob = {
             let job = UnsafeMutableRawPointer.allocate(byteCount: 64, alignment: 16)
             unsafe job.initializeMemory(as: Swift.UInt.self, repeating: 0, count: 8)
             guard let word = Executor.Job.Inbox.Word(Swift.UInt(bitPattern: job)) else {
