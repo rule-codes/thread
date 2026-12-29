@@ -28,31 +28,10 @@
     "writer": 9604
   },
   {
-    "place": "Sources/Thread Completion/Kernel.Completion.Actor.swift shared unseen",
-    "digest": "8048a5a8847dd571-bc263a5b1e15daba",
-    "claim": "safe",
-    "reason": "Result.get() takes every value: it returns the actor of `.success` and throws the error of `.failure`. `_shared` is one of the two.",
-    "writer": 9604
-  },
-  {
-    "place": "Sources/Thread Completion/Kernel.Completion.Actor.swift send unseen",
-    "digest": "911ae4338cd80077-f0e579cf404d0fc3",
-    "claim": "safe",
-    "reason": "Result.get() takes every value: it returns the event of `.success` and throws the error of `.failure`. `outcome` is set to one of the two by the do and catch before it.",
-    "writer": 9604
-  },
-  {
     "place": "Sources/Thread Completion/Kernel.Completion.Entry.swift deinit unseen",
     "digest": "ed10b941cd363a23-ab6e0756c10f7d71",
     "claim": "safe",
     "reason": "An UnsafeContinuation must be resumed exactly once. `continuation` is private to the noncopyable Entry, and its deinit, which runs once, is the only code that resumes it: resolve(with:) and cancel() only end the entry.",
-    "writer": 9604
-  },
-  {
-    "place": "Sources/Thread Event Stream/Kernel.Event.Registration.swift write index",
-    "digest": "7d657e070706fdd0-c42e26eecb34fd50",
-    "claim": "safe",
-    "reason": "extracting(droppingFirst:) needs a count that is not negative, and takes one past the end. `count.rawValue` is a UInt, and Int(clamping:) of a UInt gives 0 to Int.max.",
     "writer": 9604
   },
   {
@@ -74,13 +53,6 @@
     "digest": "df5b32a21d7db90d-417a3e38f95581b7",
     "claim": "safe",
     "reason": "The index comes from `values.index(forKey: id)` in the guard before it, and nothing changes `values` between the two: `modify` holds it inout.",
-    "writer": 9604
-  },
-  {
-    "place": "Sources/Thread Event/Kernel.Event.Actor.swift shared unseen",
-    "digest": "c049a2be22aee579-e0ba4657ff1ea202",
-    "claim": "safe",
-    "reason": "Result.get() takes every value: it returns the actor of `.success` and throws the error of `.failure`. `_shared` is one of the two.",
     "writer": 9604
   },
   {
@@ -144,13 +116,6 @@
     "digest": "917eab251cb92fa7-95371ba06f6bdb3a",
     "claim": "safe",
     "reason": "`removed` is at most `count` by the guard before it, and `start + count` never passes `capacity`, so the sum is at most `capacity`.",
-    "writer": 9604
-  },
-  {
-    "place": "Sources/Thread Lease/Kernel.Lease.swift remove arithmetic",
-    "digest": "3ab96675a4c9f970-95371ba06f6bdb3a",
-    "claim": "safe",
-    "reason": "`removed` is at most `self.count` by the guard before it, and Int(clamping:) gives no negative number, so the result is between 0 and the count before.",
     "writer": 9604
   },
   {
