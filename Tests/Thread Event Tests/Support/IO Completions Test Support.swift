@@ -133,7 +133,7 @@
                 var count: Kernel.Completion.Event.Count = .zero
                 for event in events {
                     visit(event)
-                    count += .one
+                    count = count.add.saturating(.one)
                 }
                 return count
             }
