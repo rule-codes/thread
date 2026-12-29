@@ -31,23 +31,19 @@ extension Thread.Watch.Loop {
             sent &+= 1
             let number = sent
             let start = ContinuousClock.now
-            let submitted = latch.unlessEnded {
+            let probe = latch.unlessEnded {
                 Task(executorPreference: executor) { [self] in
                     answered.store(number, ordering: .releasing)
                 }
             }
-            guard let probe = submitted else { return }
+            guard probe != nil else { return }
             while answered.load(ordering: .acquiring) != number {
                 let waited = ContinuousClock.now - start
                 if waited >= limit {
-                    probe.cancel()
                     if !latch.ended.isOpen { stalled(waited) }
                     return
                 }
-                if latch.ended.wait(timeout: Swift.min(step, limit - waited)) {
-                    probe.cancel()
-                    return
-                }
+                if latch.ended.wait(timeout: Swift.min(step, limit - waited)) { return }
             }
             if latch.ended.wait(timeout: interval) { return }
         }

@@ -11,7 +11,7 @@ extension Thread.Timeout {
         _ operation: @escaping @Sendable @isolated(any) () async -> sending Answer
     ) async -> sending Answer? {
         await wait(within: limit, expired: expired) { ending in
-            Task { _ = ending.end(with: await operation()) }
+            Task { ending.end(with: await operation()) }
         }
     }
 
@@ -22,7 +22,7 @@ extension Thread.Timeout {
         _ operation: @escaping @Sendable @isolated(any) () async -> sending Answer
     ) async -> sending Answer? {
         await wait(within: limit, expired: expired) { ending in
-            Task(executorPreference: executor) { _ = ending.end(with: await operation()) }
+            Task(executorPreference: executor) { ending.end(with: await operation()) }
         }
     }
 
@@ -33,7 +33,7 @@ extension Thread.Timeout {
         _ operation: @escaping @Sendable @isolated(any) () async -> sending Answer
     ) async -> sending Answer? {
         await wait(within: limit, expired: expired, arm: measure.arm(limit)) { ending in
-            Task { _ = ending.end(with: await operation()) }
+            Task { ending.end(with: await operation()) }
         }
     }
 
@@ -53,7 +53,7 @@ extension Thread.Timeout {
                 }
                 return { sleeping.cancel() }
             },
-            start: { ending in Task(executorPreference: executor) { _ = ending.end(with: await operation()) } }
+            start: { ending in Task(executorPreference: executor) { ending.end(with: await operation()) } }
         )
     }
 
@@ -68,7 +68,7 @@ extension Thread.Timeout {
             return nil
         }
         let ending = Ending<Answer>()
-        let fire: @Sendable () -> Void = { _ = ending.end(with: nil, before: expired) }
+        let fire: @Sendable () -> Void = { ending.end(with: nil, before: expired) }
         let disarm: @Sendable () -> Void
         if let arm {
             disarm = arm(fire)
@@ -81,26 +81,11 @@ extension Thread.Timeout {
         return await withTaskCancellationHandler {
             await withCheckedContinuation { ending.begin($0) }
         } onCancel: {
-            _ = ending.end(with: nil)
+            ending.end(with: nil)
         }
     }
 
     public static func pause(_ limit: Swift.Duration, measured measure: Measure = .continuous) async {
-        guard limit > .zero else { return }
-        let ending = Ending<Never>()
-        let fire: @Sendable () -> Void = { _ = ending.end(with: nil) }
-        let disarm: @Sendable () -> Void
-        if let arm = measure.arm(limit) {
-            disarm = arm(fire)
-        } else {
-            let timer = Timer(after: limit, fire)
-            disarm = { timer.cancel() }
-        }
-        defer { disarm() }
-        _ = await withTaskCancellationHandler {
-            await withCheckedContinuation { ending.begin($0) }
-        } onCancel: {
-            _ = ending.end(with: nil)
-        }
+        _ = await wait(within: limit, expired: nil, arm: measure.arm(limit)) { (_: Ending<Never>) in }
     }
 }

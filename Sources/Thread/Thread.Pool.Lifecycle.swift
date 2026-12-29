@@ -60,14 +60,11 @@ extension Thread.Pool.Lifecycle {
     func resolve(
         _ id: ObjectIdentifier
     ) -> Delivery? {
-        let (delivery, waited) = state.synchronize { state -> (Delivery?, Bool) in
-            guard let delivery = state.deliveries.removeValue(forKey: id) else { return (nil, false) }
-            return (delivery, withdraw(&state, id))
+        state.synchronize { state in
+            guard let delivery = state.deliveries.removeValue(forKey: id) else { return nil }
+            withdraw(&state, id)
+            return delivery
         }
-        if waited {
-            broadcastWhenIdle()
-        }
-        return delivery
     }
 
     func finish() -> (any Thread.Pool.Work)? {
@@ -108,11 +105,10 @@ extension Thread.Pool.Lifecycle {
         }
     }
 
-    private func withdraw(_ state: inout State, _ id: ObjectIdentifier) -> Bool {
-        guard let index = state.waiting.firstIndex(of: id) else { return false }
+    private func withdraw(_ state: inout State, _ id: ObjectIdentifier) {
+        guard let index = state.waiting.firstIndex(of: id) else { return }
         state.waiting.remove(at: index)
         state.count &-= 1
-        return true
     }
 
     private func arm(_ state: inout State, until: Clock.`Any`<Swift.Duration>.Instant) -> Task<Void, Never>? {
@@ -156,7 +152,7 @@ extension Thread.Pool.Lifecycle {
                 guard let deadline = delivery.deadline else { continue }
                 if deadline <= until {
                     state.deliveries[id] = nil
-                    _ = withdraw(&state, id)
+                    withdraw(&state, id)
                     expired.append(delivery)
                 } else {
                     next = min(next ?? deadline, deadline)
@@ -172,6 +168,5 @@ extension Thread.Pool.Lifecycle {
         for delivery in expired {
             delivery.end(with: .timeout)
         }
-        broadcastWhenIdle()
     }
 }

@@ -1,4 +1,5 @@
 import Clock_Concurrency
+import Kernel_Test_Support
 import Synchronization
 import Testing
 
@@ -228,6 +229,37 @@ extension `Thread.Timeout Tests` {
             #expect(Thread.Timeout.reachable(.seconds(3600)) == .seconds(3600))
             #expect(Thread.Timeout.reachable(Thread.Timeout.longest) == Thread.Timeout.longest)
             #expect(Thread.Timeout.reachable(Thread.Timeout.longest + .nanoseconds(1)) == Thread.Timeout.longest)
+        }
+
+        @Test
+        func `a timer waits before its first job, not after it`() async {
+            let executor = Thread.Executor()
+            let earlier = executor.hops.capture()
+            let relay = Thread.Timeout.Timer.Relay(executor: executor, delay: .seconds(3600))
+            let fired = Count()
+            let task = Task(executorPreference: relay) { fired.add() }
+            await Task(executorPreference: executor) {}.value
+            #expect(executor.hops.since(earlier) == 2)
+            #expect(fired.total == 0)
+            executor.loop.holds.wrappingAdd(1, ordering: .sequentiallyConsistent)
+            let shutdown = Task.detached { executor.shutdown() }
+            await task.value
+            executor.loop.holds.wrappingSubtract(1, ordering: .sequentiallyConsistent)
+            executor.loop.inbox.wake()
+            await shutdown.value
+            #expect(fired.total == 1)
+        }
+
+        @Test
+        func `an answer before a clock's limit cancels the sleep that kept the limit`() async {
+            let clock = Thread.Pool.Test.Heard()
+            let answer = await Thread.Timeout.answer(within: .seconds(1), clock: clock, on: Thread.Executor()) {
+                do { try await clock.base.asleep(until: clock.now.advanced(by: .seconds(1))) } catch {}
+                return 42
+            }
+            #expect(answer == 42)
+            await Thread.Executor.Test.Order.until { clock.cancelled.withLock { $0 } == 1 }
+            #expect(clock.cancelled.withLock { $0 } == 1)
         }
 
         @Test

@@ -70,3 +70,29 @@ extension `Thread.Watch Tests` {
         }
     }
 }
+
+extension `Thread.Watch Tests`.Test {
+    @Test
+    func `an executor that stops only after a while is reported too`() async {
+        let executor = Thread.Executor()
+        let blocked = Thread.Gate()
+        let stalls = `Thread.Watch Tests`.Count()
+        let watch = Thread.Watch(executor, every: .milliseconds(1), within: .milliseconds(100)) { _ in stalls.add() }
+        await Thread.Timeout.pause(.milliseconds(100))
+        #expect(stalls.total == 0)
+        Task(executorPreference: executor) { blocked.wait() }
+        #expect(stalls.first.wait(timeout: .seconds(10)))
+        watch.end()
+        blocked.open()
+        executor.shutdown()
+    }
+
+    @Test
+    func `a watch that nobody holds any more has ended`() {
+        let executor = Thread.Executor()
+        let latch = Thread.Watch(executor, every: .seconds(30), within: .seconds(30)) { _ in }.latch
+        #expect(latch.ended.isOpen)
+        latch.end()
+        executor.shutdown()
+    }
+}

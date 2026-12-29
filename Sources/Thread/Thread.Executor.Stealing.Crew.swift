@@ -42,8 +42,7 @@ extension Thread.Executor.Stealing.Crew {
 
 extension Thread.Executor.Stealing.Crew {
     func end() {
-        shutdown.set()
-        idle.synchronize { _ in }
+        idle.synchronize { _ in shutdown.set() }
         idle.broadcast(condition: 0)
     }
 

@@ -138,6 +138,20 @@ extension `Thread.Executor.Timed Tests` {
         pool.shutdown()
     }
 
+    @Test
+    func `an instant is kept on the clock that measures it`() {
+        let suspending = Thread.Executor.Timed.Instant(after: .zero, clock: SuspendingClock())
+        guard case .suspending = suspending else {
+            Issue.record("the suspending clock gave \(suspending)")
+            return
+        }
+        let continuous = Thread.Executor.Timed.Instant(after: .zero, clock: ContinuousClock())
+        guard case .continuous = continuous else {
+            Issue.record("the continuous clock gave \(continuous)")
+            return
+        }
+    }
+
     struct Ticks: _Concurrency.Clock {
         struct Span: DurationProtocol, Hashable {
             var ticks = 0

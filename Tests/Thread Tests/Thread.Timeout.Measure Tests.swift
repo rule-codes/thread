@@ -44,3 +44,11 @@ struct `Thread.Timeout.Measure Tests` {
         }
     }
 }
+
+extension `Thread.Timeout.Measure Tests` {
+    @Test
+    func `only a limit the kernel measures brings its own timer`() {
+        #expect(Thread.Timeout.Measure.continuous.arm(.seconds(1)) == nil)
+        #expect(Thread.Timeout.Measure.kernel.arm(.seconds(1)) != nil)
+    }
+}

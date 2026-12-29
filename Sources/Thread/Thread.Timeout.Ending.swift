@@ -19,13 +19,13 @@ extension Thread.Timeout.Ending {
         if let early { continuation.resume(returning: early) }
     }
 
-    func end(with answer: sending Answer?, before handover: (@Sendable () -> Void)? = nil) -> Bool {
+    func end(with answer: sending Answer?, before handover: (@Sendable () -> Void)? = nil) {
         let first = state.withLock { state -> Bool in
             guard !state.done else { return false }
             state.done = true
             return true
         }
-        guard first else { return false }
+        guard first else { return }
         handover?()
         var parcel = Parcel(answer)
         let waiting = state.withLock { state -> CheckedContinuation<Answer?, Never>? in
@@ -36,6 +36,5 @@ extension Thread.Timeout.Ending {
             return waiting
         }
         if let answer = parcel.take() { waiting?.resume(returning: answer) }
-        return true
     }
 }

@@ -150,7 +150,7 @@ extension Thread.Executor.Stealing.Worker.Owner {
         return nil
     }
 
-    private func next() -> UnownedJob? {
+    func next() -> UnownedJob? {
         let admitted = admit() || ripen()
         if let job = take() {
             if admitted, !isEmpty { crew.notify() }
@@ -192,7 +192,6 @@ extension Thread.Executor.Stealing.Worker.Owner {
     func drain() {
         repeat {
             while let job = next() { run(job) }
-            schedules.admit(crew.timed)
             var due: [UnownedJob] = []
             schedules.flush { due.append($0) }
             for job in due { run(job) }

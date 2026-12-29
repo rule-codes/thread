@@ -479,6 +479,34 @@ extension `Thread.Executor.Stealing Tests` {
         }
     }
 
+    private static func owner(running kept: Kept) -> Thread.Executor.Stealing.Worker.Owner {
+        let worker = Thread.Executor.Stealing.Worker(id: 0)
+        return unsafe Thread.Executor.Stealing.Worker.Owner(
+            worker: worker,
+            crew: Thread.Executor.Stealing.Crew(workers: [worker], timed: .init(), followsOverride: false),
+            executor: UnownedTaskExecutor(ordinary: kept),
+            deques: Thread.Executor.Stealing.Worker.empty()
+        )
+    }
+
+    @Test
+    func `a low job that ran gives the high jobs after it their full turn again`() {
+        let kept = Kept()
+        let order = Thread.Executor.Test.Order()
+        for id in 0..<10 { Task(executorPreference: kept, priority: .high) { order.mark(id) } }
+        for id in 100..<102 { Task(executorPreference: kept, priority: .background) { order.mark(id) } }
+        for id in 10..<30 { Task(executorPreference: kept, priority: .high) { order.mark(id) } }
+        let jobs = kept.jobs.withLock { $0 }
+        let owner = Self.owner(running: kept)
+        for job in jobs[..<12] { #expect(owner.push(job) == nil) }
+        while order.ran.count < 11, let job = owner.next() { owner.run(job) }
+        #expect(order.ran == (0..<10).reversed() + [101])
+        for job in jobs[12...] { #expect(owner.push(job) == nil) }
+        owner.drain()
+        #expect(order.ran.firstIndex(of: 100) == 11 + Thread.Executor.Stealing.Worker.Owner.fairness)
+        #expect(order.ran.count == 32)
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func `due jobs that neither a worker's deque nor a closed inbox takes still run`() async {
         let kept = Kept()
@@ -486,15 +514,8 @@ extension `Thread.Executor.Stealing Tests` {
         let tasks = (0..<1100).map { _ in
             Task(executorPreference: kept) { _ = ran.wrappingAdd(1, ordering: .relaxed) }
         }
-        let worker = Thread.Executor.Stealing.Worker(id: 0)
-        let crew = Thread.Executor.Stealing.Crew(workers: [worker], timed: .init(), followsOverride: false)
-        #expect(crew.close())
-        let owner = unsafe Thread.Executor.Stealing.Worker.Owner(
-            worker: worker,
-            crew: crew,
-            executor: UnownedTaskExecutor(ordinary: kept),
-            deques: Thread.Executor.Stealing.Worker.empty()
-        )
+        let owner = Self.owner(running: kept)
+        #expect(owner.crew.close())
         while !kept.jobs.withLock({ $0.isEmpty }) {
             let jobs = kept.jobs.withLock { jobs in
                 defer { jobs.removeAll() }
@@ -538,5 +559,104 @@ extension `Thread.Executor.Stealing Tests` {
             let message = result.map { Swift.String(decoding: $0.standardErrorContent, as: UTF8.self) } ?? ""
             #expect(message.contains("Thread.Executor.Stealing.enqueue(_:) after shutdown() closed its inbox"))
         }
+    }
+}
+
+extension `Thread.Executor.Stealing Tests` {
+
+    @Test(.timeLimit(.minutes(1)))
+    func `wakes that no worker waits for do not cut a later sleep short`() {
+        let crew = Thread.Executor.Stealing.Crew(workers: [], timed: .init(), followsOverride: false)
+        #expect(
+            !crew.sleep(until: .never) {
+                crew.notify()
+                return true
+            }
+        )
+        #expect(
+            crew.sleep(until: .never) {
+                crew.notify()
+                crew.notify()
+                return false
+            }
+        )
+        let deadline = Clock.Continuous.Instant(offset: Clock.Continuous.now.offset + .milliseconds(50))
+        #expect(crew.sleep(until: .at(deadline)) { false })
+        #expect(Clock.Continuous.now >= deadline)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `two timed jobs that fall due together run on two workers`() async {
+        let pool = Thread.Executor.Stealing(.init(count: 2))
+        let rendezvous = Rendezvous(parties: 2)
+        let instant = ContinuousClock.now.advanced(by: .milliseconds(50))
+        let jobs = (0..<2).map { _ in
+            let hand = Thread.Executor.Test.Hand(then: pool) { job in
+                pool.enqueue(ExecutorJob(job), at: instant, clock: ContinuousClock())
+            }
+            return Task(executorPreference: hand) { rendezvous.meet() }
+        }
+        for job in jobs { #expect(await job.value) }
+        pool.shutdown()
+    }
+
+    @Test
+    func `a pool follows an override only when its options ask for it`() {
+        let tracked = Thread.Executor.Stealing(.init(count: 1, override: .tracked))
+        let ignored = Thread.Executor.Stealing(.init(count: 1))
+        #expect(tracked.crew.followsOverride)
+        #expect(!ignored.crew.followsOverride)
+        tracked.shutdown()
+        ignored.shutdown()
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a pool that its own job lets go runs the jobs it still holds before it is gone`() async {
+        let held = Mutex<Thread.Executor.Stealing?>(Thread.Executor.Stealing(.init(count: 1)))
+        let forward = held.withLock { $0.map { Forward($0) } }
+        guard let forward else { return }
+        let ran = Atomic<Bool>(false)
+        let earlier = Task(executorPreference: forward) {
+            Task(executorPreference: forward) { ran.store(true, ordering: .releasing) }
+            _ = held.withLock { $0.take() }
+            return ran.load(ordering: .acquiring)
+        }
+        #expect(await earlier.value)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a job that a worker gives a pool whose queues are full and closed runs at once`() async {
+        let pool = Thread.Executor.Stealing(.init(count: 1))
+        let ran = Atomic<Int>(0)
+        let atOnce = await Task(executorPreference: pool) {
+            #expect(pool.crew.close())
+            for _ in 0..<1030 {
+                Task(executorPreference: pool) { _ = ran.wrappingAdd(1, ordering: .relaxed) }
+            }
+            return ran.load(ordering: .relaxed)
+        }.value
+        #expect(atOnce == 6)
+        pool.shutdown()
+        #expect(ran.load(ordering: .relaxed) == 1030)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a timed job counts as one hop, from outside the pool and from its own worker`() async {
+        let pool = Thread.Executor.Stealing(.init(count: 1))
+        let hand = { @Sendable in
+            Thread.Executor.Test.Hand(then: pool) { job in
+                pool.enqueue(ExecutorJob(job), after: .zero, clock: ContinuousClock())
+            }
+        }
+        let earlier = pool.hops.capture()
+        await Task(executorPreference: hand()) {}.value
+        #expect(pool.hops.since(earlier) == 1)
+        await Task(executorPreference: pool) {
+            let earlier = pool.hops.capture()
+            let own = Task(executorPreference: hand()) {}
+            #expect(pool.hops.since(earlier) == 1)
+            return own
+        }.value.value
+        pool.shutdown()
     }
 }

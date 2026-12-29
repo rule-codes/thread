@@ -812,3 +812,91 @@ extension Thread.Pool.Test.`Edge Case` {
         }
     }
 }
+
+extension Thread.Pool.Test {
+
+    struct Heard: Clock.`Protocol` {
+        typealias Instant = Clock.Test.Instant
+
+        let base = Clock.Test()
+        let cancelled = Kernel.Thread.Test.Box(0)
+
+        var now: Instant { base.now }
+
+        func sleep(until deadline: Instant, tolerance: Swift.Duration?) async throws(CancellationError) {
+            do {
+                try await base.sleep(until: deadline, tolerance: tolerance)
+            } catch {
+                cancelled.withLock { $0 += 1 }
+                throw CancellationError()
+            }
+        }
+    }
+}
+
+extension Thread.Pool.Test.`Edge Case` {
+
+    @Test
+    func `a pool cancels the timer that an earlier deadline replaces, and its last one when it shuts down`() async throws {
+        let clock = Thread.Pool.Test.Heard()
+        let pool = Thread.Pool(.init(workers: 1, clock: Clock.`Any`(clock)))
+        try await pool.run(timeout: .seconds(2)) {}
+        try await clock.base.asleep(until: clock.now.advanced(by: .seconds(2)))
+        try await pool.run(timeout: .seconds(1)) {}
+        await Thread.Executor.Test.Order.until { clock.cancelled.withLock { $0 } == 1 }
+        #expect(clock.cancelled.withLock { $0 } == 1)
+        try await clock.base.asleep(until: clock.now.advanced(by: .seconds(1)))
+        pool.shutdown()
+        await Thread.Executor.Test.Order.until { clock.cancelled.withLock { $0 } == 2 }
+        #expect(clock.cancelled.withLock { $0 } == 2)
+    }
+
+    @Test
+    func `a pool that closes twice while work is queued still waits for the work that runs`() async {
+        let pool = Thread.Pool(.init(workers: 1, admitted: 1, queued: 1))
+        let started = Thread.Executor.Test.Signal()
+        let release = Thread.Gate()
+        let first = Task {
+            await Thread.Pool.Test.failure { () async throws(Thread.Pool.Error) in
+                try await pool.run {
+                    started.send()
+                    release.wait()
+                }
+            }
+        }
+        await started.wait()
+        let second = Task.immediate {
+            await Thread.Pool.Test.failure { () async throws(Thread.Pool.Error) in try await pool.run {} }
+        }
+        let deliveries = pool.lifecycle.close()
+        #expect(deliveries.count == 2)
+        for delivery in deliveries { delivery.end(with: .shutdown) }
+        #expect(pool.lifecycle.close().isEmpty)
+        #expect(await first.value == .shutdown)
+        #expect(await second.value == .shutdown)
+        release.open()
+        pool.shutdown()
+        #expect(pool.executors.runtime == .terminated)
+    }
+
+    @Test
+    func `a shutdown keeps the threads until the last place that was given out comes back`() async throws {
+        let pool = Thread.Pool(.init(workers: 1))
+        try pool.lifecycle.reserve()
+        let shutdown = Task.detached { pool.shutdown() }
+        await Thread.Timeout.pause(.milliseconds(50))
+        #expect(pool.executors.runtime == .running)
+        let work = Thread.Pool.Test.Idle()
+        let failure = await withCheckedContinuation { continuation in
+            let starts = pool.lifecycle.submit(
+                ObjectIdentifier(work),
+                .init(continuation: continuation, work: work, deadline: nil),
+                cancelled: true
+            )
+            #expect(!starts)
+        }
+        #expect(failure == .shutdown || failure == .cancelled)
+        await shutdown.value
+        #expect(pool.executors.runtime == .terminated)
+    }
+}
