@@ -63,6 +63,23 @@ extension Thread.Pool.Test.Unit {
         }
     }
 
+    @Test(arguments: [Swift.Duration.zero, .seconds(-1), .seconds(Int64.min), Swift.Duration(attoseconds: .min)])
+    func `a timeout at or below zero is over before the operation starts`(timeout: Swift.Duration) async {
+        let pool = Thread.Pool(.init(workers: 1))
+        let ran = Kernel.Thread.Test.Box(0)
+        await #expect(throws: Thread.Pool.Error.timeout) {
+            try await pool.run(timeout: timeout) { ran.withLock { $0 += 1 } }
+        }
+        await #expect(throws: Either<Thread.Pool.Error, Thread.Pool.Test.Failure>.self) {
+            try await pool.run(timeout: timeout) { () throws(Thread.Pool.Test.Failure) in
+                ran.withLock { $0 += 1 }
+                throw Thread.Pool.Test.Failure()
+            }
+        }
+        pool.shutdown()
+        #expect(ran.withLock { $0 } == 0)
+    }
+
     @Test
     func `shutdown rejects new work`() async {
         let pool = Thread.Pool(.init(workers: .init(1)))

@@ -41,7 +41,7 @@ extension Thread.Pool {
             _ operation: sending @escaping () -> T
         ) async throws(Thread.Pool.Error) -> sending T
     {
-        let deadline = lifecycle.deadline(after: timeout)
+        let deadline = try lifecycle.deadline(after: timeout)
         try lifecycle.reserve()
         let outcome: Thread.Pool.Outcome<T, Never> = try await submit(deadline: deadline, operation)
         switch consume outcome {
@@ -59,7 +59,7 @@ extension Thread.Pool {
     {
         let outcome: Thread.Pool.Outcome<T, E>
         do throws(Thread.Pool.Error) {
-            let deadline = lifecycle.deadline(after: timeout)
+            let deadline = try lifecycle.deadline(after: timeout)
             try lifecycle.reserve()
             outcome = try await submit(deadline: deadline, operation)
         } catch {

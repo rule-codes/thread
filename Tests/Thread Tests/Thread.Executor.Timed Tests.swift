@@ -138,6 +138,15 @@ extension `Thread.Executor.Timed Tests` {
         pool.shutdown()
     }
 
+    #if os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
+        @Test(arguments: [Swift.Duration(attoseconds: .max), .seconds(Int64.max)])
+        func `the delay left to an instant no clock can count is the longest wait`(delay: Swift.Duration) {
+            for clock in [SuspendingClock(), ContinuousClock()] as [any _Concurrency.Clock<Swift.Duration>] {
+                #expect(Thread.Executor.Timed.Instant(after: delay, clock: clock).delay == Thread.Timeout.longest)
+            }
+        }
+    #endif
+
     @Test
     func `an instant is kept on the clock that measures it`() {
         let suspending = Thread.Executor.Timed.Instant(after: .zero, clock: SuspendingClock())

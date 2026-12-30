@@ -19,8 +19,9 @@ extension Thread.Pool {
 
 extension Thread.Pool.Lifecycle {
 
-    func deadline(after timeout: Swift.Duration?) -> Clock.`Any`<Swift.Duration>.Instant? {
+    func deadline(after timeout: Swift.Duration?) throws(Thread.Pool.Error) -> Clock.`Any`<Swift.Duration>.Instant? {
         guard let timeout else { return nil }
+        guard timeout > .zero else { throw .timeout }
         return clock.now.advanced(by: Thread.Timeout.reachable(timeout))
     }
 

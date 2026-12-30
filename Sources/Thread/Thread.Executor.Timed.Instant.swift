@@ -35,13 +35,15 @@ extension Thread.Executor.Timed.Instant {
 
     #if os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
         var delay: Swift.Duration {
-            switch self {
-            case .continuous(let instant):
-                Clock.Deadline.at(instant).remaining(at: Clock.Continuous.now) ?? Swift.Duration(attoseconds: .max)
+            let remaining =
+                switch self {
+                case .continuous(let instant):
+                    Clock.Deadline.at(instant).remaining(at: Clock.Continuous.now)
 
-            case .suspending(let instant):
-                Clock.Deadline.at(instant).remaining(at: Clock.Suspending.now) ?? Swift.Duration(attoseconds: .max)
-            }
+                case .suspending(let instant):
+                    Clock.Deadline.at(instant).remaining(at: Clock.Suspending.now)
+                }
+            return Thread.Timeout.reachable(remaining ?? Thread.Timeout.longest)
         }
     #endif
 }
