@@ -91,6 +91,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
         .package(url: "https://github.com/rule-codes/stream", branch: "main"),
         .package(url: "https://github.com/rule-codes/benchmark", branch: "main", traits: ["Clock"]),
+        .package(url: "https://github.com/rule-codes/product", branch: "main", traits: ["Macro"]),
     ],
     targets: [
         .target(
@@ -114,6 +115,7 @@ let package = Package(
                 ),
                 .product(name: "Ordinal", package: "ordinal"),
                 .product(name: "Ownership", package: "ownership"),
+                .product(name: "Product Macro", package: "product"),
                 .product(name: "Property", package: "property"),
                 .product(name: "Queue", package: "queue"),
                 .product(name: "Stack Atomic", package: "stack"),

@@ -1,33 +1,24 @@
 public import Cardinal
 public import Clock_Concurrency
 public import Kernel_Thread
+import Product_Macro
 
 extension Thread.Pool {
 
+    @Memberwise
     @frozen public struct Options {
 
         public var workers: Kernel.Thread.Count?
 
+        @Default(Cardinal(256))
         public let admitted: Cardinal
 
+        @Default(Cardinal(256))
         public let queued: Cardinal
 
+        @Default(Clock.`Any`(ContinuousClock()))
         public let clock: Clock.`Any`<Swift.Duration>
 
-        public var thread: Kernel.Thread.Spawn.Options
-
-        public init(
-            workers: Kernel.Thread.Count? = nil,
-            admitted: Cardinal = Cardinal(256),
-            queued: Cardinal = Cardinal(256),
-            clock: Clock.`Any`<Swift.Duration> = Clock.`Any`(ContinuousClock()),
-            thread: Kernel.Thread.Spawn.Options = .init()
-        ) {
-            self.workers = workers
-            self.admitted = admitted
-            self.queued = queued
-            self.clock = clock
-            self.thread = thread
-        }
+        public var thread: Kernel.Thread.Spawn.Options = .init()
     }
 }
