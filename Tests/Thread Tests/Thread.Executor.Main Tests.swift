@@ -157,6 +157,20 @@ extension `Thread.Executor.Main Tests` {
         #endif
 
         @Test
+        func `checkIsolated off the thread that runs Main.shared traps and names the executor`() async {
+            await Thread.Executor.Test.Turn.exit.take()
+            defer { Thread.Executor.Test.Turn.exit.give() }
+
+            let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+                Thread.Executor.Main.shared.checkIsolated()
+            }
+            if _isDebugAssertConfiguration() {
+                let message = result.map { Swift.String(decoding: $0.standardErrorContent, as: UTF8.self) } ?? ""
+                #expect(message.contains("Thread.Executor.Main: expected current thread"))
+            }
+        }
+
+        @Test
         func `enqueue on Main.shared after shutdown traps and names the executor`() async {
             await Thread.Executor.Test.Turn.exit.take()
             defer { Thread.Executor.Test.Turn.exit.give() }

@@ -14,7 +14,9 @@ extension Thread.Executor {
         private let closed: Atomic<Bool>
         private let stopped: Atomic<Bool>
         private let running: Atomic<Bool>
-        private let quit: Atomic<Int>
+        #if os(Windows)
+            private let quit: Atomic<Int>
+        #endif
         // SAFETY: the queue outlives one run(until:); only the one thread that runs it takes the lock, never around a job, so it is not contended.
         private let queue: Mutex<Executor.Job.Priority>
         // SAFETY: the schedules outlive one run(until:) as the queue does; the thread that runs the executor takes the lock, and a timed enqueue on that thread, never around a job.
@@ -32,7 +34,9 @@ extension Thread.Executor {
             self.closed = .init(false)
             self.stopped = .init(false)
             self.running = .init(false)
-            self.quit = .init(Int.min)
+            #if os(Windows)
+                self.quit = .init(Int.min)
+            #endif
             self.queue = .init(.init())
             let timed = Thread.Executor.Timed.Count()
             self.timed = timed
@@ -87,7 +91,9 @@ extension Thread.Executor.Donated {
         ).exchanged
         guard entered else { throw .running }
         stopped.store(false, ordering: .sequentiallyConsistent)
-        quit.store(Int.min, ordering: .sequentiallyConsistent)
+        #if os(Windows)
+            quit.store(Int.min, ordering: .sequentiallyConsistent)
+        #endif
         unsafe loop(until: condition, as: executor)
         running.store(false, ordering: .sequentiallyConsistent)
         unsafe drainIfIdle(as: executor)
@@ -95,8 +101,12 @@ extension Thread.Executor.Donated {
     }
 
     var exit: Int32? {
-        let code = quit.load(ordering: .sequentiallyConsistent)
-        return code == Int.min ? nil : Int32(truncatingIfNeeded: code)
+        #if os(Windows)
+            let code = quit.load(ordering: .sequentiallyConsistent)
+            return code == Int.min ? nil : Int32(truncatingIfNeeded: code)
+        #else
+            return nil
+        #endif
     }
 
     private func loop(until condition: () -> Bool, as executor: UnownedSerialExecutor) {

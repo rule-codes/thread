@@ -53,9 +53,14 @@ extension Thread.Actor.Test {
         }
     }
 
-    @Test(.timeLimit(.minutes(1))) func `a throwing run gives the operation's error on the right and shutdown on the left`() async {
+    @Test(.timeLimit(.minutes(1))) func `a throwing run gives the operation's value, its error on the right and shutdown on the left`() async {
         let executor = Thread.Executor()
         let actor = Thread.Actor(executor: executor)
+        do throws(Either<Thread.Actor.Error, Refused>) {
+            #expect(try await actor.run { actor throws(Refused) in actor.executor.isIsolatingCurrentContext() } == true)
+        } catch {
+            Issue.record("a run that throws nothing threw \(error)")
+        }
         do throws(Either<Thread.Actor.Error, Refused>) {
             _ = try await actor.run { _ throws(Refused) -> Int in throw Refused() }
             Issue.record("the operation's error was not thrown")

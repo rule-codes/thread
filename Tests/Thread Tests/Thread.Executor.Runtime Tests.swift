@@ -251,4 +251,63 @@ extension `Thread.Executor.Runtime Tests` {
             #expect(message.contains("Thread.Executor.enqueue(_:at:tolerance:clock:) after shutdown() closed its inbox"))
         }
     }
+
+    @Test
+    func `Cooperative traps on a timed enqueue after shutdown and names itself`() async {
+        await Thread.Executor.Test.Turn.exit.take()
+        defer { Thread.Executor.Test.Turn.exit.give() }
+
+        let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let executor = Thread.Executor.Cooperative()
+            executor.shutdown()
+            let hand = Thread.Executor.Test.Hand { job in
+                executor.enqueue(ExecutorJob(job), after: .zero, clock: ContinuousClock())
+            }
+            await Task(executorPreference: hand) {}.value
+        }
+        if _isDebugAssertConfiguration() {
+            let message = result.map { Swift.String(decoding: $0.standardErrorContent, as: UTF8.self) } ?? ""
+            #expect(message.contains("Thread.Executor.Cooperative.enqueue(_:at:tolerance:clock:) after shutdown() closed its inbox"))
+        }
+    }
+
+    @Test
+    func `Completion traps on a timed enqueue after shutdown and names itself`() async {
+        await Thread.Executor.Test.Turn.exit.take()
+        defer { Thread.Executor.Test.Turn.exit.give() }
+
+        let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            let executor = Thread.Executor.Completion(kernel: Thread.Executor.Completion.Test.syntheticKernel()) { _ in .continue }
+            executor.shutdown()
+            let hand = Thread.Executor.Test.Hand { job in
+                executor.enqueue(ExecutorJob(job), after: .zero, clock: ContinuousClock())
+            }
+            await Task(executorPreference: hand) {}.value
+        }
+        if _isDebugAssertConfiguration() {
+            let message = result.map { Swift.String(decoding: $0.standardErrorContent, as: UTF8.self) } ?? ""
+            #expect(message.contains("Thread.Executor.Completion.enqueue(_:at:tolerance:clock:) after shutdown() closed its inbox"))
+        }
+    }
+
+    #if !os(Windows)
+        @Test
+        func `Polling traps on a timed enqueue after shutdown and names itself`() async {
+            await Thread.Executor.Test.Turn.exit.take()
+            defer { Thread.Executor.Test.Turn.exit.give() }
+
+            let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+                let executor = Thread.Executor.Polling(source: Thread.Executor.Polling.Test.syntheticSource()) { _ in .continue }
+                executor.shutdown()
+                let hand = Thread.Executor.Test.Hand { job in
+                    executor.enqueue(ExecutorJob(job), after: .zero, clock: ContinuousClock())
+                }
+                await Task(executorPreference: hand) {}.value
+            }
+            if _isDebugAssertConfiguration() {
+                let message = result.map { Swift.String(decoding: $0.standardErrorContent, as: UTF8.self) } ?? ""
+                #expect(message.contains("Thread.Executor.Polling.enqueue(_:at:tolerance:clock:) after shutdown() closed its inbox"))
+            }
+        }
+    #endif
 }

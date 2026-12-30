@@ -318,6 +318,54 @@ import Testing
             executor.shutdown()
             #expect(executor.runtime == .terminated)
         }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `a timed job runs at its instant on an executor at rest, whose source is polled no more`() async throws {
+            let ticks = Kernel.Thread.Test.Harness(0)
+            let executor = Thread.Executor.Polling(
+                source: Thread.Executor.Polling.Test.scriptedSource()
+            ) { _ in
+                ticks.update { $0 += 1 }
+                return .rest
+            }
+            try ticks.wait(until: { $0 == 1 }, timeout: .seconds(10))
+            let ran = await Thread.Executor.Test.Timed.run(on: executor) { job, delay, tolerance in
+                executor.enqueue(ExecutorJob(job), after: delay, tolerance: tolerance, clock: ContinuousClock())
+            }
+            #expect(Thread.Executor.Test.Timed.onTime(ran), "ran at \(ran)")
+            #expect(executor.timed.wakes == 1)
+            #expect(ticks.withLock { $0 } == 1)
+            executor.shutdown()
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `a source that refuses to end a registration leaves the executor running`() async throws {
+            let removed = Kernel.Thread.Test.Box(0)
+            let source = Kernel.Event.Source(
+                driver: Kernel.Event.Driver(
+                    add: { _, _, _, _ in },
+                    modify: { _, _, _, _, _ in },
+                    remove: { _, _, _ throws(Kernel.Event.Driver.Error) in
+                        removed.withLock { $0 += 1 }
+                        throw .notRegistered
+                    },
+                    arm: { _, _, _ in },
+                    poll: { _, _ in 0 },
+                    close: {}
+                ),
+                wakeup: Kernel.Wakeup.Channel(signal: {})
+            )
+            let executor = Thread.Executor.Polling(source: source) { _ in .continue }
+            let id = try await Task(executorPreference: executor) {
+                try executor.source { source throws(Kernel.Event.Driver.Error) in
+                    try source.register(lent: .invalid, interest: .read)
+                }
+            }.value
+            executor.loop.deregister(try #require(id), lent: .invalid)
+            #expect(removed.withLock { $0 } == 1)
+            #expect(await Task(executorPreference: executor) { 42 }.value == 42)
+            executor.shutdown()
+        }
     }
 
     extension `Thread.Executor.Polling Tests` {

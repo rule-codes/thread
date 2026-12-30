@@ -27,31 +27,34 @@
         ) -> Clock.Continuous.Deadline? {
             let continuous = schedules.continuousWake
             let suspending = schedules.suspendingWake
-            guard let id else {
+            guard let id, arm(id, at: continuous, on: source) else {
                 switch (continuous, suspending) {
                 case (nil, nil): return nil
                 case (let one?, nil), (nil, let one?): return .at(one)
                 case (let one?, let other?): return .at(min(one, other))
                 }
             }
-            if continuous != armed {
-                do throws(Kernel.Event.Driver.Error) {
-                    if let continuous {
-                        try source.arm(id: id, at: continuous)
-                    } else {
-                        try source.disarm(id: id)
-                    }
-                    armed = continuous
-                } catch {
-                    armed = nil
-                    switch (continuous, suspending) {
-                    case (let one?, let other?): return .at(min(one, other))
-                    case (let one?, nil), (nil, let one?): return .at(min(one, Clock.Continuous.now))
-                    case (nil, nil): return .at(Clock.Continuous.now)
-                    }
-                }
-            }
             return suspending.map { .at($0) }
+        }
+
+        private mutating func arm(
+            _ id: Kernel.Event.ID,
+            at instant: Clock.Continuous.Instant?,
+            on source: borrowing Kernel.Event.Source
+        ) -> Bool {
+            if instant == armed { return true }
+            do throws(Kernel.Event.Driver.Error) {
+                if let instant {
+                    try source.arm(id: id, at: instant)
+                } else {
+                    try source.disarm(id: id)
+                }
+                armed = instant
+                return true
+            } catch {
+                armed = nil
+                return false
+            }
         }
 
         mutating func remove(from events: inout [Kernel.Event], count: Cardinal) -> Cardinal {

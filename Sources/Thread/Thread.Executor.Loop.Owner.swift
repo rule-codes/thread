@@ -49,9 +49,10 @@ extension Thread.Executor.Loop.Owner {
                 loop.inbox.sleep(unless: { loop.holds.load(ordering: .sequentiallyConsistent) == 0 })
                 continue
             }
-            guard loop.inbox.close() else { continue }
-            loop.exited.set()
-            return
+            if loop.inbox.close() {
+                loop.exited.set()
+                return
+            }
         }
     }
 }
