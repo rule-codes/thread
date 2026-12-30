@@ -35,7 +35,6 @@
         @inlinable
         public var source: Kernel.Event.Source {
             _read { yield _source }
-            _modify { yield &_source }
         }
     }
 

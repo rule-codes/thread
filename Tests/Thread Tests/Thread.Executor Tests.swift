@@ -351,6 +351,32 @@ extension Thread.Executor.Test.Unit {
 
 extension Thread.Executor.Test.Unit {
 
+    @Test
+    func `checkIsolated off the executor's thread traps`() async {
+        await Thread.Executor.Test.Turn.exit.take()
+        defer { Thread.Executor.Test.Turn.exit.give() }
+
+        let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+            Thread.Executor().checkIsolated()
+        }
+        if _isDebugAssertConfiguration() {
+            let message = result.map { Swift.String(decoding: $0.standardErrorContent, as: UTF8.self) } ?? ""
+            #expect(message.contains("Thread.Executor: expected current thread"))
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `an executor that runs its jobs as a task executor keeps a task on its thread across a suspension`() async {
+        let executor = Thread.Executor(mode: .task)
+        let isolated = await Task(executorPreference: executor) { () -> [Bool?] in
+            let before = executor.isIsolatingCurrentContext()
+            await Task.yield()
+            return [before, executor.isIsolatingCurrentContext()]
+        }.value
+        #expect(isolated == [true, true])
+        executor.shutdown()
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func `isolation holds on the executor's thread only, and is unknown after shutdown`() async {
         let executor = Thread.Executor()

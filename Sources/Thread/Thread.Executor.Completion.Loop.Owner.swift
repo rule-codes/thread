@@ -74,12 +74,15 @@ extension Thread.Executor.Completion.Loop.Owner {
 
     private func wait(into events: inout [Kernel.Completion.Event]) throws(Kernel.Completion.Error) {
         let deadline = loop.inbox.park() && loop.timed.park() ? ready.schedules.wake : nil
+        func collect(_ event: Kernel.Completion.Event) {
+            events.append(event)
+        }
         try loop.source.withLock { source throws(Kernel.Completion.Error) in
             if let deadline {
-                _ = try source.kernel.wait(until: deadline) { events.append($0) }
+                _ = try source.kernel.wait(until: deadline, collect)
             } else {
                 _ = try source.kernel.flush()
-                source.kernel.drain { events.append($0) }
+                source.kernel.drain(collect)
             }
         }
     }

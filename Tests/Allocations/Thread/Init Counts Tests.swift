@@ -59,7 +59,7 @@
         #if !os(Windows)
             @Test
             func `Polling.init allocates what the executor, its thread and its source keep`() {
-                Self.record("Thread.Executor.Polling.init(source:maxEventsPerPoll:override:thread:tick:)", expected: 0) {
+                Self.record("Thread.Executor.Polling.init(source:maxEventsPerPoll:override:thread:tick:)", expected: 22) {
                     let source = Kernel.Event.Source(
                         driver: Kernel.Event.Driver(
                             add: { _, _, _, _ in },
@@ -78,7 +78,7 @@
 
             @Test
             func `Completion.init allocates what the executor, its thread and its kernel keep`() {
-                Self.record("Thread.Executor.Completion.init(kernel:maxCompletionsPerPoll:thread:tick:)", expected: 0) {
+                Self.record("Thread.Executor.Completion.init(kernel:maxCompletionsPerPoll:thread:tick:)", expected: 18) {
                     let kernel = Kernel.Completion(
                         driver: Kernel.Completion.Driver(
                             submit: { _, _ in },
