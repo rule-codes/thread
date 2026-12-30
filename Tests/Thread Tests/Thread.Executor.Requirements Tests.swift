@@ -213,7 +213,8 @@ extension `Thread.Executor.Requirements Tests` {
                     }
                 }
                 let until = try Thread.Executor.Test.spawn { try main.runUntil { ran.withLock { $0 } } }
-                precondition(await first.value == true, "runUntil did not run the job its condition waits for")
+                let isOnMain = await first.value
+                precondition(isOnMain == true, "runUntil did not run the job its condition waits for")
                 try until.join()
                 let running = try Thread.Executor.Test.spawn { try main.run() }
                 let elapsed = await `Thread.Executor.Requirements Tests`.runsAt(on: main) { job, instant in
