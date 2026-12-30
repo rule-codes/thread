@@ -9,7 +9,7 @@ struct `Thread.Executor.Hops Tests` {
     private static func areSingle(
         _ hops: borrowing Executor::Executor.Hop.Count,
         shutdown: () -> Void,
-        _ enqueues: @Sendable (UnownedJob) -> Void...
+        enqueues: @Sendable (UnownedJob) -> Void...
     ) async -> [Bool] {
         var single: [Bool] = []
         var tasks: [Task<Void, Never>] = []
@@ -29,7 +29,7 @@ struct `Thread.Executor.Hops Tests` {
         let single = await Self.areSingle(
             cooperative.hops,
             shutdown: { cooperative.shutdown() },
-            { cooperative.enqueue(ExecutorJob($0)) },
+            enqueues: { cooperative.enqueue(ExecutorJob($0)) },
             { cooperative.enqueue(ExecutorJob($0), after: .seconds(3600), clock: ContinuousClock()) },
             { cooperative.enqueue(ExecutorJob($0), at: .now.advanced(by: .seconds(3600)), clock: ContinuousClock()) }
         )
@@ -42,7 +42,7 @@ struct `Thread.Executor.Hops Tests` {
         let single = await Self.areSingle(
             completion.hops,
             shutdown: { completion.shutdown() },
-            { completion.enqueue(ExecutorJob($0)) },
+            enqueues: { completion.enqueue(ExecutorJob($0)) },
             { completion.enqueue(ExecutorJob($0), after: .seconds(3600), clock: ContinuousClock()) },
             { completion.enqueue(ExecutorJob($0), at: .now.advanced(by: .seconds(3600)), clock: ContinuousClock()) }
         )
@@ -56,7 +56,7 @@ struct `Thread.Executor.Hops Tests` {
             let single = await Self.areSingle(
                 polling.hops,
                 shutdown: { polling.shutdown() },
-                { polling.enqueue(ExecutorJob($0)) },
+                enqueues: { polling.enqueue(ExecutorJob($0)) },
                 { polling.enqueue(ExecutorJob($0), after: .seconds(3600), clock: ContinuousClock()) },
                 { polling.enqueue(ExecutorJob($0), at: .now.advanced(by: .seconds(3600)), clock: ContinuousClock()) }
             )
@@ -75,7 +75,7 @@ struct `Thread.Executor.Hops Tests` {
                 let single = await `Thread.Executor.Hops Tests`.areSingle(
                     main.hops,
                     shutdown: { main.shutdown() },
-                    { main.enqueue(ExecutorJob($0)) },
+                    enqueues: { main.enqueue(ExecutorJob($0)) },
                     { main.enqueue(ExecutorJob($0), after: .seconds(3600), clock: ContinuousClock()) },
                     { main.enqueue(ExecutorJob($0), at: .now.advanced(by: .seconds(3600)), clock: ContinuousClock()) }
                 )

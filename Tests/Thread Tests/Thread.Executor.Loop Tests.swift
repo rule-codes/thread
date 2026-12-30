@@ -53,12 +53,12 @@ struct `Thread.Executor.Loop Tests` {
         func `Polling takes a timed job among the jobs without a time once it takes no more timed ones`() async throws {
             let loop = Thread.Executor.Polling.Loop(source: Thread.Executor.Polling.Test.syntheticSource(), followsOverride: false)
             let isClosed = loop.timed.close()
-        #expect(isClosed)
+            #expect(isClosed)
             let task = Self.runs(from: loop.inbox) { job in
                 loop.schedule(job, at: .init(after: .seconds(3600), clock: ContinuousClock()), tolerance: .zero)
             }
             let value = try await #require(task).value
-        #expect(value == 42)
+            #expect(value == 42)
         }
 
         @Test
