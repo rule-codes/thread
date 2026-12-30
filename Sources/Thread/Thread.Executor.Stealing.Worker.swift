@@ -17,15 +17,14 @@ extension Thread.Executor.Stealing {
 
         // SAFETY: a lock, because the worker's thread takes its deques once, when it starts, and has no actor to await them from.
         private let deques: Mutex<Deques?>
-        // SAFETY: a lock, because shutdown() and deinit are synchronous; whichever comes first takes the handle out.
-        private let handle: Mutex<Kernel.Thread.Handle?>
+        let handle: Thread.Executor.Handle
 
         init(id: Index<Kernel.Thread>) {
             self.id = id
             let deques = Self.empty()
             self.thieves = Bands { band in deques.read(band) { $0.thief } }
             self.deques = Mutex(deques)
-            self.handle = Mutex(nil)
+            self.handle = Thread.Executor.Handle()
             self.exited = Atomic(false)
         }
     }
@@ -44,30 +43,13 @@ extension Thread.Executor.Stealing.Worker {
         executor: UnownedTaskExecutor,
         thread: Kernel.Thread.Spawn.Options
     ) {
-        var started: Kernel.Thread.Handle? = Kernel.Thread.trap(thread, crew) { crew in
-            if let deques = self.deques.withLock({ $0.take() }) {
-                unsafe Owner(worker: self, crew: crew, executor: executor, deques: deques).run()
+        handle.keep(
+            Kernel.Thread.trap(thread, crew) { crew in
+                if let deques = self.deques.withLock({ $0.take() }) {
+                    unsafe Owner(worker: self, crew: crew, executor: executor, deques: deques).run()
+                }
             }
-        }
-        handle.withLock { $0 = started.take() }
-    }
-
-    func join() {
-        do throws(Kernel.Thread.Error) {
-            try handle.withLock({ $0.take() })?.join()
-        } catch {
-        }
-    }
-
-    func detach() {
-        #if os(Windows)
-            handle.withLock({ $0.take() })?.detach()
-        #else
-            do throws(Kernel.Thread.Error) {
-                try handle.withLock({ $0.take() })?.detach()
-            } catch {
-            }
-        #endif
+        )
     }
 }
 

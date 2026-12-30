@@ -32,7 +32,7 @@
                 }
 
                 public init(
-                    source: consuming Kernel.Event.Source,
+                    source: consuming sending Kernel.Event.Source,
                     maxEventsPerPoll: Kernel.Event.Count = 256
                 ) {
                     let state = State()
@@ -162,8 +162,11 @@
                 guard state.phase == .running else { throw .left(.shutdown) }
 
                 let id: Kernel.Event.ID
+                var descriptor = descriptor
                 do throws(Kernel.Event.Driver.Error) {
-                    id = try polling.loop.waitSource.source.register(descriptor: consume descriptor, interest: interest)
+                    id = try polling.loop.source.withLock { source throws(Kernel.Event.Driver.Error) in
+                        try source.source.register(descriptor: exchange(&descriptor, with: .invalid), interest: interest)
+                    }
                 } catch {
                     throw .right(Kernel.Event.Error(error))
                 }
@@ -181,7 +184,9 @@
 
                 let id: Kernel.Event.ID
                 do throws(Kernel.Event.Driver.Error) {
-                    id = try polling.loop.waitSource.source.register(lent: fd, interest: interest)
+                    id = try polling.loop.source.withLock { source throws(Kernel.Event.Driver.Error) in
+                        try source.source.register(lent: fd, interest: interest)
+                    }
                 } catch {
                     throw .right(Kernel.Event.Error(error))
                 }
@@ -194,7 +199,9 @@
                 id: Kernel.Event.ID,
                 interest: Kernel.Event.Interest
             ) throws(Kernel.Event.Driver.Error) {
-                try polling.loop.waitSource.source.arm(id: id, interest: interest)
+                try polling.loop.source.withLock { source throws(Kernel.Event.Driver.Error) in
+                    try source.source.arm(id: id, interest: interest)
+                }
             }
 
             private func remove(
@@ -256,7 +263,9 @@
             func deregister(_ registrationID: Kernel.Event.ID) {
                 guard state.remove(pending: registrationID) else { return }
                 do throws(Kernel.Event.Driver.Error) {
-                    try polling.loop.waitSource.source.deregister(id: registrationID)
+                    try polling.loop.source.withLock { source throws(Kernel.Event.Driver.Error) in
+                        try source.source.deregister(id: registrationID)
+                    }
                 } catch {
 
                 }
@@ -265,7 +274,9 @@
             func deregister(_ registrationID: Kernel.Event.ID, lent fd: borrowing Kernel.Descriptor) {
                 guard state.remove(pending: registrationID) else { return }
                 do throws(Kernel.Event.Driver.Error) {
-                    try polling.loop.waitSource.source.deregister(id: registrationID, lent: fd)
+                    try polling.loop.source.withLock { source throws(Kernel.Event.Driver.Error) in
+                        try source.source.deregister(id: registrationID, lent: fd)
+                    }
                 } catch {
 
                 }
@@ -280,7 +291,9 @@
                 guard state.phase == .running else { throw .left(.shutdown) }
                 let id: Kernel.Event.ID
                 do throws(Kernel.Event.Driver.Error) {
-                    id = try polling.loop.waitSource.source.register(lent: fd, interest: [.read, .write])
+                    id = try polling.loop.source.withLock { source throws(Kernel.Event.Driver.Error) in
+                        try source.source.register(lent: fd, interest: [.read, .write])
+                    }
                 } catch {
                     throw .right(Kernel.Event.Error(error))
                 }
@@ -336,7 +349,9 @@
             private func end(_ id: Kernel.Event.ID, lent fd: borrowing Kernel.Descriptor) {
                 guard state.remove(id) else { return }
                 do throws(Kernel.Event.Driver.Error) {
-                    try polling.loop.waitSource.source.deregister(id: id, lent: fd)
+                    try polling.loop.source.withLock { source throws(Kernel.Event.Driver.Error) in
+                        try source.source.deregister(id: id, lent: fd)
+                    }
                 } catch {
 
                 }
@@ -415,7 +430,9 @@
                 if interest.contains(.write) { Self.survives }
                 let id: Kernel.Event.ID
                 do throws(Kernel.Event.Driver.Error) {
-                    id = try polling.loop.waitSource.source.register(lent: descriptor, interest: interest)
+                    id = try polling.loop.source.withLock { source throws(Kernel.Event.Driver.Error) in
+                        try source.source.register(lent: descriptor, interest: interest)
+                    }
                 } catch {
                     throw .right(Kernel.Event.Error(error))
                 }

@@ -104,9 +104,12 @@ extension `Thread.Executor.Timed Tests` {
         #expect(ran.withLock { $0 } == 4)
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func `a timed job that a pool runs as it shuts down may schedule another, which runs too`() async {
-        let pool = Thread.Executor.Stealing(.init(count: 1))
+    private static func reschedules<Target: TaskExecutor>(
+        on target: Target,
+        timed: (Target) -> Int,
+        schedule: @escaping @Sendable (Target, UnownedJob) -> Void,
+        shutdown: (Target) -> Void
+    ) async -> Bool {
         let scheduled = Kernel.Thread.Test.Box(0)
         let hand = Thread.Executor.Test.Hand { job in
             let earlier = scheduled.withLock {
@@ -114,16 +117,53 @@ extension `Thread.Executor.Timed Tests` {
                 return $0
             }
             if earlier < 2 {
-                pool.enqueue(ExecutorJob(job), after: .seconds(3600), clock: ContinuousClock())
+                schedule(target, job)
             } else {
-                pool.enqueue(job)
+                target.enqueue(job)
             }
         }
         let task = Task(executorPreference: hand) { 42 }
-        pool.shutdown()
-        #expect(await task.value == 42)
-        #expect(scheduled.withLock { $0 } >= 2)
-        #expect(pool.timed.jobs == 2)
+        shutdown(target)
+        let answer = await task.value
+        return answer == 42 && scheduled.withLock { $0 } >= 2 && timed(target) == 2
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a timed job that an executor runs as it shuts down may schedule another, which runs too`() async {
+        #expect(
+            await Self.reschedules(
+                on: Thread.Executor.Stealing(.init(count: 1)),
+                timed: \.timed.jobs,
+                schedule: { $0.enqueue(ExecutorJob($1), after: .seconds(3600), clock: ContinuousClock()) },
+                shutdown: { $0.shutdown() }
+            )
+        )
+        #expect(
+            await Self.reschedules(
+                on: Thread.Executor(),
+                timed: \.timed.jobs,
+                schedule: { $0.enqueue(ExecutorJob($1), after: .seconds(3600), clock: ContinuousClock()) },
+                shutdown: { $0.shutdown() }
+            )
+        )
+        #expect(
+            await Self.reschedules(
+                on: Thread.Executor.Completion(kernel: Thread.Executor.Completion.Test.syntheticKernel()) { _ in .continue },
+                timed: \.timed.jobs,
+                schedule: { $0.enqueue(ExecutorJob($1), after: .seconds(3600), clock: ContinuousClock()) },
+                shutdown: { $0.shutdown() }
+            )
+        )
+        #if !os(Windows)
+            #expect(
+                await Self.reschedules(
+                    on: Thread.Executor.Polling(source: Thread.Executor.Polling.Test.syntheticSource()) { _ in .continue },
+                    timed: \.timed.jobs,
+                    schedule: { $0.enqueue(ExecutorJob($1), after: .seconds(3600), clock: ContinuousClock()) },
+                    shutdown: { $0.shutdown() }
+                )
+            )
+        #endif
     }
 
     @Test(.timeLimit(.minutes(1)))

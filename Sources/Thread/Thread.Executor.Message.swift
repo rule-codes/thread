@@ -6,15 +6,12 @@
 
     extension Thread.Executor {
 
-        // SAFETY: handle is written in init before the executor is shared, then taken only while the lock is held, or in deinit, when no other reference is left.
-        public final class Message: SerialExecutor, @unchecked Sendable {
+        public final class Message: SerialExecutor {
             public let hops = Executor::Executor.Hop.Count()
 
             private let donated: Donated
             private let owns: Bool
-            // SAFETY: a lock, not an actor: shutdown() is synchronous and may be called from any thread; it guards only the one take of handle.
-            private let lock: Thread.Executor.Wait.Condvar
-            private var handle: Kernel.Thread.Handle?
+            private let handle: Thread.Executor.Handle
 
             private init(
                 owns: Bool,
@@ -23,8 +20,7 @@
             ) {
                 self.donated = .init(name: "Thread.Executor.Message", message: .init(takes: takes, idle: idle))
                 self.owns = owns
-                self.lock = .init()
-                self.handle = nil
+                self.handle = Thread.Executor.Handle()
             }
 
             public convenience init(
@@ -41,20 +37,17 @@
             ) {
                 self.init(owns: true, takes: takes, idle: idle)
                 let executor = unsafe asUnownedSerialExecutor()
-                self.handle = unsafe Kernel.Thread.trap(
-                    thread.named("executor"),
-                    Ownership.Retained<Thread.Executor.Donated>(donated)
-                ) { retained in
-                    let donated = retained.consume()
-                    unsafe donated.run(until: { false }, as: executor)
-                    unsafe donated.shutdown(as: executor)
-                }
+                handle.keep(
+                    Kernel.Thread.trap(thread.named("executor"), donated) { donated in
+                        unsafe donated.run(until: { false }, as: executor)
+                        unsafe donated.shutdown(as: executor)
+                    }
+                )
             }
 
             deinit {
-                guard let handle = handle.take() else { return }
-                donated.finish()
                 handle.detach()
+                if owns { donated.finish() }
             }
         }
     }
@@ -121,19 +114,8 @@
 
         public func shutdown() {
             guard owns else { return unsafe donated.shutdown(as: asUnownedSerialExecutor()) }
-            var taken: Kernel.Thread.Handle? = nil
-            lock.withLock { taken = handle.take() }
-            guard let handle = taken else { return }
             donated.finish()
-            if handle.isCurrent {
-                handle.detach()
-            } else {
-                do throws(Kernel.Thread.Error) {
-                    try handle.join()
-                } catch {
-                    preconditionFailure("Thread.Executor.Message: the join of its thread failed: \(error)")
-                }
-            }
+            handle.join()
         }
 
         public func isIsolatingCurrentContext() -> Bool? {

@@ -5,8 +5,7 @@
 
     extension Thread.Executor {
 
-        // SAFETY: every stored property is let; core guards its state with a lock, and the timer's calls are thread-safe.
-        public final class System: TaskExecutor, @unchecked Sendable {
+        public final class System: TaskExecutor {
             public let hops = Executor::Executor.Hop.Count()
 
             private let core: Core

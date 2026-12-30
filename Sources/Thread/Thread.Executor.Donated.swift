@@ -119,7 +119,7 @@ extension Thread.Executor.Donated {
             #endif
             if stopped.load(ordering: .sequentiallyConsistent) || condition() { return }
             if let job = next() {
-                unsafe job.runSynchronously(on: executor)
+                unsafe Thread.Executor.runJob(job, onSerial: executor, followsOverride: false)
                 continue
             }
             #if os(Windows)
@@ -136,7 +136,7 @@ extension Thread.Executor.Donated {
 
         while !closed.load(ordering: .sequentiallyConsistent) {
             if let job = next() {
-                unsafe job.runSynchronously(on: executor)
+                unsafe Thread.Executor.runJob(job, onSerial: executor, followsOverride: false)
                 continue
             }
             if flush() { continue }

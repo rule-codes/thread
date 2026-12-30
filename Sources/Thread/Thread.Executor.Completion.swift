@@ -1,4 +1,5 @@
 public import Kernel_Completion
+import Synchronization
 
 #if os(Windows)
     import Kernel_Thread
@@ -8,50 +9,31 @@ public import Kernel_Completion
 
 extension Thread.Executor {
 
-    @safe
-    // SAFETY: loop is let and its inbox is lock-free; threadHandle is written in init before the executor is shared, then taken only while handleLock is held, or in deinit, when no other reference is left.
-    public final class Completion: SerialExecutor, TaskExecutor, @unchecked Sendable {
+    public final class Completion: SerialExecutor, TaskExecutor {
         public let hops = Executor::Executor.Hop.Count()
 
-        @usableFromInline
-        let loop: Loop
-        private var threadHandle: Kernel.Thread.Handle?
-        // SAFETY: guards only threadHandle, which shutdown takes from any thread; no enqueue takes it.
-        private let handleLock: Kernel.Thread.Mutex
+        package let loop: Loop
+        private let handle: Thread.Executor.Handle
 
         public init(
-            kernel: consuming Kernel.Completion,
+            kernel: consuming sending Kernel.Completion,
             maxCompletionsPerPoll: Cardinal = 256,
             thread: Kernel.Thread.Spawn.Options = .init(),
             tick: sending @escaping (((Span<Kernel.Completion.Event>) -> Void) throws(Kernel.Completion.Error) -> Void) -> Outcome
         ) {
-            let loop = Loop(
-                kernel: consume kernel,
-                maxCompletionsPerPoll: Int(clamping: maxCompletionsPerPoll),
+            self.loop = Loop(kernel: consume kernel)
+            self.handle = Thread.Executor.Handle()
+            let owner = Loop.Owner(
+                loop: loop,
+                executor: self,
+                maxCompletionsPerPoll: maxCompletionsPerPoll,
                 tick: tick
             )
-            self.loop = loop
-            self.threadHandle = nil
-            self.handleLock = .init()
-            loop.executor = self
-            self.threadHandle = unsafe Kernel.Thread.trap(
-                thread.named("completion"),
-                Ownership.Retained<Thread.Executor.Completion.Loop>(loop)
-            ) { retained in
-                retained.consume().run()
-            }
+            handle.keep(Kernel.Thread.trap(thread.named("completion"), owner) { owner in owner.run() })
         }
 
         deinit {
-            guard let thread = threadHandle.take() else { return }
-            #if os(Windows)
-                thread.detach()
-            #else
-                do throws(Kernel.Thread.Error) {
-                    try thread.detach()
-                } catch {
-                }
-            #endif
+            handle.detach()
             loop.end()
         }
     }
@@ -134,11 +116,11 @@ extension Thread.Executor.Completion {
 
 extension Thread.Executor.Completion {
 
-    // swift-format-ignore: NeverForceUnwrap
-    @inlinable
-    public var kernel: Kernel.Completion {
-        _read { yield loop.kernel! }
-        _modify { yield &loop.kernel! }
+    public func kernel<Value, Failure: Swift.Error>(
+        _ body: (borrowing Kernel.Completion) throws(Failure) -> sending Value
+    ) throws(Failure) -> sending Value? {
+        guard isIsolatingCurrentContext() == true else { return nil }
+        return try loop.source.withLock { source throws(Failure) in try body(source.kernel) }
     }
 }
 
@@ -154,25 +136,6 @@ extension Thread.Executor.Completion {
 
     public func shutdown() {
         loop.end()
-        var taken: Kernel.Thread.Handle? = nil
-        handleLock.withLock { taken = threadHandle.take() }
-        if let handle = taken {
-            if handle.isCurrent {
-                #if os(Windows)
-                    handle.detach()
-                #else
-                    do throws(Kernel.Thread.Error) {
-                        try handle.detach()
-                    } catch {
-                    }
-                #endif
-            } else {
-
-                do throws(Kernel.Thread.Error) {
-                    try handle.join()
-                } catch {
-                }
-            }
-        }
+        handle.join()
     }
 }

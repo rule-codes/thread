@@ -41,34 +41,38 @@
 
         func submit(
             _ submission: Kernel.Completion.Submission,
-            to kernel: borrowing Kernel.Completion
+            to source: borrowing Mutex<Thread.Executor.Completion.Source>
         ) throws(Kernel.Completion.Error) {
-            do throws(Kernel.Completion.Error) {
-                try kernel.submit(submission)
-            } catch .submissionQueueFull {
-                _ = try kernel.flush()
-                try kernel.submit(submission)
+            try source.withLock { source throws(Kernel.Completion.Error) in
+                do throws(Kernel.Completion.Error) {
+                    try source.kernel.submit(submission)
+                } catch .submissionQueueFull {
+                    _ = try source.kernel.flush()
+                    try source.kernel.submit(submission)
+                }
             }
             record()
         }
 
         func submit(
             _ submission: Kernel.Completion.Submission,
-            to kernel: borrowing Kernel.Completion,
+            to source: borrowing Mutex<Thread.Executor.Completion.Source>,
             target: borrowing Kernel.Descriptor
         ) throws(Kernel.Completion.Error) {
-            do throws(Kernel.Completion.Error) {
-                try kernel.submit(submission, target: target)
-            } catch .submissionQueueFull {
-                _ = try kernel.flush()
-                try kernel.submit(submission, target: target)
+            try source.withLock { source throws(Kernel.Completion.Error) in
+                do throws(Kernel.Completion.Error) {
+                    try source.kernel.submit(submission, target: target)
+                } catch .submissionQueueFull {
+                    _ = try source.kernel.flush()
+                    try source.kernel.submit(submission, target: target)
+                }
             }
             record()
         }
 
         func submit(
             _ entry: consuming Kernel.Completion.Entry,
-            to kernel: borrowing Kernel.Completion
+            to source: borrowing Mutex<Thread.Executor.Completion.Source>
         ) throws(Kernel.Completion.Error) {
             let id = entry.id
             let submission = entry.submission
@@ -77,14 +81,14 @@
 
             if let descriptor = entry.descriptor.take() {
                 do throws(Kernel.Completion.Error) {
-                    try submit(submission, to: kernel, target: descriptor)
+                    try submit(submission, to: source, target: descriptor)
                 } catch let e {
                     submitError = e
                 }
                 entry.descriptor = consume descriptor
             } else {
                 do throws(Kernel.Completion.Error) {
-                    try submit(submission, to: kernel)
+                    try submit(submission, to: source)
                 } catch let e {
                     submitError = e
                 }
@@ -111,7 +115,7 @@
             guard let completion = table.withLock({ $0.completion }) else { return }
             let submission = Kernel.Completion.Submission(opcode: .cancel(target: target), token: token())
             do throws(Kernel.Completion.Error) {
-                try submit(submission, to: completion.kernel)
+                try submit(submission, to: completion.loop.source)
             } catch {
             }
         }

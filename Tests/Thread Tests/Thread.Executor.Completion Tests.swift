@@ -219,10 +219,6 @@ extension `Thread.Executor.Completion Tests` {
                 capabilities: .init()
             )
         }
-
-        fileprivate static func touch(_ kernel: inout Kernel.Completion) -> Kernel.Completion.Event.Count {
-            kernel.overflowCount
-        }
     }
 #endif
 
@@ -257,18 +253,29 @@ extension `Thread.Executor.Completion Tests` {
 
     #if !os(Windows)
         @Test(.timeLimit(.minutes(1)))
-        func `a job on the executor reads and modifies its kernel`() async {
+        func `a job on the executor reaches its kernel, and no other code does`() async {
             let executor = Thread.Executor.Completion(
                 kernel: Thread.Executor.Completion.Test.syntheticKernel()
             ) { _ in .continue }
-            let counts = await Task(executorPreference: executor) {
-                (executor.kernel.overflowCount, Thread.Executor.Completion.Test.touch(&executor.kernel))
+            let inside = await Task(executorPreference: executor) {
+                executor.kernel { $0.overflowCount }
             }.value
-            #expect(counts.0 == .zero)
-            #expect(counts.1 == .zero)
+            #expect(inside == .zero)
+            #expect(executor.kernel { $0.overflowCount } == nil)
             executor.shutdown()
+            #expect(executor.kernel { $0.overflowCount } == nil)
         }
     #endif
+
+    @Test(.timeLimit(.minutes(1)))
+    func `an executor that may take any number of completions a poll runs its jobs`() async {
+        let executor = Thread.Executor.Completion(
+            kernel: Thread.Executor.Completion.Test.syntheticKernel(),
+            maxCompletionsPerPoll: .max
+        ) { _ in .continue }
+        #expect(await Task(executorPreference: executor) { 42 }.value == 42)
+        executor.shutdown()
+    }
 
     @Test
     func `a job enqueued after shutdown traps and names the executor`() async {

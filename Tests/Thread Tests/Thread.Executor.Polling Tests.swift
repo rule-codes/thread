@@ -181,10 +181,6 @@ import Testing
                 wakeup: Kernel.Wakeup.Channel(signal: { wakes.update { $0 += 1 } })
             )
         }
-
-        fileprivate static func touch(_ source: inout Kernel.Event.Source) -> Kernel.Wakeup.Channel {
-            source.wakeup
-        }
     }
 
     extension `Thread.Executor.Polling Tests` {
@@ -217,14 +213,30 @@ import Testing
         }
 
         @Test(.timeLimit(.minutes(1)))
-        func `a job on the executor reads and modifies its source`() async {
+        func `a job on the executor reaches its source, and no other code does`() async {
             let executor = Thread.Executor.Polling(
                 source: Thread.Executor.Polling.Test.syntheticSource()
             ) { _ in .continue }
-            await Task(executorPreference: executor) {
-                _ = executor.source.wakeup
-                _ = Thread.Executor.Polling.Test.touch(&executor.source)
-            }.value
+            let count = { @Sendable in
+                executor.source { source in
+                    source.wakeup.wake()
+                    return 1
+                }
+            }
+            let inside = await Task(executorPreference: executor) { count() }.value
+            #expect(inside == 1)
+            #expect(count() == nil)
+            executor.shutdown()
+            #expect(count() == nil)
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `an executor that may take any number of events a poll runs its jobs`() async {
+            let executor = Thread.Executor.Polling(
+                source: Thread.Executor.Polling.Test.syntheticSource(),
+                maxEventsPerPoll: .max
+            ) { _ in .continue }
+            #expect(await Task(executorPreference: executor) { 42 }.value == 42)
             executor.shutdown()
         }
 

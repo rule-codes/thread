@@ -34,7 +34,7 @@
             }
 
             public init(
-                kernel: consuming Kernel.Completion,
+                kernel: consuming sending Kernel.Completion,
                 maxCompletionsPerPoll: Kernel.Completion.Event.Count = 256
             ) {
                 let state = State()
@@ -118,7 +118,7 @@
             var submitError: Kernel.Completion.Error? = nil
             // TRACKING: rule-codes/toolchain-issues#15
             let state = self.state
-            let loop = completion
+            let completion = completion
 
             let event: Kernel.Completion.Event? = await withTaskCancellationHandler {
                 await unsafe withUnsafeContinuation {
@@ -129,7 +129,7 @@
                         continuation: continuation
                     )
                     do throws(Kernel.Completion.Error) {
-                        try state.submit(consume entry, to: loop.kernel)
+                        try state.submit(consume entry, to: completion.loop.source)
                     } catch {
                         submitError = error
                     }
@@ -180,15 +180,15 @@
         extension Kernel.Completion.Actor {
 
             public func attach(_ file: borrowing Kernel.Descriptor) throws(Kernel.Completion.Error) {
-                try completion.kernel.attach(file)
+                try completion.loop.source.withLock { source throws(Kernel.Completion.Error) in try source.kernel.attach(file) }
             }
 
             public func attach(_ socket: borrowing Kernel.Socket.Descriptor) throws(Kernel.Completion.Error) {
-                try completion.kernel.attach(socket)
+                try completion.loop.source.withLock { source throws(Kernel.Completion.Error) in try source.kernel.attach(socket) }
             }
 
             public func accepted(_ token: Kernel.Completion.Token) -> Kernel.Socket.Descriptor? {
-                completion.kernel.accepted(token)
+                completion.loop.source.withLock { $0.kernel.accepted(token) }
             }
 
             public func submit<R>(
@@ -209,7 +209,7 @@
                 guard !isShutdown else { throw .shutdown }
                 let submission = Kernel.Completion.Submission(opcode: opcode, token: state.token())
                 do throws(Kernel.Completion.Error) {
-                    try state.submit(submission, to: completion.kernel, target: descriptor)
+                    try state.submit(submission, to: completion.loop.source, target: descriptor)
                 } catch {
                     throw .kernel(error)
                 }
@@ -224,7 +224,9 @@
                 guard !isShutdown else { throw .shutdown }
                 let submission = Kernel.Completion.Submission(opcode: opcode, token: state.token())
                 do throws(Kernel.Completion.Error) {
-                    try completion.kernel.submit(submission, target: socket)
+                    try completion.loop.source.withLock { source throws(Kernel.Completion.Error) in
+                        try source.kernel.submit(submission, target: socket)
+                    }
                 } catch {
                     throw .kernel(error)
                 }
@@ -267,7 +269,7 @@
                     flags: flags
                 )
                 do throws(Kernel.Completion.Error) {
-                    try state.submit(submission, to: completion.kernel, target: descriptor)
+                    try state.submit(submission, to: completion.loop.source, target: descriptor)
                 } catch {
                     throw .kernel(error)
                 }
@@ -294,7 +296,7 @@
                     flags: flags.union(.multishot)
                 )
                 do throws(Kernel.Completion.Error) {
-                    try state.submit(submission, to: completion.kernel, target: descriptor)
+                    try state.submit(submission, to: completion.loop.source, target: descriptor)
                 } catch {
                     throw .kernel(error)
                 }
@@ -328,7 +330,7 @@
 
             private func reap() -> Bool {
                 var events: [Kernel.Completion.Event] = []
-                _ = completion.kernel.drain { events.append($0) }
+                completion.loop.source.withLock { source in _ = source.kernel.drain { events.append($0) } }
                 state.receive()
                 guard !events.isEmpty else { return false }
                 state.dispatch(events.span)
@@ -389,7 +391,9 @@
                 count: Memory.Pool.Count,
                 size: Memory.Address.Count
             ) throws(Kernel.Completion.Error) {
-                let supply = try completion.kernel.provide(group: group, count: count, size: size)
+                let supply = try completion.loop.source.withLock { source throws(Kernel.Completion.Error) in
+                    try source.kernel.provide(group: group, count: count, size: size)
+                }
                 self.group = group
                 state.home.hold(supply)
             }
@@ -399,7 +403,9 @@
                 size: Memory.Address.Count
             ) throws(Kernel.Completion.Error) {
                 guard !state.home.isRegistered else { throw .platform(.EBUSY) }
-                let slots = try completion.kernel.register(slots: count, size: size)
+                let slots = try completion.loop.source.withLock { source throws(Kernel.Completion.Error) in
+                    try source.kernel.register(slots: count, size: size)
+                }
                 state.home.hold(slots)
             }
         }
@@ -572,7 +578,7 @@
                 )
                 state.table.withLock { _ = $0.notices.insert(key: id, value: .expected) }
                 do throws(Kernel.Completion.Error) {
-                    try state.submit(submission, to: completion.kernel, target: descriptor)
+                    try state.submit(submission, to: completion.loop.source, target: descriptor)
                 } catch {
                     state.table.withLock { _ = $0.notices.remove(forKey: id) }
                     throw .kernel(error)

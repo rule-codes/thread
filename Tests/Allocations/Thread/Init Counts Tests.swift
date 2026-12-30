@@ -1,5 +1,7 @@
 #if (os(macOS) || os(Linux)) && !DEBUG
     import Benchmark
+    import Kernel_Completion
+    import Kernel_Event
     import Testing
     import Thread
 
@@ -60,5 +62,46 @@
                 Benchmark.consume(Thread.Pool(options))
             }
         }
+
+        #if !os(Windows)
+            @Test
+            func `Polling.init allocates what the executor, its thread and its source keep`() {
+                Self.record("Thread.Executor.Polling.init(source:maxEventsPerPoll:override:thread:tick:)", expected: 0) {
+                    let source = Kernel.Event.Source(
+                        driver: Kernel.Event.Driver(
+                            add: { _, _, _, _ in },
+                            modify: { _, _, _, _, _ in },
+                            remove: { _, _, _ in },
+                            arm: { _, _, _ in },
+                            poll: { _, _ in 0 },
+                            close: {}
+                        ),
+                        wakeup: Kernel.Wakeup.Channel(signal: {})
+                    )
+                    let executor = Thread.Executor.Polling(source: source) { _ in .continue }
+                    executor.shutdown()
+                }
+            }
+
+            @Test
+            func `Completion.init allocates what the executor, its thread and its kernel keep`() {
+                Self.record("Thread.Executor.Completion.init(kernel:maxCompletionsPerPoll:thread:tick:)", expected: 0) {
+                    let kernel = Kernel.Completion(
+                        driver: Kernel.Completion.Driver(
+                            submit: { _, _ in },
+                            flush: { .zero },
+                            drain: { _ in .zero },
+                            wait: { _, _ in .wakeup },
+                            close: {}
+                        ),
+                        wakeup: Kernel.Wakeup.Channel(signal: {}),
+                        notification: nil,
+                        capabilities: .init()
+                    )
+                    let executor = Thread.Executor.Completion(kernel: kernel) { _ in .continue }
+                    executor.shutdown()
+                }
+            }
+        #endif
     }
 #endif

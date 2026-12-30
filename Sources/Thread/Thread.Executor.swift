@@ -3,41 +3,28 @@ import Synchronization
 
 extension Thread {
 
-    // SAFETY: loop is let and its inbox is lock-free; threadHandle is written in init before the executor is shared, then taken only while the lock of loop.inbox.wait is held, or in deinit, when no other reference is left.
-    public final class Executor: SerialExecutor, TaskExecutor, @unchecked Sendable {
+    public final class Executor: SerialExecutor, TaskExecutor {
         public let hops = Executor::Executor.Hop.Count()
 
         let loop: Loop
-        private var threadHandle: Kernel.Thread.Handle?
+        private let handle: Handle
 
         public init(
             mode: Mode = .serial,
             override: Override = .ignored,
             thread: Kernel.Thread.Spawn.Options = .init()
         ) {
-            let loop = Loop(mode: mode, followsOverride: override == .tracked)
-            self.loop = loop
-            self.threadHandle = nil
-            loop.executor = self
-            self.threadHandle = unsafe Kernel.Thread.trap(
-                thread.named("executor"),
-                Ownership.Retained<Thread.Executor.Loop>(loop)
-            ) { retained in
-                retained.consume().run()
-            }
+            self.loop = Loop(mode: mode, followsOverride: override == .tracked)
+            self.handle = Handle()
+            handle.keep(
+                Kernel.Thread.trap(thread.named("executor"), Loop.Owner(loop: loop, executor: self)) { owner in
+                    owner.run()
+                }
+            )
         }
 
         deinit {
-            guard let handle = threadHandle.take() else { return }
-
-            #if os(Windows)
-                handle.detach()
-            #else
-                do throws(Kernel.Thread.Error) {
-                    try handle.detach()
-                } catch {
-                }
-            #endif
+            handle.detach()
             loop.end()
         }
     }
@@ -56,6 +43,10 @@ extension Thread.Executor {
 
     public func asUnownedSerialExecutor() -> UnownedSerialExecutor {
         unsafe UnownedSerialExecutor(ordinary: self)
+    }
+
+    public func asUnownedTaskExecutor() -> UnownedTaskExecutor {
+        unsafe UnownedTaskExecutor(ordinary: self)
     }
 
     func run(_ job: UnownedJob) {
@@ -134,29 +125,8 @@ extension Thread.Executor {
 extension Thread.Executor {
 
     public func shutdown() {
-        var taken: Kernel.Thread.Handle? = nil
-        loop.inbox.wait.withLock { taken = threadHandle.take() }
-        guard let handle = taken else { return }
-
         loop.end()
-
-        if handle.isCurrent {
-
-            #if os(Windows)
-                handle.detach()
-            #else
-                do throws(Kernel.Thread.Error) {
-                    try handle.detach()
-                } catch {
-                }
-            #endif
-        } else {
-
-            do throws(Kernel.Thread.Error) {
-                try handle.join()
-            } catch {
-            }
-        }
+        handle.join()
     }
 }
 
@@ -212,8 +182,8 @@ extension Thread.Executor {
 extension Thread.Executor {
 
     func hold() -> Bool {
-        loop.holds.add(1, ordering: .sequentiallyConsistent)
-        atomicMemoryFence(ordering: .sequentiallyConsistent)
+        loop.holds.wrappingAdd(1, ordering: .sequentiallyConsistent)
+        Thread.Executor.fence()
         guard !loop.shutdown.isSet else {
             release()
             return false
@@ -222,7 +192,7 @@ extension Thread.Executor {
     }
 
     func release() {
-        if loop.holds.subtract(1, ordering: .sequentiallyConsistent).newValue == 0 {
+        if loop.holds.wrappingSubtract(1, ordering: .sequentiallyConsistent).newValue == 0 {
             loop.inbox.wake()
         }
     }

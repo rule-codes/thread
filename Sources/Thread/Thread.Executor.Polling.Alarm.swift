@@ -56,12 +56,13 @@
 
         mutating func remove(from events: inout [Kernel.Event], count: Cardinal) -> Cardinal {
             guard let id else { return count }
+            let count = min(Int(clamping: count), events.count)
             var kept = 0
-            for position in 0..<Int(clamping: count) where events[position].id != id {
+            for position in 0..<count where events[position].id != id {
                 events[kept] = events[position]
                 kept += 1
             }
-            if kept != Int(clamping: count) { armed = nil }
+            if kept != count { armed = nil }
             return Cardinal(UInt(kept))
         }
 

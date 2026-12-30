@@ -51,20 +51,14 @@ extension Thread.Executor.Stealing.Crew {
     }
 
     func join() {
-        let own = current?.worker
-        for worker in workers where worker !== own { worker.join() }
-        own?.detach()
+        for worker in workers { worker.handle.join() }
     }
 }
 
 extension Thread.Executor.Stealing.Crew {
 
-    private static func fence() {
-        atomicMemoryFence(ordering: .sequentiallyConsistent)
-    }
-
     func notify() {
-        Self.fence()
+        Thread.Executor.fence()
         guard sleepers.value.load(ordering: .sequentiallyConsistent) > 0 else { return }
         let signal: Bool = idle.synchronize { idle in
             guard idle.permits < idle.asleep else { return false }
@@ -77,7 +71,7 @@ extension Thread.Executor.Stealing.Crew {
     func sleep(until wake: @autoclosure () -> Clock.Continuous.Deadline, unless found: () -> Bool) -> Bool {
         idle.synchronize { $0.asleep += 1 }
         sleepers.value.wrappingAdd(1, ordering: .sequentiallyConsistent)
-        Self.fence()
+        Thread.Executor.fence()
         defer { sleepers.value.wrappingSubtract(1, ordering: .sequentiallyConsistent) }
         if shutdown.isSet || found() {
             idle.synchronize { idle in

@@ -29,16 +29,10 @@ extension Thread.Watch {
 
 extension Thread.Watch {
     static func start<Watched: TaskExecutor>(_ loop: Loop<Watched>) {
-        let handle = unsafe Kernel.Thread.trap(.init(), Ownership.Retained<Loop<Watched>>(loop)) { retained in
-            retained.consume().run()
-        }
-        #if os(Windows)
-            handle.detach()
-        #else
-            do throws(Kernel.Thread.Error) {
-                try handle.detach()
-            } catch {
+        Thread.Executor.Handle.detach(
+            unsafe Kernel.Thread.trap(.init(), Ownership.Retained<Loop<Watched>>(loop)) { retained in
+                retained.consume().run()
             }
-        #endif
+        )
     }
 }
