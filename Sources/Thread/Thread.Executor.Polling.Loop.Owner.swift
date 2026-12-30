@@ -6,6 +6,7 @@
     import Kernel_Thread
     import Stack_Atomic
     import Synchronization
+    import Synchronizer
 
     extension Thread.Executor.Polling.Loop {
 
@@ -101,9 +102,9 @@
             while !loop.shutdown.isSet {
                 runJobs()
                 let deadline = ready.schedules.wake
-                loop.idle.withLock {
+                loop.idle.synchronize {
                     while !loop.shutdown.isSet && loop.inbox.park() && loop.timed.park() {
-                        guard loop.idle.wait(until: deadline) else { return }
+                        guard loop.idle.wait(condition: 0, until: deadline) else { return }
                     }
                 }
             }

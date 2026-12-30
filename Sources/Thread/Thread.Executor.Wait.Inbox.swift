@@ -1,5 +1,6 @@
 import Executor
 import Stack_Atomic
+import Synchronizer
 
 extension Thread.Executor.Wait {
 
@@ -7,7 +8,7 @@ extension Thread.Executor.Wait {
         let jobs: Executor.Job.Inbox
         let timed: Thread.Executor.Timed.Inbox
         // SAFETY: a loop with no job must block; the lock guards only the way to sleep and a wake, and an enqueue takes it only when its push found the loop parked.
-        let wait: Condvar
+        let wait: Synchronizer.Blocking<1>
 
         #if os(Windows)
             let message: Thread.Executor.Wait.Message?
@@ -71,8 +72,8 @@ extension Thread.Executor.Wait.Inbox {
                 return
             }
         #endif
-        wait.withLock {}
-        wait.wake.all()
+        wait.synchronize {}
+        wait.broadcast(condition: 0)
     }
 
     func sleep(until deadline: Clock.Continuous.Deadline = .never, unless halted: () -> Bool) {
@@ -85,9 +86,9 @@ extension Thread.Executor.Wait.Inbox {
                 return
             }
         #endif
-        wait.withLock {
+        wait.synchronize {
             while !halted() && jobs.park() && timed.park() {
-                guard wait.wait(until: deadline) else { return }
+                guard wait.wait(condition: 0, until: deadline) else { return }
             }
         }
     }

@@ -7,13 +7,6 @@
 
     extension Allocations {
         @Test
-        func `Condvar.init allocates what the condition variable keeps`() {
-            Self.record("Thread.Executor.Wait.Condvar.init()", expected: 3) {
-                Benchmark.consume(Thread.Executor.Wait.Condvar())
-            }
-        }
-
-        @Test
         func `Gate.init allocates what the gate keeps`() {
             Self.record("Thread.Gate.init()", expected: 3) {
                 Benchmark.consume(Thread.Gate())
@@ -22,21 +15,21 @@
 
         @Test
         func `Cooperative.init allocates what the executor keeps`() {
-            Self.record("Thread.Executor.Cooperative.init()", expected: 12) {
+            Self.record("Thread.Executor.Cooperative.init()", expected: 11) {
                 Benchmark.consume(Thread.Executor.Cooperative())
             }
         }
 
         @Test
         func `Executor.init allocates what the executor and its thread keep`() {
-            Self.record("Thread.Executor.init(mode:override:thread:)", expected: 21) {
+            Self.record("Thread.Executor.init(mode:override:thread:)", expected: 20) {
                 Benchmark.consume(Thread.Executor())
             }
         }
 
         @Test
         func `Sharded.init allocates what four executors keep`() {
-            Self.record("Thread.Executor.Sharded.init(_:)", expected: 83) {
+            Self.record("Thread.Executor.Sharded.init(_:)", expected: 82) {
                 Benchmark.consume(Thread.Executor.Sharded(.init(count: 4)))
             }
         }
@@ -58,7 +51,7 @@
         @Test
         func `Pool.init allocates what a pool of four workers keeps`() {
             let options = Thread.Pool.Options(workers: 4)
-            Self.record("Thread.Pool.init(_:)", expected: 91) {
+            Self.record("Thread.Pool.init(_:)", expected: 87) {
                 Benchmark.consume(Thread.Pool(options))
             }
         }

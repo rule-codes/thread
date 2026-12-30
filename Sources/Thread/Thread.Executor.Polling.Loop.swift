@@ -6,6 +6,7 @@
     import Kernel_Thread
     import Stack_Atomic
     package import Synchronization
+    import Synchronizer
 
     extension Thread.Executor.Polling {
 
@@ -19,7 +20,7 @@
             let shutdown: CPU.Atomic.Flag
             let exited: CPU.Atomic.Flag
             // SAFETY: a loop at rest has no source to block on; the lock guards only its way to sleep and a wake, and an enqueue takes it only when its push found the loop parked.
-            let idle: Thread.Executor.Wait.Condvar
+            let idle: Synchronizer.Blocking<1>
             let count: Thread.Executor.Timed.Count
             let followsOverride: Bool
 
@@ -90,8 +91,8 @@
 
         func wake() {
             wakeup.wake()
-            idle.withLock {}
-            idle.wake.all()
+            idle.synchronize {}
+            idle.broadcast(condition: 0)
         }
     }
 

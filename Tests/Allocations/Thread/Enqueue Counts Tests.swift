@@ -2,6 +2,7 @@
     import Benchmark
     import Executor
     import Synchronization
+    import Synchronizer
     import Testing
     import Thread
 
@@ -9,7 +10,7 @@
         let started = Atomic<Swift.Bool>(false)
         let released = Atomic<Swift.Bool>(false)
         // SAFETY: this lock is what the test exercises, so no actor or atomic can take its place.
-        let wait = Thread.Executor.Wait.Condvar()
+        let wait = Synchronizer.Blocking<1>()
     }
 
     #if os(Linux)
@@ -45,9 +46,9 @@
             let parked = Parked()
             Task(executorPreference: executor) {
                 parked.started.store(true, ordering: .releasing)
-                parked.wait.withLock {
+                parked.wait.synchronize {
                     while !parked.released.load(ordering: .acquiring) {
-                        _ = parked.wait.wait(until: .never)
+                        _ = parked.wait.wait(condition: 0, until: .never)
                     }
                 }
             }
