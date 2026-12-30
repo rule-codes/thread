@@ -39,7 +39,10 @@
                 let executor = unsafe asUnownedSerialExecutor()
                 handle.keep(
                     Kernel.Thread.trap(thread.named("executor"), donated) { donated in
-                        unsafe donated.run(until: { false }, as: executor)
+                        do throws(Thread.Executor.Error) {
+                            try unsafe donated.run(until: { false }, as: executor)
+                        } catch {
+                        }
                         unsafe donated.shutdown(as: executor)
                     }
                 )
@@ -94,14 +97,14 @@
         public var exit: Int32? { donated.exit }
 
         @discardableResult
-        public func run() -> Int32? {
-            run(until: { false })
+        public func run() throws(Thread.Executor.Error) -> Int32? {
+            try run(until: { false })
         }
 
         @discardableResult
-        public func run(until condition: () -> Bool) -> Int32? {
-            precondition(!owns, "Thread.Executor.Message: run() belongs to the thread the executor started")
-            return unsafe donated.run(until: condition, as: asUnownedSerialExecutor())
+        public func run(until condition: () -> Bool) throws(Thread.Executor.Error) -> Int32? {
+            guard !owns else { throw .running }
+            return try unsafe donated.run(until: condition, as: asUnownedSerialExecutor())
         }
 
         public func stop() {

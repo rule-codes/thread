@@ -114,7 +114,7 @@ extension Thread.Executor.Test.Performance {
                 done.open()
                 cooperative.stop()
             }
-            cooperative.run(until: { done.isOpen })
+            Thread.Executor.Test.drive { try cooperative.run(until: { done.isOpen }) }
         }
         cooperative.shutdown()
         #expect(receipt.measurement.values.count == 10)

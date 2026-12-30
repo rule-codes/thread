@@ -76,13 +76,16 @@ extension Thread.Executor.Donated {
     }
 
     @discardableResult
-    func run(until condition: () -> Bool, as executor: UnownedSerialExecutor) -> Int32? {
+    func run(
+        until condition: () -> Bool,
+        as executor: UnownedSerialExecutor
+    ) throws(Thread.Executor.Error) -> Int32? {
         let entered = running.compareExchange(
             expected: false,
             desired: true,
             ordering: .sequentiallyConsistent
         ).exchanged
-        precondition(entered, "\(name): run() is already running, nested or on another thread")
+        guard entered else { throw .running }
         stopped.store(false, ordering: .sequentiallyConsistent)
         quit.store(Int.min, ordering: .sequentiallyConsistent)
         unsafe loop(until: condition, as: executor)

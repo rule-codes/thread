@@ -74,7 +74,7 @@ extension `Thread.Executor.Requirements Tests` {
     @Test
     func `Cooperative runs a job at its instant, knows its thread, and holds a timed job of its own thread`() async throws {
         let cooperative = Thread.Executor.Cooperative()
-        let running = try Kernel.Thread.spawn { cooperative.run() }
+        let running = try Thread.Executor.Test.spawn { try cooperative.run() }
         let elapsed = await `Thread.Executor.Requirements Tests`.runsAt(on: cooperative) { job, instant in
             cooperative.enqueue(ExecutorJob(job), at: instant, clock: ContinuousClock())
         }
@@ -205,8 +205,8 @@ extension `Thread.Executor.Requirements Tests` {
 
             await #expect(processExitsWith: .success) {
                 let main = Thread.Executor.Main.shared
-                main.runUntil { true }
-                let running = try Kernel.Thread.spawn { main.run() }
+                Thread.Executor.Test.drive { try main.runUntil { true } }
+                let running = try Thread.Executor.Test.spawn { try main.run() }
                 let elapsed = await `Thread.Executor.Requirements Tests`.runsAt(on: main) { job, instant in
                     main.enqueue(ExecutorJob(job), at: instant, clock: ContinuousClock())
                 }

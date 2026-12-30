@@ -173,12 +173,12 @@
             let executor = Thread.Executor.Message()
             let resident = Resident(executor)
 
-            let first = try Kernel.Thread.spawn { _ = executor.run() }
+            let first = try Thread.Executor.Test.spawn { _ = try executor.run() }
             await resident.record(1)
             executor.stop()
             try first.join()
 
-            let second = try Kernel.Thread.spawn { _ = executor.run() }
+            let second = try Thread.Executor.Test.spawn { _ = try executor.run() }
             await resident.record(2)
             executor.stop()
             try second.join()
@@ -189,9 +189,16 @@
         }
 
         @Test
+        func `an executor with a thread of its own refuses a run on another`() {
+            let executor = Thread.Executor.Message(thread: .init())
+            #expect(throws: Thread.Executor.Error.running) { _ = try executor.run() }
+            executor.shutdown()
+        }
+
+        @Test
         func `a quit message ends the caller's run with its code`() async throws {
             let executor = Thread.Executor.Message()
-            let running = try Kernel.Thread.spawn { _ = executor.run() }
+            let running = try Thread.Executor.Test.spawn { _ = try executor.run() }
 
             await Resident(executor).quit(code: 7)
             try running.join()

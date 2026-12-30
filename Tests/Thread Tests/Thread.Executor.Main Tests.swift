@@ -57,16 +57,18 @@ extension `Thread.Executor.Main Tests` {
 
     #if !(os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS))
         @Test
-        func `run while another thread runs Main.shared traps instead of sharing its queue`() async {
+        func `run while another thread runs Main.shared is refused, and the first goes on`() async {
             await Thread.Executor.Test.Turn.exit.take()
             defer { Thread.Executor.Test.Turn.exit.give() }
 
-            await #expect(processExitsWith: .failure) {
+            await #expect(processExitsWith: .success) {
                 let main = Thread.Executor.Main.shared
-                let thread = try Kernel.Thread.spawn { main.run() }
-                try await Task.sleep(for: .milliseconds(100))
-                main.run()
-                _ = thread
+                let thread = try Thread.Executor.Test.spawn { try main.run() }
+                #expect(await OnMain().value() == 42)
+                #expect(throws: Thread.Executor.Error.running) { try main.run() }
+                #expect(main.runtime == .running)
+                main.stop()
+                try thread.join()
             }
         }
 
@@ -75,14 +77,14 @@ extension `Thread.Executor.Main Tests` {
             let main = Thread.Executor.Main.shared
             let actor = OnMain()
 
-            let running = try Kernel.Thread.spawn { main.run() }
+            let running = try Thread.Executor.Test.spawn { try main.run() }
             #expect(await actor.value() == 42)
             main.stop()
             try running.join()
 
             let flag = Kernel.Thread.Test.Box(false)
             let until = try Kernel.Thread.spawn {
-                main.run(until: { flag.withLock { $0 } })
+                Thread.Executor.Test.drive { try main.run(until: { flag.withLock { $0 } }) }
             }
             await actor.set(flag)
             try until.join()
@@ -90,8 +92,8 @@ extension `Thread.Executor.Main Tests` {
 
             main.shutdown()
             #expect(main.runtime == .terminated)
-            main.run()
-            main.run(until: { false })
+            Thread.Executor.Test.drive { try main.run() }
+            Thread.Executor.Test.drive { try main.run(until: { false }) }
         }
 
         @Test
@@ -103,7 +105,7 @@ extension `Thread.Executor.Main Tests` {
                 let main = Thread.Executor.Main.shared
                 let order = Thread.Executor.Test.Order()
                 _ = await order.enqueue(high: 40, on: main)
-                let running = try Kernel.Thread.spawn { main.run(until: { order.ran.count == 41 }) }
+                let running = try Thread.Executor.Test.spawn { try main.run(until: { order.ran.count == 41 }) }
                 try running.join()
                 print(order.isFair ? "fair" : "Main.shared ran \(order.ran)")
             }
@@ -118,7 +120,7 @@ extension `Thread.Executor.Main Tests` {
 
             await #expect(processExitsWith: .success) {
                 let main = Thread.Executor.Main.shared
-                let running = try Kernel.Thread.spawn { main.run() }
+                let running = try Thread.Executor.Test.spawn { try main.run() }
                 let tally = MainTally()
                 await withTaskGroup(of: Void.self) { group in
                     for producer in 0..<8 {
@@ -147,7 +149,7 @@ extension `Thread.Executor.Main Tests` {
 
                 await #expect(processExitsWith: .success) {
                     let main = Thread.Executor.Main.shared
-                    let running = try Kernel.Thread.spawn { main.run() }
+                    let running = try Thread.Executor.Test.spawn { try main.run() }
                     await OnMain().quit()
                     try running.join()
                 }

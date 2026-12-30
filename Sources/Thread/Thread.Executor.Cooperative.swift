@@ -52,12 +52,12 @@ extension Thread.Executor.Cooperative {
 
 extension Thread.Executor.Cooperative {
 
-    public func run() {
-        run(until: { false })
+    public func run() throws(Thread.Executor.Error) {
+        try run(until: { false })
     }
 
-    public func run(until condition: () -> Bool) {
-        unsafe donated.run(until: condition, as: asUnownedSerialExecutor())
+    public func run(until condition: () -> Bool) throws(Thread.Executor.Error) {
+        try unsafe donated.run(until: condition, as: asUnownedSerialExecutor())
     }
 
     public func stop() {

@@ -44,7 +44,7 @@
                 }
             }
 
-            static func run(_ main: Thread.Executor.Main) { main.run() }
+            static func run(_ main: Thread.Executor.Main) { Thread.Executor.Test.drive { try main.run() } }
 
             @concurrent
             static func sleep() async -> (isOnWorker: Bool, sleeps: Int) {

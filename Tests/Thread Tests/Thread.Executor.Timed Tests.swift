@@ -262,7 +262,7 @@ extension `Thread.Executor.Timed Tests` {
     @Test
     func `Cooperative runs no timed job before its deadline, and two whose tolerances overlap in one wake`() async throws {
         let cooperative = Thread.Executor.Cooperative()
-        let running = try Kernel.Thread.spawn { cooperative.run() }
+        let running = try Thread.Executor.Test.spawn { try cooperative.run() }
         let ran = await Thread.Executor.Test.Timed.run(on: cooperative) { job, delay, tolerance in
             cooperative.enqueue(ExecutorJob(job), after: delay, tolerance: tolerance, clock: ContinuousClock())
         }
@@ -281,7 +281,7 @@ extension `Thread.Executor.Timed Tests` {
 
             await #expect(processExitsWith: .success) {
                 let main = Thread.Executor.Main.shared
-                let running = try Kernel.Thread.spawn { main.run() }
+                let running = try Thread.Executor.Test.spawn { try main.run() }
                 let ran = await Thread.Executor.Test.Timed.run(on: main) { job, delay, tolerance in
                     main.enqueue(ExecutorJob(job), after: delay, tolerance: tolerance, clock: ContinuousClock())
                 }

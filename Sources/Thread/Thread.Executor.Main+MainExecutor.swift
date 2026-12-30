@@ -3,8 +3,8 @@
 
     @_spi(ExperimentalCustomExecutors) extension Thread.Executor.Main: MainExecutor {
 
-        public func runUntil(_ condition: () -> Bool) {
-            run(until: condition)
+        public func runUntil(_ condition: () -> Bool) throws(Thread.Executor.Error) {
+            try run(until: condition)
         }
     }
 #endif
