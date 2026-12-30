@@ -1,0 +1,90 @@
+import Executor
+import Kernel_Completion
+import Kernel_Event
+import Stack_Atomic
+import Testing
+
+@testable import Thread
+
+@Suite(.timeLimit(.minutes(1)))
+struct `Thread.Executor.Loop Tests` {
+
+    private static func runs(
+        from inbox: borrowing Executor::Executor.Job.Inbox,
+        _ schedule: @escaping @Sendable (UnownedJob) -> Bool
+    ) -> Task<Int, Never>? {
+        let hand = Thread.Executor.Test.Hand { #expect(schedule($0)) }
+        let task = Task(executorPreference: hand) { 42 }
+        var jobs = inbox.take()
+        guard let link = jobs.next() else { return nil }
+        unsafe link.job.runSynchronously(on: hand.asUnownedTaskExecutor())
+        return task
+    }
+
+    @Test
+    func `Completion takes a timed job among the jobs without a time once it takes no more timed ones`() async throws {
+        let loop = Thread.Executor.Completion.Loop(kernel: Thread.Executor.Completion.Test.syntheticKernel())
+        #expect(loop.timed.close())
+        let task = Self.runs(from: loop.inbox) { job in
+            loop.schedule(job, at: .init(after: .seconds(3600), clock: ContinuousClock()), tolerance: .zero)
+        }
+        #expect(await try #require(task).value == 42)
+    }
+
+    @Test
+    func `a timed job sent from the thread of one Completion runs on the thread of the other`() async {
+        let sender = Thread.Executor.Completion(kernel: Thread.Executor.Completion.Test.syntheticKernel()) { _ in .continue }
+        let receiver = Thread.Executor.Completion(kernel: Thread.Executor.Completion.Test.syntheticKernel()) { _ in .continue }
+        let hand = Thread.Executor.Test.Hand { job in
+            receiver.enqueue(ExecutorJob(job), after: .zero, clock: ContinuousClock())
+        }
+        let sent = await Task(executorPreference: sender) {
+            Task(executorPreference: hand) { receiver.isIsolatingCurrentContext() }
+        }.value
+        #expect(await sent.value == true)
+        sender.shutdown()
+        receiver.shutdown()
+    }
+
+    #if !os(Windows)
+        @Test
+        func `Polling takes a timed job among the jobs without a time once it takes no more timed ones`() async throws {
+            let loop = Thread.Executor.Polling.Loop(source: Thread.Executor.Polling.Test.syntheticSource(), followsOverride: false)
+            #expect(loop.timed.close())
+            let task = Self.runs(from: loop.inbox) { job in
+                loop.schedule(job, at: .init(after: .seconds(3600), clock: ContinuousClock()), tolerance: .zero)
+            }
+            #expect(await try #require(task).value == 42)
+        }
+
+        @Test
+        func `a timed job sent from the thread of one Polling runs on the thread of the other`() async {
+            let sender = Thread.Executor.Polling(source: Thread.Executor.Polling.Test.syntheticSource()) { _ in .continue }
+            let receiver = Thread.Executor.Polling(source: Thread.Executor.Polling.Test.syntheticSource()) { _ in .continue }
+            let hand = Thread.Executor.Test.Hand { job in
+                receiver.enqueue(ExecutorJob(job), after: .zero, clock: ContinuousClock())
+            }
+            let sent = await Task(executorPreference: sender) {
+                Task(executorPreference: hand) { receiver.isIsolatingCurrentContext() }
+            }.value
+            #expect(await sent.value == true)
+            sender.shutdown()
+            receiver.shutdown()
+        }
+
+        @Test
+        func `a loop follows a job's priority only where its executor tracks overrides`() {
+            for (override, follows) in [(Thread.Executor.Override.tracked, true), (.ignored, false)] {
+                let executor = Thread.Executor(override: override)
+                #expect(executor.loop.followsOverride == follows)
+                executor.shutdown()
+                let polling = Thread.Executor.Polling(
+                    source: Thread.Executor.Polling.Test.syntheticSource(),
+                    override: override
+                ) { _ in .continue }
+                #expect(polling.loop.followsOverride == follows)
+                polling.shutdown()
+            }
+        }
+    #endif
+}

@@ -286,7 +286,7 @@ import Testing
         }
 
         @Test(.timeLimit(.minutes(1)))
-        func `halt from tick ends the loop, and shutdown then finds it terminated`() async throws {
+        func `halt from tick ends the loop without a shutdown`() async throws {
             let ticked = Kernel.Thread.Test.Harness(false)
             let executor = Thread.Executor.Polling(
                 source: Thread.Executor.Polling.Test.scriptedSource()
@@ -295,8 +295,9 @@ import Testing
                 return .halt
             }
             try ticked.wait(until: { $0 }, timeout: .seconds(10))
-            executor.shutdown()
+            await Thread.Executor.Test.Order.until { executor.runtime == .terminated }
             #expect(executor.runtime == .terminated)
+            executor.shutdown()
         }
 
         @Test(.timeLimit(.minutes(1)))

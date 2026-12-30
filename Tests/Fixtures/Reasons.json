@@ -49,32 +49,32 @@
     "writer": 9764
   },
   {
-    "place": "Sources/Thread/Thread.Executor.Stealing.Crew.swift Thread.Executor.Stealing.Crew.fence call",
-    "digest": "00f91c2582220798",
+    "place": "Sources/Thread/Thread.Executor.fence.swift Thread.Executor.fence call",
+    "digest": "c4902f65c2b31af5",
     "claim": "unnoticeable",
-    "reason": "What a fence orders is when one processor sees a write of another; no input and no answer shows it. A push into the inbox is a compare-exchange, itself a full barrier on the processors the tests run on. A job in a worker's own deque is run by that worker after its current one, so without the fence it only waits longer for a thread that could have been woken.",
-    "writer": 9764
+    "reason": "What a fence orders is when one processor sees a write of another; no input and no answer shows it. `notify` and `sleep` of `Stealing.Crew`, `hold`, `Loop.end` and the owner of `Loop` call it between a write and a read of another atomic value; on the processors the tests run on, a read-modify-write or a lock beside it is already a full barrier.",
+    "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Stealing.Crew.swift Thread.Executor.Stealing.Crew.notify call",
-    "digest": "68f18959684c76ef",
+    "digest": "8fd13f08265a1e28",
     "claim": "unnoticeable",
     "reason": "What a fence orders is when one processor sees a write of another; no input and no answer shows it. A push into the inbox is a compare-exchange, itself a full barrier on the processors the tests run on. A job in a worker's own deque is run by that worker after its current one, so without the fence it only waits longer for a thread that could have been woken.",
-    "writer": 9764
+    "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Stealing.Crew.swift Thread.Executor.Stealing.Crew.sleep call",
-    "digest": "ae3d977c1913d2ed",
+    "digest": "968d2609cf10ce14",
     "claim": "unnoticeable",
     "reason": "`wrappingAdd` before it is itself sequentially consistent, a full barrier on the processors the tests run on. The fence states the order for the others, and no input and no answer shows it.",
-    "writer": 9764
+    "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Stealing.Crew.swift Thread.Executor.Stealing.Crew.sleep call",
-    "digest": "837dd2c51658c64b",
+    "digest": "850c299970db7f8e",
     "claim": "unnoticeable",
     "reason": "`sleepers` only spares `notify` the lock when nobody sleeps. When it stays above zero, `notify` takes the lock each time and finds `permits` and `asleep` there, which alone decide the wake: the same answer, slower.",
-    "writer": 9764
+    "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Stealing.Worker.Owner.swift Thread.Executor.Stealing.Worker.Owner.nextRandom result",
@@ -901,5 +901,33 @@
     "claim": "safe",
     "reason": "`waited` is below `limit` by the test before it, and not negative, for it is the time since `start` on a clock that never goes back.",
     "writer": 9764
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.swift Thread.Executor.hold call",
+    "digest": "78e956a9363d1e53",
+    "claim": "unnoticeable",
+    "reason": "`wrappingAdd` before it is itself sequentially consistent, a full barrier on the processors the tests run on. The fence states for the others that the hold is seen before `shutdown` is read; no input and no answer shows that order.",
+    "writer": 9924
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Loop.Owner.swift Thread.Executor.Loop.Owner.run call",
+    "digest": "4724b37284bc7e3f",
+    "claim": "unnoticeable",
+    "reason": "It orders the read of `shutdown` before the read of `holds`, and processors that keep the order of reads, such as those the tests run on, do that without it. For the others no input and no answer shows the order.",
+    "writer": 9924
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Loop.swift Thread.Executor.Loop.end call",
+    "digest": "06cbf7d78b1fd98b",
+    "claim": "unnoticeable",
+    "reason": "It orders the write of `shutdown` before what `inbox.wake()` reads. `wake` first takes the lock under which a sleeping loop reads `shutdown`, so the loop sees it either way; the fence states the order for a `hold` on another processor, which no input and no answer shows.",
+    "writer": 9924
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Donated.swift Thread.Executor.Donated.run result",
+    "digest": "4293e8288c6a4635",
+    "claim": "unnoticeable",
+    "reason": "`exit` is nil on every platform but Windows, so the change returns the same there. Only on Windows does a quit message give `exit` a number, which `Thread.Executor.Message` hands on.",
+    "writer": 9924
   }
 ]

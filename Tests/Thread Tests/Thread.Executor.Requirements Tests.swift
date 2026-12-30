@@ -107,7 +107,7 @@ extension `Thread.Executor.Requirements Tests` {
             #expect(
                 await `Thread.Executor.Requirements Tests`.runsPendingAtShutdown(
                     { job in
-                        polling.enqueue(ExecutorJob(job), after: .seconds(30), clock: ContinuousClock())
+                        polling.enqueue(ExecutorJob(job), after: .seconds(3600), clock: ContinuousClock())
                     },
                     shutdown: { polling.shutdown() }
                 )
@@ -134,7 +134,7 @@ extension `Thread.Executor.Requirements Tests` {
         #expect(
             await `Thread.Executor.Requirements Tests`.runsPendingAtShutdown(
                 { job in
-                    completion.enqueue(ExecutorJob(job), after: .seconds(30), clock: ContinuousClock())
+                    completion.enqueue(ExecutorJob(job), after: .seconds(3600), clock: ContinuousClock())
                 },
                 shutdown: { completion.shutdown() }
             )
@@ -147,7 +147,7 @@ extension `Thread.Executor.Requirements Tests` {
         #expect(
             await `Thread.Executor.Requirements Tests`.runsPendingAtShutdown(
                 { job in
-                    cooperative.enqueue(ExecutorJob(job), after: .seconds(30), clock: ContinuousClock())
+                    cooperative.enqueue(ExecutorJob(job), after: .seconds(3600), clock: ContinuousClock())
                 },
                 shutdown: { cooperative.shutdown() }
             )
@@ -156,7 +156,7 @@ extension `Thread.Executor.Requirements Tests` {
         #expect(
             await `Thread.Executor.Requirements Tests`.runsPendingAtShutdown(
                 { job in
-                    pool.enqueue(ExecutorJob(job), after: .seconds(30), clock: ContinuousClock())
+                    pool.enqueue(ExecutorJob(job), after: .seconds(3600), clock: ContinuousClock())
                 },
                 shutdown: { pool.shutdown() }
             )
@@ -205,7 +205,16 @@ extension `Thread.Executor.Requirements Tests` {
 
             await #expect(processExitsWith: .success) {
                 let main = Thread.Executor.Main.shared
-                Thread.Executor.Test.drive { try main.runUntil { true } }
+                let ran = Kernel.Thread.Test.Box(false)
+                let first = Task {
+                    await `Thread.Executor.Requirements Tests`.Owner(main).check {
+                        ran.withLock { $0 = true }
+                        return main.isIsolatingCurrentContext()
+                    }
+                }
+                let until = try Thread.Executor.Test.spawn { try main.runUntil { ran.withLock { $0 } } }
+                precondition(await first.value == true, "runUntil did not run the job its condition waits for")
+                try until.join()
                 let running = try Thread.Executor.Test.spawn { try main.run() }
                 let elapsed = await `Thread.Executor.Requirements Tests`.runsAt(on: main) { job, instant in
                     main.enqueue(ExecutorJob(job), at: instant, clock: ContinuousClock())
