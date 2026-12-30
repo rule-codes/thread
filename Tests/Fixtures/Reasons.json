@@ -929,5 +929,12 @@
     "claim": "unnoticeable",
     "reason": "`exit` is nil on every platform but Windows, so the change returns the same there. Only on Windows does a quit message give `exit` a number, which `Thread.Executor.Message` hands on.",
     "writer": 9924
+  },
+  {
+    "place": "Sources/Thread Completion/Kernel.Completion.Actor.swift Kernel.Completion.Actor.reap call",
+    "digest": "e366bc04dd1bbf6a",
+    "claim": "unnoticeable",
+    "reason": "It only collects sooner. Without it `reap` answers false and `next` waits as it does when nothing has arrived; the loop's own wait then takes the same completions from the kernel, `state.dispatch` gives them to the series in the same order, and wakes `next`.",
+    "writer": 9924
   }
 ]

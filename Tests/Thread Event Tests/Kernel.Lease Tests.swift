@@ -1,5 +1,8 @@
 #if Event && Completion
     #if os(Linux)
+        #if canImport(Glibc)
+            import Glibc
+        #endif
         import Linux_Kernel
         import Memory
         import Testing
@@ -218,23 +221,44 @@
                 }
             }
 
-            @Test(.timeLimit(.minutes(1)))
-            func `an actor freed without shutdown, or given a second pool, frees its buffers`() async throws {
-                do {
-                    let completion = try Kernel.Completion.Actor()
-                    await completion.pool(count: 2, size: 64)
-                    try await completion.lease(minimum: 1).release()
-                    await completion.pool(count: 2, size: 64)
-                    try await completion.lease(minimum: 1).release()
+            #if canImport(Glibc)
+                static func mapped() -> Int? {
+                    guard let file = unsafe fopen("/proc/self/statm", "r") else { return nil }
+                    defer { unsafe fclose(file) }
+                    var pages: Int?
+                    while case let digit = unsafe fgetc(file), (0x30...0x39).contains(digit) {
+                        pages = (pages ?? 0) * 10 + Int(digit - 0x30)
+                    }
+                    return pages.map { $0 * sysconf(Int32(_SC_PAGESIZE)) }
                 }
-                do {
-                    let events = try Kernel.Event.Actor()
-                    await events.pool(count: 2, size: 64)
-                    try await events.lease(minimum: 1).release()
-                    await events.pool(count: 2, size: 64)
-                    try await events.lease(minimum: 1).release()
+
+                static func isFreed(since before: Int) async -> Bool {
+                    let freed = { mapped().map { $0 - before < 1 << 30 } ?? false }
+                    let deadline = ContinuousClock.now + .seconds(10)
+                    while !freed() && ContinuousClock.now < deadline {
+                        do { try await Task.sleep(for: .milliseconds(1)) } catch {}
+                    }
+                    return freed()
                 }
-            }
+
+                @Test(.timeLimit(.minutes(1)))
+                func `an actor freed without shutdown, or given a second pool, frees its buffers`() async {
+                    await #expect(processExitsWith: .success) {
+                        let before = try #require(`Kernel.Lease Tests`.mapped())
+                        for _ in 0..<20 {
+                            let completion = try Kernel.Completion.Actor()
+                            let events = try Kernel.Event.Actor()
+                            for _ in 0..<2 {
+                                await completion.pool(count: 2, size: 67_108_864)
+                                try await completion.lease(minimum: 1).release()
+                                await events.pool(count: 2, size: 67_108_864)
+                                try await events.lease(minimum: 1).release()
+                            }
+                        }
+                        #expect(await `Kernel.Lease Tests`.isFreed(since: before))
+                    }
+                }
+            #endif
 
             @Test(.timeLimit(.minutes(1)))
             func `a lease from the pool of the event loop is filled, read and given back`() async throws {

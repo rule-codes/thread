@@ -46,9 +46,7 @@
                 }
 
                 deinit {
-                    reserve?.close()
                     polling.shutdown()
-                    state.table.withLock { $0.polling = nil }
                 }
             }
         }

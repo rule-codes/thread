@@ -130,7 +130,42 @@
                 held.release()
             }
 
+            @Test
+            func `a task that waits for a lease of the event loop is told when another pool takes the place of its own`() async throws {
+                let actor = try Kernel.Event.Actor()
+                await actor.pool(count: 1, size: 64)
+                let held = try await actor.lease(minimum: 1)
+                let waiting = Task.immediate { () async -> Kernel.Lease.Error? in
+                    do throws(Kernel.Lease.Error) {
+                        _ = try await actor.lease(minimum: 1)
+                        return nil
+                    } catch { return error }
+                }
+                await actor.pool(count: 1, size: 64)
+                held.release()
+                #expect(await waiting.value == .shutdown)
+                try await actor.lease(minimum: 1).release()
+                await actor.shutdown()
+            }
+
             #if os(Linux)
+                @Test(.enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"), arguments: [false, true])
+                func `a task that waits for a lease of the completion loop is told of the shutdown and of another pool`(shutsDown: Bool) async throws {
+                    let actor = try Kernel.Completion.Actor()
+                    await actor.pool(count: 1, size: 64)
+                    let held = try await actor.lease(minimum: 1)
+                    let waiting = Task.immediate { () async -> Kernel.Lease.Error? in
+                        do throws(Kernel.Lease.Error) {
+                            _ = try await actor.lease(minimum: 1)
+                            return nil
+                        } catch { return error }
+                    }
+                    if shutsDown { await actor.shutdown() } else { await actor.pool(count: 1, size: 64) }
+                    held.release()
+                    #expect(await waiting.value == .shutdown)
+                    await actor.shutdown()
+                }
+
                 @Test(.enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"))
                 func `an event that reports more bytes than a buffer holds gives no lease`() async throws {
                     let actor = try Kernel.Completion.Actor()

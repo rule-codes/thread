@@ -48,7 +48,6 @@
             }
 
             deinit {
-                reserve?.close()
                 completion.shutdown()
             }
         }
