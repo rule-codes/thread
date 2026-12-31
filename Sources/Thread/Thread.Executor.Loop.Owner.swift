@@ -36,13 +36,19 @@ extension Thread.Executor.Loop.Owner {
     }
 
     private func runUntilShutdown() {
+        var idle = Thread.Executor.Idle.State()
         while true {
             if let job = ready.next(loop.inbox.jobs, loop.inbox.timed) {
                 executor.run(job)
+                idle.ran()
                 continue
             }
             guard loop.shutdown.isSet else {
-                loop.inbox.sleep(until: ready.schedules.wake, unless: { loop.shutdown.isSet })
+                if idle.hasRun, idle.isOver(at: Clock.Continuous.now, after: loop.idle.period) {
+                    loop.idle.reclaim()
+                    continue
+                }
+                loop.inbox.sleep(until: min(ready.schedules.wake, idle.due), unless: { loop.shutdown.isSet })
                 continue
             }
             if !ready.schedules.isEmpty {

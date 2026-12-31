@@ -98,6 +98,7 @@ let package = Package(
             name: "Thread",
             dependencies: [
                 .product(name: "Cardinal", package: "cardinal"),
+                .product(name: "Kernel Memory Allocation Collect", package: "kernel"),
                 .product(name: "Clock Concurrency", package: "clock"),
                 .product(name: "CPU", package: "cpu"),
                 .product(name: "Deque", package: "deque"),

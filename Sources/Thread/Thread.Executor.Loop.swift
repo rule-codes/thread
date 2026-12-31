@@ -10,6 +10,7 @@ extension Thread.Executor {
 
         let mode: Mode
         let followsOverride: Bool
+        let idle: Thread.Executor.Idle
 
         let inbox: Thread.Executor.Wait.Inbox
         let shutdown: CPU.Atomic.Flag
@@ -18,9 +19,10 @@ extension Thread.Executor {
 
         let timed: Thread.Executor.Timed.Count
 
-        init(mode: Mode, followsOverride: Bool) {
+        init(mode: Mode, followsOverride: Bool, idle: Thread.Executor.Idle = .init()) {
             self.mode = mode
             self.followsOverride = followsOverride
+            self.idle = idle
             self.inbox = .init()
             self.shutdown = .init()
             self.exited = .init()

@@ -9,12 +9,21 @@ extension Thread {
         let loop: Loop
         private let handle: Handle
 
-        public init(
+        public convenience init(
             mode: Mode = .serial,
             override: Override = .ignored,
             thread: Kernel.Thread.Spawn.Options = .init()
         ) {
-            self.loop = Loop(mode: mode, followsOverride: override == .tracked)
+            self.init(idle: .init(), mode: mode, override: override, thread: thread)
+        }
+
+        init(
+            idle: Idle,
+            mode: Mode = .serial,
+            override: Override = .ignored,
+            thread: Kernel.Thread.Spawn.Options = .init()
+        ) {
+            self.loop = Loop(mode: mode, followsOverride: override == .tracked, idle: idle)
             self.handle = Handle()
             handle.keep(
                 Kernel.Thread.trap(thread.named("executor"), Loop.Owner(loop: loop, executor: self)) { owner in
