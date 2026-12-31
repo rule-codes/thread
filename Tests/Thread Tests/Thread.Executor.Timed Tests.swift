@@ -178,6 +178,21 @@ extension `Thread.Executor.Timed Tests` {
         pool.shutdown()
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func `a job at an instant further back than a duration reaches runs at once`() async {
+        let executor = Thread.Executor()
+        let furthest = Swift.Duration(attoseconds: .min)
+        let continuous = Thread.Executor.Test.Hand(then: executor) { job in
+            executor.enqueue(ExecutorJob(job), at: ContinuousClock.now.advanced(by: furthest), clock: ContinuousClock())
+        }
+        #expect(await Task(executorPreference: continuous) { 42 }.value == 42)
+        let suspending = Thread.Executor.Test.Hand(then: executor) { job in
+            executor.enqueue(ExecutorJob(job), at: SuspendingClock.now.advanced(by: furthest), clock: SuspendingClock())
+        }
+        #expect(await Task(executorPreference: suspending) { 42 }.value == 42)
+        executor.shutdown()
+    }
+
     #if os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
         @Test(arguments: [Swift.Duration(attoseconds: .max), .seconds(Int64.max)])
         func `the delay left to an instant no clock can count is the longest wait`(delay: Swift.Duration) {

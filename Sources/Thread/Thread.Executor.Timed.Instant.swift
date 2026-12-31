@@ -21,7 +21,8 @@ extension Thread.Executor.Timed.Instant {
     }
 
     init<Kept: _Concurrency.Clock>(at instant: Kept.Instant, clock: Kept) {
-        self.init(after: clock.now.duration(to: instant), clock: clock)
+        let now = clock.now
+        self.init(after: now.duration(to: max(instant, now)), clock: clock)
     }
 
     private static func instant<Domain>(_ delay: Swift.Duration, after now: Clock.Instant<Domain>) -> Clock.Instant<Domain> {

@@ -233,7 +233,7 @@
                 }
 
                 static func isFreed(since before: Int) async -> Bool {
-                    let freed = { mapped().map { $0 - before < 1 << 30 } ?? false }
+                    let freed = { mapped().map { $0 - before < 10 << 29 } ?? false }
                     let deadline = ContinuousClock.now + .seconds(10)
                     while !freed() && ContinuousClock.now < deadline {
                         do { try await Task.sleep(for: .milliseconds(1)) } catch {}
@@ -249,9 +249,9 @@
                             let completion = try Kernel.Completion.Actor()
                             let events = try Kernel.Event.Actor()
                             for _ in 0..<2 {
-                                await completion.pool(count: 2, size: 67_108_864)
+                                await completion.pool(count: 2, size: 536_870_912)
                                 try await completion.lease(minimum: 1).release()
-                                await events.pool(count: 2, size: 67_108_864)
+                                await events.pool(count: 2, size: 536_870_912)
                                 try await events.lease(minimum: 1).release()
                             }
                         }

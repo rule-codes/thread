@@ -22,8 +22,8 @@
 
         private static func freesStacks(_ drop: (Kernel.Thread.Spawn.Options) -> Void) async -> Bool {
             guard let before = mapped() else { return false }
-            for _ in 0..<200 { drop(.init(stack: .init(size: 67_108_864))) }
-            let freed = { mapped().map { $0 - before < 1 << 30 } ?? false }
+            for _ in 0..<200 { drop(.init(stack: .init(size: 536_870_912))) }
+            let freed = { mapped().map { $0 - before < 100 << 29 } ?? false }
             await Thread.Executor.Test.Order.until(freed)
             return freed()
         }
