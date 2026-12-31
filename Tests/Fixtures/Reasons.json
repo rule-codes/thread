@@ -120,658 +120,658 @@
   },
   {
     "place": "Sources/Thread/Thread.Executor.Completion.swift init call",
-    "digest": "f28e05bc3f56ea9d-1baacb396027afb8",
+    "digest": "f28e05bc3f56ea9d-7b38c4d38e465afd",
     "claim": "precondition",
     "reason": "The condition is that of Kernel.Thread.trap(_:_:_:), which stops where the system starts no thread. An executor cannot run a job without its thread, and the stop stands in that one function for the whole package.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Completion.swift init call",
-    "digest": "e441a16e3f072648-804ad0be04b9ffd8",
+    "digest": "e441a16e3f072648-6ca9898924bb8837",
     "claim": "precondition",
     "reason": "It runs the jobs that enqueue(_:) took, or starts the thread that does; the condition is that of the function it calls: each job is handed over once, its executor lives until the job has run, and the system starts the thread. The executor protocols let enqueue(_:) neither fail nor return a job.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Polling.swift init call",
-    "digest": "779311ec688fde24-9af6feaffca122d6",
+    "digest": "779311ec688fde24-8caf98f559fca0ef",
     "claim": "precondition",
     "reason": "The condition is that of Kernel.Thread.trap(_:_:_:), which stops where the system starts no thread. An executor cannot run a job without its thread, and the stop stands in that one function for the whole package.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Polling.swift init call",
-    "digest": "26b36bca4b26bf41-49fc30046367aac4",
+    "digest": "26b36bca4b26bf41-5310b55a182c7f0a",
     "claim": "precondition",
     "reason": "It runs the jobs that enqueue(_:) took, or starts the thread that does; the condition is that of the function it calls: each job is handed over once, its executor lives until the job has run, and the system starts the thread. The executor protocols let enqueue(_:) neither fail nor return a job.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Kernel.Thread.trap.swift trap precondition",
-    "digest": "0d6c6ec5d772a334-6df90d4f41a02925",
+    "digest": "0d6c6ec5d772a334-e0c62d1c36d966e2",
     "claim": "precondition",
     "reason": "It is the one stop of the package where the system starts no thread. The executors and the pool that call it take jobs through enqueue(_:), which the executor protocols let neither fail nor return a job, so one without its thread could never answer.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Completion.Loop.Owner.swift runJobs unowned",
-    "digest": "3933972e811a5a48-ffdc3c3ca095f774",
+    "digest": "3933972e811a5a48-e7bb8ddfc87bca8b",
     "claim": "precondition",
     "reason": "The loop holds its executor unowned, so that the last release ends the thread. It reads it only for a job that enqueue(_:) took, whose signature SerialExecutor fixes and which cannot fail: whoever hands over a job keeps the executor until the job has run, as tasks and actors do.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Completion.swift enqueue call",
-    "digest": "e5a47dd0ba9de130-ea85402a812e06c1",
+    "digest": "e5a47dd0ba9de130-58c4ef6325d68ab0",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Completion.swift enqueue call",
-    "digest": "142aefd841039af2-7999ef941e3bc4f2",
+    "digest": "142aefd841039af2-f6a74b1d33246bb7",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Completion.swift enqueue call",
-    "digest": "659accaba7d72644-d16ce430ee7a73af",
+    "digest": "659accaba7d72644-1604e11632c10c62",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Completion.swift enqueue call",
-    "digest": "00970a1be885ecf5-322bbdbacd2f96dc",
+    "digest": "00970a1be885ecf5-0017fa40a3364ac5",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Completion.swift enqueue call",
-    "digest": "547077eb87993f3d-480147c2850e460d",
+    "digest": "547077eb87993f3d-92733e71567650e2",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Completion.swift enqueue precondition",
-    "digest": "ca8ef6e7cf25660a-78641a02e0225ae6",
+    "digest": "ca8ef6e7cf25660a-fd14db2604daa70b",
     "claim": "precondition",
     "reason": "SerialExecutor.enqueue(_:) can neither fail nor return a job. It is reached by a job that comes after shutdown() closed the inbox, when no thread is left to run it.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Completion.swift schedule precondition",
-    "digest": "117f8c8dcfdd33f4-0f02e58c7d3ec145",
+    "digest": "117f8c8dcfdd33f4-d7d095bb1dce7032",
     "claim": "precondition",
     "reason": "It is the body of SchedulingExecutor.enqueue(_:after:tolerance:clock:), which can neither fail nor return a job; it is reached by a job that comes after shutdown() closed the inbox.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Completion.swift checkIsolated precondition",
-    "digest": "35aab7ccd4860d8a-6467a0c842eab751",
+    "digest": "35aab7ccd4860d8a-1cb31c603fa22c30",
     "claim": "precondition",
     "reason": "SerialExecutor.checkIsolated() can neither fail nor give an answer: the runtime calls it to stop the process where code is not on the executor it needs. isIsolatingCurrentContext() gives the answer without a stop.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Cooperative.swift enqueue call",
-    "digest": "fc28e3feaa8a0c1f-bb22cecdcfd566da",
+    "digest": "fc28e3feaa8a0c1f-6511e40d76b84db5",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Cooperative.swift enqueue call",
-    "digest": "982d9de2c7efb29c-c5b2b66864add4ab",
+    "digest": "982d9de2c7efb29c-b4dbccfa95fe8a92",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Cooperative.swift enqueue call",
-    "digest": "83791df8d9fa9329-f963206492e4805d",
+    "digest": "83791df8d9fa9329-8873237082424d5e",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Cooperative.swift enqueue call",
-    "digest": "6d20be55f60539b9-3cac823f95998367",
+    "digest": "6d20be55f60539b9-30b1d608937e2396",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Cooperative.swift enqueue call",
-    "digest": "3ede3d5a3cbd6f6c-dd48cc8929b2ad1a",
+    "digest": "3ede3d5a3cbd6f6c-06865a9561cb1e25",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Cooperative.swift enqueue call",
-    "digest": "bcd384578f5e89d1-58e7a43e029b085a",
+    "digest": "bcd384578f5e89d1-6303a426331f1ebd",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Cooperative.swift checkIsolated precondition",
-    "digest": "76b7cc2fbad7bf1c-98d14f5fef0676e4",
+    "digest": "76b7cc2fbad7bf1c-c70c9b2f799b32b9",
     "claim": "precondition",
     "reason": "SerialExecutor.checkIsolated() can neither fail nor give an answer: the runtime calls it to stop the process where code is not on the executor it needs. isIsolatingCurrentContext() gives the answer without a stop.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Current.swift local precondition",
-    "digest": "59ff8ec933f11091-4498c4188039061d",
+    "digest": "59ff8ec933f11091-82f6134e24a8702c",
     "claim": "precondition",
     "reason": "enqueue(_:) and isIsolatingCurrentContext() of an executor read the slot, and SerialExecutor and TaskExecutor let neither fail. It is reached only where the process has used up its thread-local keys, before its first executor; the stop names that cause.",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Executor.Donated.swift push precondition",
-    "digest": "6ad857f2857635b0-f3ff77502e4c74af",
+    "digest": "6ad857f2857635b0-99150f729f1081e4",
     "claim": "precondition",
     "reason": "SerialExecutor.enqueue(_:) can neither fail nor return a job. It is reached by a job that comes after shutdown() closed the inbox, when no thread is left to run it.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Donated.swift schedule precondition",
-    "digest": "3ecdba37a2db21e9-42ab71fb4be01294",
+    "digest": "3ecdba37a2db21e9-7897042162f01cc3",
     "claim": "precondition",
     "reason": "It is the body of SchedulingExecutor.enqueue(_:after:tolerance:clock:), which can neither fail nor return a job; it is reached by a job that comes after shutdown() closed the inbox.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Main.swift enqueue call",
-    "digest": "98861629d8b99ec7-9acdf3f4a2c3ae96",
+    "digest": "98861629d8b99ec7-6413eed167040753",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Main.swift enqueue call",
-    "digest": "2ba265ad563161cb-049aa882a8cab14f",
+    "digest": "2ba265ad563161cb-b9ee478f0e1c0478",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Main.swift enqueue call",
-    "digest": "1312074fbf4198ec-804af859a9448676",
+    "digest": "1312074fbf4198ec-e4a3339ae068e0e2",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Main.swift enqueue call",
-    "digest": "1b5805e1d81f93c3-9f7c0fce75a86331",
+    "digest": "1b5805e1d81f93c3-50cbf794a6e04a92",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Main.swift enqueue call",
-    "digest": "0858169a377676ec-791c07e282a1a4d6",
+    "digest": "0858169a377676ec-8f0c8373d4076c53",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Main.swift checkIsolated precondition",
-    "digest": "70d4e3e38f202ba1-0330ef183b81df34",
+    "digest": "70d4e3e38f202ba1-75aea402a7dc42c5",
     "claim": "precondition",
     "reason": "SerialExecutor.checkIsolated() can neither fail nor give an answer: the runtime calls it to stop the process where code is not on the executor it needs. isIsolatingCurrentContext() gives the answer without a stop.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Polling.Loop.Owner.swift runJobs unowned",
-    "digest": "411164e75becdd62-8d734483491477e2",
+    "digest": "411164e75becdd62-c99460f2a09fc0d7",
     "claim": "precondition",
     "reason": "The loop holds its executor unowned, so that the last release ends the thread. It reads it only for a job that enqueue(_:) took, whose signature SerialExecutor fixes and which cannot fail: whoever hands over a job keeps the executor until the job has run, as tasks and actors do.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Polling.swift enqueue call",
-    "digest": "a46dddf0979e6f32-7fff931369fca7a1",
+    "digest": "a46dddf0979e6f32-77d1994c71240c46",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Polling.swift enqueue call",
-    "digest": "0ddf9c4cdf8c99aa-dd25ff3d96890ed1",
+    "digest": "0ddf9c4cdf8c99aa-6db5a4351adb4d54",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Polling.swift enqueue call",
-    "digest": "a1bcc1a5e8173415-bb8e6ad02834367c",
+    "digest": "a1bcc1a5e8173415-6bed4204107697ff",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Polling.swift enqueue call",
-    "digest": "19272a3fb021551c-9f2ce0563fd9d129",
+    "digest": "19272a3fb021551c-ec1e952f6418a4b9",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Polling.swift enqueue call",
-    "digest": "8b8c55f496fb9c17-61f9411b132577dc",
+    "digest": "8b8c55f496fb9c17-4d3358718ef65407",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Polling.swift enqueue precondition",
-    "digest": "ec08127abb6accb5-c22ea22791f221e1",
+    "digest": "ec08127abb6accb5-39f45cc31efc17c4",
     "claim": "precondition",
     "reason": "SerialExecutor.enqueue(_:) can neither fail nor return a job. It is reached by a job that comes after shutdown() closed the inbox, when no thread is left to run it.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Polling.swift schedule precondition",
-    "digest": "19fce77f98dceee9-490958b13fba6990",
+    "digest": "19fce77f98dceee9-fb7a6d53f7dcb483",
     "claim": "precondition",
     "reason": "It is the body of SchedulingExecutor.enqueue(_:after:tolerance:clock:), which can neither fail nor return a job; it is reached by a job that comes after shutdown() closed the inbox.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Polling.swift checkIsolated precondition",
-    "digest": "7a2bea0cd77f6c63-9701a996129bd812",
+    "digest": "7a2bea0cd77f6c63-a6bed4b835a4419f",
     "claim": "precondition",
     "reason": "SerialExecutor.checkIsolated() can neither fail nor give an answer: the runtime calls it to stop the process where code is not on the executor it needs. isIsolatingCurrentContext() gives the answer without a stop.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Stealing.Worker.swift start call",
-    "digest": "c3a5694930c80913-0408de690b053bd8",
+    "digest": "c3a5694930c80913-9662353987a9dd99",
     "claim": "precondition",
     "reason": "Kernel.Thread.trap(_:_:_:) stops where the system starts no thread. A pool that TaskExecutor asks to run every job cannot run without its threads, and the stop stands in that one function for every executor of the package.",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Executor.Stealing.swift enqueue call",
-    "digest": "733254c78c1f6285-0b17eeebcf3405bd",
+    "digest": "733254c78c1f6285-ed4c022d2c5316f6",
     "claim": "precondition",
     "reason": "TaskExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls, enqueue(_:) before shutdown() or a clock that measures in Swift.Duration.",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Executor.Stealing.swift enqueue call",
-    "digest": "68d285b553daf6fd-a24a7a8e90e984a1",
+    "digest": "68d285b553daf6fd-64aa066e01fad0ae",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Stealing.swift enqueue call",
-    "digest": "cee35ef2e0e9057b-1d01f2919d4496ba",
+    "digest": "cee35ef2e0e9057b-047d7f4a1108af2b",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Stealing.swift enqueue precondition",
-    "digest": "b3afb0336e2c7c9b-0b17eeebcf3405bd",
+    "digest": "b3afb0336e2c7c9b-ed4c022d2c5316f6",
     "claim": "precondition",
     "reason": "TaskExecutor.enqueue(_:) can neither fail nor return a job. It is reached by a job that comes from outside the workers after shutdown() closed the inbox, when no thread is left to run it.",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Executor.Stealing.swift schedule call",
-    "digest": "40ed64e00c606374-78f2175eb5d7aaca",
+    "digest": "40ed64e00c606374-09eabd17ec307c03",
     "claim": "precondition",
     "reason": "It is the body of SchedulingExecutor.enqueue(_:after:tolerance:clock:), which can neither fail nor return a job; the condition is that of enqueue(_:): no job from outside after shutdown().",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Executor.Timed.Instant.swift init precondition",
-    "digest": "7ec0903a5e7a4d75-052936e862459f13",
+    "digest": "7ec0903a5e7a4d75-c38e3af99b3e29e4",
     "claim": "precondition",
     "reason": "SchedulingExecutor.enqueue(_:after:tolerance:clock:) takes every Clock and can neither fail nor return a job; the wait of the executors measures in Swift.Duration, and a duration of another type has no conversion to it.",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Executor.Timed.Link.swift word precondition",
-    "digest": "24e336a4d290c1a5-cb5af0779477050a",
+    "digest": "24e336a4d290c1a5-6b57e8bb87ced485",
     "claim": "precondition",
     "reason": "__StackAtomicLinkProtocol.word cannot fail. The word is the address of a class instance, which is neither zero nor unaligned.",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Executor.swift enqueue precondition",
-    "digest": "0e0bf231f1563a49-902cd7001d8833a8",
+    "digest": "0e0bf231f1563a49-11c13c4f2cd1d909",
     "claim": "precondition",
     "reason": "SerialExecutor.enqueue(_:) can neither fail nor return a job. It is reached by a job that comes after shutdown() closed the inbox, when no thread is left to run it.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.swift checkIsolated precondition",
-    "digest": "43399cb36f1c9dc4-5cdb7ecfce435279",
+    "digest": "43399cb36f1c9dc4-daebfef6c1bed3b2",
     "claim": "precondition",
     "reason": "SerialExecutor.checkIsolated() can neither fail nor give an answer: the runtime calls it to stop the process where code is not on the executor it needs. isIsolatingCurrentContext() gives the answer without a stop.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.swift enqueue call",
-    "digest": "a6eee990d3d1728c-df6b1cfd1821bdb7",
+    "digest": "a6eee990d3d1728c-f54847ba0d5ea820",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.swift enqueue call",
-    "digest": "fd0301b4f8fb79ce-badaf7b6c7d11828",
+    "digest": "fd0301b4f8fb79ce-3eaf3830b434f31b",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.swift enqueue call",
-    "digest": "4b9c284a66644bd0-da2d86c6e2fd715a",
+    "digest": "4b9c284a66644bd0-3aa71d3cbcd174c9",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.swift enqueue call",
-    "digest": "3332e462ef694590-aedc0550a048a52b",
+    "digest": "3332e462ef694590-75b58dcebb2db905",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.swift enqueue call",
-    "digest": "c9ca50c7d5a799f7-2aa79475cbd425b1",
+    "digest": "c9ca50c7d5a799f7-ff3a61524cdd7594",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.swift schedule precondition",
-    "digest": "1d6790d47d178fa6-d6a96b120e5575e9",
+    "digest": "1d6790d47d178fa6-d099bf08e8bf5a24",
     "claim": "precondition",
     "reason": "It is the body of SchedulingExecutor.enqueue(_:after:tolerance:clock:), which can neither fail nor return a job; it is reached by a job that comes after shutdown() closed the inbox.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Watch.swift start call",
-    "digest": "b30afbdd7f38a551-1275a07bcaec8d10",
+    "digest": "b30afbdd7f38a551-e9fb0247d27c00df",
     "claim": "precondition",
     "reason": "Kernel.Thread.trap(_:_:_:) stops where the system starts no thread. A watch without its thread would never report, and the stop stands in that one function for the whole package.",
     "writer": 9764
   },
   {
     "place": "Sources/Thread Completion/Kernel.Completion.Actor.Series.State.swift deliver unseen",
-    "digest": "2f7bf697f2b40fc1-6b6c8657f7a7a6ae",
+    "digest": "2f7bf697f2b40fc1-938790f3d99824b9",
     "claim": "safe",
     "reason": "An UnsafeContinuation must be resumed exactly once. `deliver` takes the waiter out of `waiters` with removeFirst() in the expression that resumes it, and `add` puts each continuation in once.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Completion/Kernel.Completion.Actor.Series.State.swift wake unseen",
-    "digest": "631a5713dda083cb-937ebd0723e00f17",
+    "digest": "631a5713dda083cb-fbe119bee08479e4",
     "claim": "safe",
     "reason": "An UnsafeContinuation must be resumed exactly once. `wake` takes each waiter out of `waiters` with popLast() before it resumes it, and `add` puts each continuation in once.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Completion/Kernel.Completion.Actor.State.Table.swift note unseen",
-    "digest": "8d095f84cbc49b2a-8629885fea0c726c",
+    "digest": "8d095f84cbc49b2a-8fff75ba9205ec23",
     "claim": "safe",
     "reason": "An UnsafeContinuation must be resumed exactly once. `note` removes the notice that holds the waiter from `notices` in the condition that leads here, so no second event finds it.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Completion/Kernel.Completion.Actor.State.Table.swift wait unseen",
-    "digest": "36cb4b52040d9b58-b9de7024ccfdbc48",
+    "digest": "36cb4b52040d9b58-99860fa4016f640f",
     "claim": "safe",
     "reason": "An UnsafeContinuation must be resumed exactly once. `wait(notice:_:)` resumes the waiter only where `notices.modify` found no notice, so the waiter was stored nowhere.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Completion/Kernel.Completion.Entry.swift deinit unseen",
-    "digest": "69c7b28cc21c48df-043f97dd7dcc9bde",
+    "digest": "69c7b28cc21c48df-22eeb4a8d91ce089",
     "claim": "safe",
     "reason": "An UnsafeContinuation must be resumed exactly once. `continuation` is private to the noncopyable Entry, and its deinit, which runs once, is the only code that resumes it: resolve(with:) and cancel() only end the entry.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Event/Kernel.Event.Actor.Edge.Slot.swift resume unseen",
-    "digest": "41033ed121e82501-d538d29d1e37355a",
+    "digest": "41033ed121e82501-d7a6704f4c385c05",
     "claim": "safe",
     "reason": "An UnsafeContinuation must be resumed exactly once. `resume(_:)` takes the waiter out of the slot with `waiter.take()` in the guard before it.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Event/Kernel.Event.Actor.State.Table.swift modify unseen",
-    "digest": "3535b4f8fcafe022-55a37872dab59cc7",
+    "digest": "3535b4f8fcafe022-402ce063ddcec4f4",
     "claim": "safe",
     "reason": "Dictionary.index(forKey:) takes every key and answers nil for one it does not hold; the key handed over is the id of an event or a registration.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Event/Kernel.Event.Actor.State.Table.swift modify index",
-    "digest": "edbf85feb304e7df-55a37872dab59cc7",
+    "digest": "edbf85feb304e7df-402ce063ddcec4f4",
     "claim": "safe",
     "reason": "The index comes from `values.index(forKey: id)` in the guard before it, and nothing changes `values` between the two: `modify` holds it inout.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Event/Kernel.Event.Registration.Waiter.swift resume unseen",
-    "digest": "28beeca57c906938-6e2a3cd702727d3f",
+    "digest": "28beeca57c906938-a4cc26075fd8ffdc",
     "claim": "safe",
     "reason": "An UnsafeContinuation must be resumed exactly once. A waiter lives only in `Watched`, whose resume(_:where:) sets `first` to nil or removes it from `others` as it resumes it, and whose end() consumes the list.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Factory/Thread.Executor.Factory.swift install unseen",
-    "digest": "7444ad428475eaa5-dd69d48b39e6b884",
+    "digest": "7444ad428475eaa5-fb199426ef8cc419",
     "claim": "safe",
     "reason": "_createExecutors(factory:) takes a type and calls its `mainExecutor` and `defaultExecutor`. Both are of this type, and give the two static values Main.shared and `stealing`.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Lease/Kernel.Lease.swift span precondition",
-    "digest": "faea3e452e2cb455-240f42fcaed34149",
+    "digest": "faea3e452e2cb455-fe0b91b8093129d2",
     "claim": "safe",
     "reason": "`count` is never negative and `start + count` never passes `capacity`: filled(_:) guards both, truncate(to:) and remove(first:) guard against `count`, and append adds what an output span of `freeCapacity` bytes was given.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Lease/Kernel.Lease.swift mutableSpan precondition",
-    "digest": "5bcafd9d1db9629d-240f42fcaed34149",
+    "digest": "5bcafd9d1db9629d-fe0b91b8093129d2",
     "claim": "safe",
     "reason": "`count` is never negative and `start + count` never passes `capacity`: filled(_:) guards both, truncate(to:) and remove(first:) guard against `count`, and append adds what an output span of `freeCapacity` bytes was given.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Lease/Kernel.Lease.swift freeCapacity arithmetic",
-    "digest": "6615005fe0395fe7-6f2291d5d6d1f42b",
+    "digest": "6615005fe0395fe7-5d672ab03045eb28",
     "claim": "safe",
     "reason": "`capacity` is at least 0 by the max in init, and `count` is between 0 and `capacity`: filled(_:), truncate(to:) and remove(first:) guard it, and append adds at most `freeCapacity`.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Lease/Kernel.Lease.swift append unseen",
-    "digest": "b2e2e9a1e4054470-d48a80c14e501f52",
+    "digest": "b2e2e9a1e4054470-777e608d92163dad",
     "claim": "safe",
     "reason": "copyMemory needs a count that is not negative and bytes that are the lease's own. `count` is never negative and `start + count` never passes `capacity`: filled(_:), truncate(to:) and remove(first:) guard both.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Lease/Kernel.Lease.swift append precondition",
-    "digest": "bcfbb66a70981db9-d48a80c14e501f52",
+    "digest": "bcfbb66a70981db9-777e608d92163dad",
     "claim": "safe",
     "reason": "The count is `freeCapacity`, which is `capacity - count` and never negative, for `count` never passes `capacity`: filled(_:), truncate(to:) and remove(first:) guard it, and append adds at most `freeCapacity`.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Lease/Kernel.Lease.swift took arithmetic",
-    "digest": "85203717dde3b72a-b8e7ec5dbc2a0e97",
+    "digest": "85203717dde3b72a-f4d78a994c9f0964",
     "claim": "safe",
     "reason": "What is added is the number of bytes in the output span over `buffer`, which holds `freeCapacity` bytes, `capacity - count`; or 0 for another span. So the sum is at most `capacity`.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread Lease/Kernel.Lease.swift remove arithmetic",
-    "digest": "917eab251cb92fa7-8ea7e1ccb2f96fb9",
+    "digest": "917eab251cb92fa7-f65ef69df95cc462",
     "claim": "safe",
     "reason": "`removed` is at most `count` by the guard before it, and `start + count` never passes `capacity`, so the sum is at most `capacity`.",
     "writer": 9604
   },
   {
     "place": "Sources/Thread/Thread.Executor.Polling.Alarm.swift remove index",
-    "digest": "615d9e84638d8ed0-eabb5f82dd841716",
+    "digest": "615d9e84638d8ed0-dbffca02f1e29413",
     "claim": "safe",
     "reason": "`position` lies in 0..<count, and `count` is at most `events.count` by the min() before the loop, which does not change the number of events.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Polling.Alarm.swift remove index",
-    "digest": "fb9d0d5e4d018d78-eabb5f82dd841716",
+    "digest": "fb9d0d5e4d018d78-dbffca02f1e29413",
     "claim": "safe",
     "reason": "`kept` starts at 0 and grows by one after a write, at most once for each `position`, so it is never above `position`, which is below `events.count`.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Sharded.swift executor index",
-    "digest": "f0f86a258e41b938-530b1cfb8813e883",
+    "digest": "f0f86a258e41b938-a408cbca60de2f9a",
     "claim": "safe",
     "reason": "`turn % count` is below `executors.count`, and `executors` is a let that init(_:) fills with at least one executor, for its count is Kernel.Thread.Count.max(options.count, .one).",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Executor.Sharded.swift executor conversion",
-    "digest": "222af179d4336712-530b1cfb8813e883",
+    "digest": "222af179d4336712-a408cbca60de2f9a",
     "claim": "safe",
     "reason": "The remainder is below `executors.count`, which is an Int.",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Executor.Sharded.swift executor arithmetic",
-    "digest": "29149b9884e5746a-530b1cfb8813e883",
+    "digest": "29149b9884e5746a-a408cbca60de2f9a",
     "claim": "safe",
     "reason": "The divisor is not zero: `executors` is a let that init(_:) fills with at least one executor, for its count is Kernel.Thread.Count.max(options.count, .one).",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Executor.Timed.Link.swift take unseen",
-    "digest": "ca39fa41334dfc43-38537ca75df2c113",
+    "digest": "ca39fa41334dfc43-4246e00471d1d76c",
     "claim": "safe",
     "reason": "takeRetainedValue() needs one retain that is still held: init(_:) of the link makes it with passRetained, and take() is the only code that gives it up.",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Executor.Timed.Link.swift init unseen",
-    "digest": "52baaaa80be9d3b0-cb5af0779477050a",
+    "digest": "52baaaa80be9d3b0-6b57e8bb87ced485",
     "claim": "safe",
     "reason": "unsafeBitCast needs two types of one size: `word.bits` is a UInt and an Unmanaged is one reference, each one machine word. The stack hands back only words that `word` gave it, the address of a node the link still retains.",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Executor.Timed.Link.swift link unseen",
-    "digest": "24515196e91d3e29-3ce914a91d263fdd",
+    "digest": "24515196e91d3e29-940db55433670644",
     "claim": "safe",
     "reason": "_withUnsafeGuaranteedRef needs an object that lives for the call: the link holds the retain that init(_:) made until take().",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Executor.Timed.Link.swift link unseen",
-    "digest": "6cb00533daa66f38-3ce914a91d263fdd",
+    "digest": "6cb00533daa66f38-940db55433670644",
     "claim": "safe",
     "reason": "_withUnsafeGuaranteedRef needs an object that lives for the call: the link holds the retain that init(_:) made until take().",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Executor.fence.swift fence unseen",
-    "digest": "a8801f5209f5f16e-ff82cdf92e8de0fc",
+    "digest": "a8801f5209f5f16e-158ebf4a08208deb",
     "claim": "safe",
     "reason": "atomicMemoryFence(ordering:) takes every ordering but relaxed, and `fence()` hands over the constant .sequentiallyConsistent.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.holding.swift holding unseen",
-    "digest": "8064690f5cde2d1b-3d88a774b871bf06",
+    "digest": "8064690f5cde2d1b-4e84463b87a0d17f",
     "claim": "safe",
     "reason": "release() needs one retain that is still held: `holding` makes it with passRetained in the line before the defer, which runs once.",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Executor.swift runJob unseen",
-    "digest": "b4d0a6f2941717ff-3d88a774b871bf06",
+    "digest": "b4d0a6f2941717ff-4e84463b87a0d17f",
     "claim": "safe",
     "reason": "runSynchronously(on:) needs a job that has not run. The loops hand over only jobs that enqueue(_:) took, each popped once from the one queue that holds it: by Ready.next(_:_:), by next() of Donated, or by take() and steal of a worker, whose deque gives a job to one thief only.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.swift runJob unseen",
-    "digest": "1703f210fb260525-3d88a774b871bf06",
+    "digest": "1703f210fb260525-4e84463b87a0d17f",
     "claim": "safe",
     "reason": "runSynchronously(on:) needs a job that has not run. The loops hand over only jobs that enqueue(_:) took, each popped once from the one queue that holds it: by Ready.next(_:_:), by next() of Donated, or by take() and steal of a worker, whose deque gives a job to one thief only.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Pool.Lifecycle.Delivery.swift end unseen",
-    "digest": "edc7df606b2436b0-bf6c1570b8e1786d",
+    "digest": "edc7df606b2436b0-16b1a0dcd21fb4f4",
     "claim": "safe",
     "reason": "A CheckedContinuation must be resumed exactly once. Each caller of end(with:) has a delivery that was never stored (the refusal in submit) or that it took out of `deliveries` under the lock (resolve, close, expire).",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Pool.Lifecycle.swift deadline call",
-    "digest": "bb638bc0aca3f5b9-429685a835f49072",
+    "digest": "bb638bc0aca3f5b9-26c344ef3a961c77",
     "claim": "safe",
     "reason": "Thread.Timeout.reachable(_:) bounds the timeout to 272 years, and the clock of a pool counts from its own start, so the sum stays far below the largest Swift.Duration.",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Pool.Request.swift execute precondition",
-    "digest": "7dfaef681d1189bc-96586863bedd4c15",
+    "digest": "7dfaef681d1189bc-0cefc8a6b1b98cfa",
     "claim": "safe",
     "reason": "`operation` is taken only here, and start(on:) calls execute() once for each request: the lifecycle hands a request out in submit when a place is free, or in finish() when it removes it from `waiting`.",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Pool.swift submit precondition",
-    "digest": "4fcfb07a881c737c-f4670caca9c7b2d6",
+    "digest": "4fcfb07a881c737c-f8c87c4de074cfab",
     "claim": "safe",
     "reason": "`failure` is nil only where start(on:) ended the delivery, and it does so after execute(), which publishes an outcome on each of its paths; the outcome is taken only here.",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Timeout.Ending.swift begin unseen",
-    "digest": "b8afb75585d39edd-a715d75ab165f09c",
+    "digest": "b8afb75585d39edd-4eec784ec29c0205",
     "claim": "safe",
     "reason": "A CheckedContinuation must be resumed exactly once. begin(_:) resumes it only where an answer had already come, and then it is not stored in `waiting`.",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Timeout.Ending.swift end unseen",
-    "digest": "322b76c3bba7fb4b-d9fae29aaf53b1f5",
+    "digest": "322b76c3bba7fb4b-fb2dc6beb7d281be",
     "claim": "safe",
     "reason": "A CheckedContinuation must be resumed exactly once. end(with:before:) takes it out of `waiting` with take() under the lock, and `done` lets only one call come so far.",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Timeout.Keeper.swift sleep index",
-    "digest": "1ea2caa307f4cf74-1c0b1b2233291cf7",
+    "digest": "1ea2caa307f4cf74-c70f3a550f40e734",
     "claim": "safe",
     "reason": "Thread.Timeout.reachable(_:) bounds the limit to between zero and 272 years, which an instant that measures in Swift.Duration can be advanced by.",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Watch.Loop.swift run arithmetic",
-    "digest": "23e67acf3dadfb56-b772baf1d74ba8a1",
+    "digest": "23e67acf3dadfb56-307dd4fd69d18f6c",
     "claim": "safe",
     "reason": "`waited` is below `limit` by the test before it, and not negative, for it is the time since `start` on a clock that never goes back.",
     "writer": 9764
@@ -813,154 +813,154 @@
   },
   {
     "place": "Sources/Thread Completion/Kernel.Completion.Actor.swift init call",
-    "digest": "b2e9ad940acfc5db-40a7af1e4ef0dd08",
+    "digest": "b2e9ad940acfc5db-721579c13e38dc39",
     "claim": "precondition",
     "reason": "It runs the jobs that enqueue(_:) took, or starts the thread that does; the condition is that of the function it calls: each job is handed over once, its executor lives until the job has run, and the system starts the thread. The executor protocols let enqueue(_:) neither fail nor return a job.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread Completion/Kernel.Completion.Actor.swift init call",
-    "digest": "4fad1262c722bebd-3fa6c5a67d796efa",
+    "digest": "4fad1262c722bebd-26c81bc2aef4c50f",
     "claim": "precondition",
     "reason": "It runs the jobs that enqueue(_:) took, or starts the thread that does; the condition is that of the function it calls: each job is handed over once, its executor lives until the job has run, and the system starts the thread. The executor protocols let enqueue(_:) neither fail nor return a job.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread Event/Kernel.Event.Actor.swift init call",
-    "digest": "2a2fe752784b5570-1e86d44e4998e35a",
+    "digest": "2a2fe752784b5570-9644636c400c85b8",
     "claim": "precondition",
     "reason": "It runs the jobs that enqueue(_:) took, or starts the thread that does; the condition is that of the function it calls: each job is handed over once, its executor lives until the job has run, and the system starts the thread. The executor protocols let enqueue(_:) neither fail nor return a job.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread Event/Kernel.Event.Actor.swift init call",
-    "digest": "ff099ede491c4d41-4f282bfe8f0715b1",
+    "digest": "ff099ede491c4d41-714389b1e0f776d6",
     "claim": "precondition",
     "reason": "It runs the jobs that enqueue(_:) took, or starts the thread that does; the condition is that of the function it calls: each job is handed over once, its executor lives until the job has run, and the system starts the thread. The executor protocols let enqueue(_:) neither fail nor return a job.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Completion.Loop.Owner.swift run call",
-    "digest": "aa0129a6c27a78f4-77fac84c97ad2d77",
+    "digest": "aa0129a6c27a78f4-8700976819b96d7a",
     "claim": "precondition",
     "reason": "It runs the jobs that enqueue(_:) took, or starts the thread that does; the condition is that of the function it calls: each job is handed over once, its executor lives until the job has run, and the system starts the thread. The executor protocols let enqueue(_:) neither fail nor return a job.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Completion.Loop.Owner.swift run call",
-    "digest": "34a18e0ebc526f66-77fac84c97ad2d77",
+    "digest": "34a18e0ebc526f66-8700976819b96d7a",
     "claim": "precondition",
     "reason": "It runs the jobs that enqueue(_:) took, or starts the thread that does; the condition is that of the function it calls: each job is handed over once, its executor lives until the job has run, and the system starts the thread. The executor protocols let enqueue(_:) neither fail nor return a job.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Main.swift schedule call",
-    "digest": "12bf507f0b71ae24-cab089025aaf312d",
+    "digest": "12bf507f0b71ae24-84f7006f4fd1f1a0",
     "claim": "precondition",
     "reason": "SerialExecutor and SchedulingExecutor fix the signature, which can neither fail nor return a job; the condition is that of the function it calls: no job after shutdown(), and a clock that measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Polling.Loop.Owner.swift run call",
-    "digest": "1f4ff7d7389468d7-e976c68f9323568a",
+    "digest": "1f4ff7d7389468d7-51763de7b9f870f1",
     "claim": "precondition",
     "reason": "It runs the jobs that enqueue(_:) took, or starts the thread that does; the condition is that of the function it calls: each job is handed over once, its executor lives until the job has run, and the system starts the thread. The executor protocols let enqueue(_:) neither fail nor return a job.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Polling.Loop.Owner.swift run call",
-    "digest": "8d490ec194ef97e4-e976c68f9323568a",
+    "digest": "8d490ec194ef97e4-51763de7b9f870f1",
     "claim": "precondition",
     "reason": "It runs the jobs that enqueue(_:) took, or starts the thread that does; the condition is that of the function it calls: each job is handed over once, its executor lives until the job has run, and the system starts the thread. The executor protocols let enqueue(_:) neither fail nor return a job.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Polling.Loop.Owner.swift run call",
-    "digest": "ff70062fbd591c54-e976c68f9323568a",
+    "digest": "ff70062fbd591c54-51763de7b9f870f1",
     "claim": "precondition",
     "reason": "It runs the jobs that enqueue(_:) took, or starts the thread that does; the condition is that of the function it calls: each job is handed over once, its executor lives until the job has run, and the system starts the thread. The executor protocols let enqueue(_:) neither fail nor return a job.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Polling.Loop.Owner.swift rest call",
-    "digest": "16410d6c85c2f626-0244fc2a47a08480",
+    "digest": "16410d6c85c2f626-6185515075da1088",
     "claim": "precondition",
     "reason": "It runs the jobs that enqueue(_:) took, or starts the thread that does; the condition is that of the function it calls: each job is handed over once, its executor lives until the job has run, and the system starts the thread. The executor protocols let enqueue(_:) neither fail nor return a job.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Timed.Instant.swift init call",
-    "digest": "96ded234421b6934-320ed9ebdcefa8be",
+    "digest": "96ded234421b6934-446b6fa38f2d6049",
     "claim": "precondition",
     "reason": "SchedulingExecutor.enqueue(_:at:tolerance:clock:) takes every Clock and can neither fail nor return a job; the condition is that of init(after:clock:), a clock that measures in Swift.Duration.",
     "writer": 9764
   },
   {
     "place": "Sources/Thread/Thread.Executor.Timed.Instant.swift init index",
-    "digest": "c9890ae8a69718de-320ed9ebdcefa8be",
+    "digest": "c9890ae8a69718de-446b6fa38f2d6049",
     "claim": "precondition",
     "reason": "SchedulingExecutor.enqueue(_:at:tolerance:clock:) takes every Clock and can neither fail nor return a job. `max(instant, now)` leaves only instants from now on, and the time to each fits a Swift.Duration on ContinuousClock and SuspendingClock, whose now is not negative; for a clock of the caller's own, the condition is that it can measure the time from its now to its later instant.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Timeout.Timer.Relay.swift enqueue call",
-    "digest": "b2879a8108c87e72-51eb1ecea6fe71c1",
+    "digest": "b2879a8108c87e72-bd30ec0da2b67ef6",
     "claim": "safe",
     "reason": "The executor is that of Keeper.shared, a static that nothing shuts down or releases, so its inbox is never closed; the clock is ContinuousClock, which measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Timeout.Timer.Relay.swift enqueue call",
-    "digest": "87e8ccdbf62ef471-e95a35c8f15e21d6",
+    "digest": "87e8ccdbf62ef471-c660f01a01d8a463",
     "claim": "safe",
     "reason": "The executor is that of Keeper.shared, a static that nothing shuts down or releases, so its inbox is never closed; the clock is ContinuousClock, which measures in Swift.Duration.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Watch.swift init call",
-    "digest": "d411a9ab82834b51-ebe8cd398c5bad07",
+    "digest": "d411a9ab82834b51-6499dd7a1ce3b8f4",
     "claim": "precondition",
     "reason": "The condition is that of Kernel.Thread.trap(_:_:_:), which start(_:) calls: it stops where the system starts no thread, in the one place the package holds for that.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Loop.Owner.swift runUntilShutdown unowned",
-    "digest": "5fb04cd0a901c6ab-724256f4f9bab220",
+    "digest": "2b043f8e8483ba9e-cdf966ca27aaeb5e",
     "claim": "precondition",
     "reason": "The loop holds its executor unowned, so that the last release ends the thread. It reads it only for a job that enqueue(_:) took, whose signature SerialExecutor fixes and which cannot fail: whoever hands over a job keeps the executor until the job has run, as tasks and actors do.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.swift init call",
-    "digest": "bde81656ed467281-027e35f528f84ab8",
+    "digest": "6c9ec3c48ede0975-52f936bab09e17de",
     "claim": "precondition",
     "reason": "The condition is that of Kernel.Thread.trap(_:_:_:), which stops where the system starts no thread. An executor cannot run a job without its thread, and the stop stands in that one function for the whole package.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.swift init call",
-    "digest": "6d841157a0712fae-eac900c5f633527d",
+    "digest": "59040dbfe3321097-b1b79ea31c22ee97",
     "claim": "precondition",
     "reason": "It runs the jobs that enqueue(_:) took, or starts the thread that does; the condition is that of the function it calls: each job is handed over once, its executor lives until the job has run, and the system starts the thread. The executor protocols let enqueue(_:) neither fail nor return a job.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Loop.Owner.swift run call",
-    "digest": "8a0ae457121f373f-a32adc4df0aab55a",
+    "digest": "634a285012c7c0d1-53a9ed89ff3765f6",
     "claim": "precondition",
     "reason": "It runs the jobs that enqueue(_:) took, or starts the thread that does; the condition is that of the function it calls: each job is handed over once, its executor lives until the job has run, and the system starts the thread. The executor protocols let enqueue(_:) neither fail nor return a job.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Executor.Sharded.swift init call",
-    "digest": "a57985713e18ada9-cac57f7572112165",
+    "digest": "2a13094fec60c97c-1b36115743fd80e0",
     "claim": "precondition",
     "reason": "It runs the jobs that enqueue(_:) took, or starts the thread that does; the condition is that of the function it calls: each job is handed over once, its executor lives until the job has run, and the system starts the thread. The executor protocols let enqueue(_:) neither fail nor return a job.",
     "writer": 9924
   },
   {
     "place": "Sources/Thread/Thread.Pool.swift init call",
-    "digest": "c6834618e32c7749-b8467b1601e9ed3c",
+    "digest": "4aadf21a601468fd-0cc440ade1acfd59",
     "claim": "precondition",
     "reason": "It runs the jobs that enqueue(_:) took, or starts the thread that does; the condition is that of the function it calls: each job is handed over once, its executor lives until the job has run, and the system starts the thread. The executor protocols let enqueue(_:) neither fail nor return a job.",
     "writer": 9924
