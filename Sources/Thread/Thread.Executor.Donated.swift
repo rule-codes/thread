@@ -174,7 +174,6 @@ extension Thread.Executor.Donated {
     private func flush() -> Bool {
         queue.withLock { queue in
             schedules.withLock { schedules in
-                schedules.admit(inbox.timed)
                 guard !schedules.isEmpty else { return false }
                 schedules.flush { queue.push($0) }
                 return true

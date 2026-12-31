@@ -331,9 +331,10 @@ extension `Thread.Executor.Completion Tests` {
                 }
             }
             try failure.wait(until: { $0 != nil }, timeout: .seconds(10))
-            executor.shutdown()
             #expect(failure.withLock { $0 } == .submissionQueueFull)
+            await Thread.Executor.Test.Order.until { executor.runtime == .terminated }
             #expect(executor.runtime == .terminated)
+            executor.shutdown()
         }
     #endif
 }

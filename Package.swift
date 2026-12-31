@@ -207,6 +207,7 @@ let package = Package(
                 .target(name: "Thread"),
                 .target(name: "Thread Event"),
                 .target(name: "Thread Completion"),
+                .target(name: "Thread Lease"),
                 .product(name: "Kernel", package: "kernel", condition: .when(traits: ["Event", "Completion"])),
                 .product(name: "Kernel Completion", package: "kernel", condition: .when(traits: ["Event", "Completion"])),
                 .product(name: "Kernel Event", package: "kernel", condition: .when(traits: ["Event", "Completion"])),
