@@ -6,7 +6,7 @@ import Testing
 extension Thread.Executor.Test {
 
     static func drive(_ run: () throws -> Void) {
-        do {
+        do throws(any Swift.Error) {
             try run()
         } catch {
             Issue.record("the executor refused to run: \(error)")

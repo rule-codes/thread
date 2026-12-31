@@ -1,5 +1,6 @@
 import Kernel_Test_Support
 import Kernel_Thread
+import Standard_Library_Extensions_Test_Support
 import Synchronization
 import Testing
 
@@ -351,7 +352,7 @@ extension Thread.Executor.Test.Unit {
 
 extension Thread.Executor.Test.Unit {
 
-    @Test
+    @Test(.hang)
     func `checkIsolated off the executor's thread traps`() async {
         await Thread.Executor.Test.Turn.exit.take()
         defer { Thread.Executor.Test.Turn.exit.give() }

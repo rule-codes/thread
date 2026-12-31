@@ -91,6 +91,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/stream", branch: "main"),
         .package(url: "https://github.com/rule-codes/benchmark", branch: "main", traits: ["Clock"]),
         .package(url: "https://github.com/rule-codes/product", branch: "main", traits: ["Macro"]),
+        .package(url: "https://github.com/rule-codes/standard-library-extensions", branch: "main"),
     ],
     targets: [
         .target(
@@ -252,6 +253,7 @@ let package = Package(
                     condition: .when(platforms: [.windows])
                 ),
                 .product(name: "Stack Atomic", package: "stack"),
+                .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions"),
                 .product(name: "Benchmark", package: "benchmark"),
                 .product(name: "Benchmark Clock", package: "benchmark"),
             ]
