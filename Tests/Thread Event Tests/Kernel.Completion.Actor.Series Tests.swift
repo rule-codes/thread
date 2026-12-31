@@ -118,13 +118,15 @@
                 let listener = try Self.listener()
                 let first = try await actor.start(.accept, on: listener)
                 let second = try await actor.start(.accept, on: listener)
-                let waiting = Task { () async -> Kernel.Completion.Failure? in
+                let waiting = Task.immediate { () async -> Kernel.Completion.Failure? in
                     do throws(Kernel.Completion.Failure) {
                         _ = try await actor.next(first)
                         return nil
                     } catch { return error }
                 }
-                while first.state.withLock({ unsafe $0.waiters.isEmpty }) { await Task.yield() }
+                _ = await actor.submissions
+                let registered = first.state.withLock({ unsafe !$0.waiters.isEmpty })
+                #expect(registered)
                 let other = Task { await actor.wait(for: second, afterCancelling: waiting) }
                 #expect(await waiting.value == .cancelled)
                 await actor.cancel(second)
