@@ -76,6 +76,62 @@ struct `Thread.Executor.Loop Tests` {
     }
 
     #if !os(Windows)
+        private static func counted(_ wakes: Kernel.Thread.Test.Box<Int>) -> Thread.Executor.Completion.Loop {
+            let driver = Kernel.Completion.Driver(
+                submit: { _, _ in },
+                flush: { .zero },
+                drain: { _ in .zero },
+                wait: { _, _ in .wakeup },
+                close: {}
+            )
+            return Thread.Executor.Completion.Loop(
+                kernel: Kernel.Completion(
+                    driver: driver,
+                    wakeup: Kernel.Wakeup.Channel(signal: { wakes.withLock { $0 += 1 } }),
+                    notification: nil,
+                    capabilities: .init()
+                )
+            )
+        }
+
+        @Test
+        func `a job wakes a Completion that waits, and the next one leaves it to that wake`() async {
+            let wakes = Kernel.Thread.Test.Box(0)
+            let loop = Self.counted(wakes)
+            let hand = Thread.Executor.Test.Hand { job in
+                #expect(loop.push(job))
+            }
+            let isParked = loop.inbox.park()
+            #expect(isParked)
+            let tasks = [Task(executorPreference: hand) { 1 }, Task(executorPreference: hand) { 2 }]
+            #expect(wakes.withLock { $0 } == 1)
+
+            var links = loop.inbox.take()
+            while let link = links.next() {
+                unsafe link.job.runSynchronously(on: hand.asUnownedTaskExecutor())
+            }
+            #expect(await tasks[0].value + tasks[1].value == 3)
+        }
+
+        @Test
+        func `a timed job wakes a Completion that waits, and the next one leaves it to that wake`() async {
+            let wakes = Kernel.Thread.Test.Box(0)
+            let loop = Self.counted(wakes)
+            let hand = Thread.Executor.Test.Hand { job in
+                #expect(loop.schedule(job, at: .init(after: .zero, clock: ContinuousClock()), tolerance: .zero))
+            }
+            let isParked = loop.timed.park()
+            #expect(isParked)
+            let tasks = [Task(executorPreference: hand) { 1 }, Task(executorPreference: hand) { 2 }]
+            #expect(wakes.withLock { $0 } == 1)
+
+            var links = loop.timed.take()
+            while let link = links.next() {
+                unsafe link.take().job.runSynchronously(on: hand.asUnownedTaskExecutor())
+            }
+            #expect(await tasks[0].value + tasks[1].value == 3)
+        }
+
         @Test
         func `Polling takes a timed job among the jobs without a time once it takes no more timed ones`() async throws {
             let loop = Thread.Executor.Polling.Loop(source: Thread.Executor.Polling.Test.syntheticSource(), followsOverride: false)

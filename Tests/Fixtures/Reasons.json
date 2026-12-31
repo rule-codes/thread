@@ -784,10 +784,17 @@
     "writer": 9924
   },
   {
-    "place": "Sources/Thread/Thread.Executor.Loop.Owner.swift Thread.Executor.Loop.Owner.run call",
-    "digest": "4724b37284bc7e3f",
+    "place": "Sources/Thread/Thread.Executor.Loop.Owner.swift Thread.Executor.Loop.Owner.runUntilShutdown call",
+    "digest": "b76a32f41d09c6a9",
     "claim": "unnoticeable",
     "reason": "It orders the read of `shutdown` before the read of `holds`, and processors that keep the order of reads, such as those the tests run on, do that without it. For the others no input and no answer shows the order.",
+    "writer": 9924
+  },
+  {
+    "place": "Sources/Thread/Thread.Executor.Loop.Owner.swift Thread.Executor.Loop.Owner.runUntilShutdown call",
+    "digest": "43af63d9897685fe",
+    "claim": "unnoticeable",
+    "reason": "The loop asks `isHeld` again on every turn, so without the sleep it runs the same jobs and ends at the same moment. It only spins until the last hold is gone in place of resting, which is speed.",
     "writer": 9924
   },
   {
