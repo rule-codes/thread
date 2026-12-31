@@ -21,7 +21,6 @@ extension Thread.Executor.Stealing.Worker {
         private let deques: Deques
         private var served: Thread.Executor.Stealing.Bands<Int>
         private var rngState: UInt32
-        private var schedules: Thread.Executor.Timed.Schedules
 
         init(
             worker: Thread.Executor.Stealing.Worker,
@@ -34,7 +33,6 @@ extension Thread.Executor.Stealing.Worker {
             unsafe self.executor = executor
             self.deques = deques
             self.served = Thread.Executor.Stealing.Bands { _ in 0 }
-            self.schedules = .init(count: crew.tally)
 
             self.rngState = (UInt32(truncatingIfNeeded: worker.id.ordinal.rawValue) &+ 0x9E37_79B9) &* 2 | 1
         }
@@ -117,16 +115,9 @@ extension Thread.Executor.Stealing.Worker.Owner {
         return true
     }
 
-    func schedule(_ job: UnownedJob, at instant: Thread.Executor.Timed.Instant, tolerance: Swift.Duration) {
-        schedules.schedule(job, at: instant, tolerance: tolerance)
-    }
-
     private func ripen() -> Bool {
-        schedules.admit(crew.timed)
-        var ripe = false
         var refused: [UnownedJob] = []
-        schedules.fire { job in
-            ripe = true
+        let ripe = crew.ripen { job in
             if push(job) != nil { refused.append(job) }
         }
         for job in refused { keep(job) }
@@ -151,7 +142,9 @@ extension Thread.Executor.Stealing.Worker.Owner {
     }
 
     func next() -> UnownedJob? {
-        let admitted = admit() || ripen()
+        let received = admit()
+        let ripened = ripen()
+        let admitted = received || ripened
         if let job = take() {
             if admitted, !isEmpty { crew.notify() }
             return job
@@ -172,18 +165,19 @@ extension Thread.Executor.Stealing.Worker.Owner {
 
         while !crew.shutdown.isSet {
             if let job = next() {
+                crew.relay()
                 run(job)
                 continue
             }
             var found: UnownedJob? = nil
-            if !crew.sleep(
-                until: schedules.wake,
-                unless: {
-                    found = next()
-                    return found != nil
+            if !crew.sleep(unless: {
+                found = next()
+                return found != nil
+            }) {
+                if let job = found {
+                    crew.relay()
+                    run(job)
                 }
-            ) {
-                if let job = found { run(job) }
             }
         }
         drain()
@@ -193,8 +187,8 @@ extension Thread.Executor.Stealing.Worker.Owner {
         repeat {
             while let job = next() { run(job) }
             var due: [UnownedJob] = []
-            schedules.flush { due.append($0) }
+            crew.flush { due.append($0) }
             for job in due { run(job) }
-        } while !isEmpty || !schedules.isEmpty || !crew.close()
+        } while !isEmpty || crew.isTiming || !crew.close()
     }
 }

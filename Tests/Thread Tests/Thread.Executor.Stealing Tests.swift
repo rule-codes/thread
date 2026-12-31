@@ -323,16 +323,16 @@ extension `Thread.Executor.Stealing Tests` {
     @Test(.timeLimit(.minutes(1)))
     func `a job that comes after a worker's last look and before its sleep wakes the worker`() {
         let crew = Thread.Executor.Stealing.Crew(workers: [], timed: .init(), followsOverride: false)
+        let kept = Kept()
+        Self.schedule(on: crew, kept: kept, after: .seconds(10))
         let start = ContinuousClock.now
-        let slept = crew.sleep(
-            until: .at(.init(offset: Clock.Continuous.now.offset + .seconds(10))),
-            unless: {
-                crew.notify()
-                return false
-            }
-        )
+        let slept = crew.sleep {
+            crew.notify()
+            return false
+        }
         #expect(slept)
         #expect(ContinuousClock.now - start < .seconds(5))
+        Self.run(of: crew, kept: kept)
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -536,6 +536,17 @@ extension `Thread.Executor.Stealing Tests` {
         }
     }
 
+    private static func schedule(on crew: Thread.Executor.Stealing.Crew, kept: Kept, after delay: Swift.Duration) {
+        Task(executorPreference: kept) {}
+        for job in kept.jobs.withLock({ $0 }) {
+            crew.schedule(job, at: .init(after: delay, clock: ContinuousClock()), tolerance: .zero)
+        }
+    }
+
+    private static func run(of crew: Thread.Executor.Stealing.Crew, kept: Kept) {
+        crew.flush { job in unsafe job.runSynchronously(on: kept.asUnownedTaskExecutor()) }
+    }
+
     private static func owner(running kept: Kept) -> Thread.Executor.Stealing.Worker.Owner {
         let worker = Thread.Executor.Stealing.Worker(id: 0)
         return unsafe Thread.Executor.Stealing.Worker.Owner(
@@ -579,7 +590,7 @@ extension `Thread.Executor.Stealing Tests` {
                 return jobs
             }
             for job in jobs {
-                owner.schedule(job, at: .continuous(Clock.Continuous.now), tolerance: .zero)
+                owner.crew.schedule(job, at: .continuous(Clock.Continuous.now), tolerance: .zero)
             }
             owner.drain()
         }
@@ -625,21 +636,46 @@ extension `Thread.Executor.Stealing Tests` {
     func `wakes that no worker waits for do not cut a later sleep short`() {
         let crew = Thread.Executor.Stealing.Crew(workers: [], timed: .init(), followsOverride: false)
         #expect(
-            !crew.sleep(until: .never) {
+            !crew.sleep {
                 crew.notify()
                 return true
             }
         )
         #expect(
-            crew.sleep(until: .never) {
+            crew.sleep {
                 crew.notify()
                 crew.notify()
                 return false
             }
         )
-        let deadline = Clock.Continuous.Instant(offset: Clock.Continuous.now.offset + .milliseconds(50))
-        #expect(crew.sleep(until: .at(deadline)) { false })
-        #expect(Clock.Continuous.now >= deadline)
+        let kept = Kept()
+        let start = Clock.Continuous.now
+        Self.schedule(on: crew, kept: kept, after: .milliseconds(50))
+        #expect(crew.sleep { false })
+        #expect(Clock.Continuous.now.offset - start.offset >= .milliseconds(50))
+        Self.run(of: crew, kept: kept)
+    }
+
+    @Test(.timeLimit(.minutes(1)), .bug("https://github.com/rule-codes/Issues/issues/412"))
+    func `a timed job from a worker that stays busy runs at its time on a sleeping worker`() async {
+        let pool = Thread.Executor.Stealing(.init(count: 3))
+        for round in 0..<5 {
+            let ran = Atomic<Bool>(false)
+            let (seen, job) = await Task(executorPreference: pool) {
+                let hand = Thread.Executor.Test.Hand(then: Inline()) { job in
+                    pool.enqueue(ExecutorJob(job), after: .milliseconds(5), clock: ContinuousClock())
+                }
+                let job = Task(executorPreference: hand) { ran.store(true, ordering: .releasing) }
+                let clock = ContinuousClock()
+                let limit = clock.now.advanced(by: .seconds(3))
+                while !ran.load(ordering: .acquiring), clock.now < limit {}
+                return (ran.load(ordering: .acquiring), job)
+            }.value
+            await job.value
+            #expect(seen, "round \(round): a due job waited for the busy worker that scheduled it")
+            if !seen { break }
+        }
+        pool.shutdown()
     }
 
     @Test(.timeLimit(.minutes(1)))

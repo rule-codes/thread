@@ -92,7 +92,7 @@ extension Thread.Executor.Stealing {
     func schedule(_ job: UnownedJob, at instant: Thread.Executor.Timed.Instant, tolerance: Swift.Duration) {
         if let owner = crew.current {
             hops.record()
-            owner.schedule(job, at: instant, tolerance: tolerance)
+            owner.crew.schedule(job, at: instant, tolerance: tolerance)
             return
         }
         let link = Thread.Executor.Timed.Link(

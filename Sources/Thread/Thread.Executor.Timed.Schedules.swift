@@ -80,11 +80,15 @@ extension Thread.Executor.Timed.Schedules {
             .flatMap { left in Clock.Deadline.after(left, from: Clock.Continuous.now).instant }
     }
 
-    var wake: Clock.Continuous.Deadline {
+    var earliest: Clock.Continuous.Instant? {
         switch (continuousWake, suspendingWake) {
-        case (nil, nil): .never
-        case (let one?, nil), (nil, let one?): .at(one)
-        case (let one?, let other?): .at(min(one, other))
+        case (nil, nil): nil
+        case (let one?, nil), (nil, let one?): one
+        case (let one?, let other?): min(one, other)
         }
+    }
+
+    var wake: Clock.Continuous.Deadline {
+        earliest.map { .at($0) } ?? .never
     }
 }
