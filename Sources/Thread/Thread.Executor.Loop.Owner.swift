@@ -31,6 +31,11 @@ extension Thread.Executor.Loop.Owner {
             Self.slot.value = nil
             Thread.Executor.Current.slot.value = nil
         }
+        repeat { runUntilShutdown() } while !loop.inbox.close()
+        loop.exited.set()
+    }
+
+    private func runUntilShutdown() {
         while true {
             if let job = ready.next(loop.inbox.jobs, loop.inbox.timed) {
                 executor.run(job)
@@ -49,10 +54,7 @@ extension Thread.Executor.Loop.Owner {
                 loop.inbox.sleep(unless: { loop.holds.load(ordering: .sequentiallyConsistent) == 0 })
                 continue
             }
-            if loop.inbox.close() {
-                loop.exited.set()
-                return
-            }
+            return
         }
     }
 }
