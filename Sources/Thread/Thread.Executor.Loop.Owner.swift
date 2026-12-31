@@ -50,11 +50,8 @@ extension Thread.Executor.Loop.Owner {
                 continue
             }
             Thread.Executor.fence()
-            guard loop.holds.load(ordering: .sequentiallyConsistent) == 0 else {
-                loop.inbox.sleep(unless: { loop.holds.load(ordering: .sequentiallyConsistent) == 0 })
-                continue
-            }
-            return
+            guard loop.isHeld else { return }
+            loop.inbox.sleep(unless: { !loop.isHeld })
         }
     }
 }

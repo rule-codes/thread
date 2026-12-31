@@ -32,6 +32,8 @@ extension Thread.Executor {
 
 extension Thread.Executor.Loop {
 
+    var isHeld: Bool { holds.load(ordering: .sequentiallyConsistent) != 0 }
+
     func schedule(_ job: UnownedJob, at instant: Thread.Executor.Timed.Instant, tolerance: Swift.Duration) -> Bool {
         if let owner = Owner.slot.value, owner.loop === self {
             owner.ready.schedules.schedule(job, at: instant, tolerance: tolerance)

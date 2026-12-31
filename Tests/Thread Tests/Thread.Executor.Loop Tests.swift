@@ -1,7 +1,10 @@
 import Executor
 import Kernel_Completion
 import Kernel_Event
+import Kernel_Test_Support
+import Kernel_Thread
 import Stack_Atomic
+import Synchronizer
 import Testing
 
 @testable import Thread
@@ -19,6 +22,30 @@ struct `Thread.Executor.Loop Tests` {
         guard let link = jobs.next() else { return nil }
         unsafe link.job.runSynchronously(on: hand.asUnownedTaskExecutor())
         return task
+    }
+
+    private static func wakes(_ sleeper: Synchronizer.Blocking<1>, _ wake: @escaping @Sendable () -> Void) async {
+        let hasWoken = Kernel.Thread.Test.Box(false)
+        let other = Thread.Executor()
+        let waker = sleeper.synchronize {
+            let waker = Task(executorPreference: other) {
+                wake()
+                hasWoken.withLock { $0 = true }
+            }
+            let deadline = ContinuousClock.now + .milliseconds(100)
+            while !hasWoken.withLock({ $0 }) && ContinuousClock.now < deadline { Kernel.Thread.yield() }
+            #expect(!hasWoken.withLock { $0 })
+            #expect(sleeper.wait(condition: 0, timeout: .seconds(10)))
+            return waker
+        }
+        await waker.value
+        other.shutdown()
+    }
+
+    @Test
+    func `a wake of an inbox waits for a loop on its way to sleep, and then wakes it`() async {
+        let loop = Thread.Executor.Loop(mode: .serial, followsOverride: false)
+        await Self.wakes(loop.inbox.wait) { loop.inbox.wake() }
     }
 
     @Test
@@ -59,6 +86,12 @@ struct `Thread.Executor.Loop Tests` {
             }
             let value = try await #require(task).value
             #expect(value == 42)
+        }
+
+        @Test
+        func `a wake of Polling waits for a loop on its way to sleep, and then wakes it`() async {
+            let loop = Thread.Executor.Polling.Loop(source: Thread.Executor.Polling.Test.syntheticSource(), followsOverride: false)
+            await Self.wakes(loop.idle) { loop.wake() }
         }
 
         @Test

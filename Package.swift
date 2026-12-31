@@ -254,6 +254,7 @@ let package = Package(
                     condition: .when(platforms: [.windows])
                 ),
                 .product(name: "Stack Atomic", package: "stack"),
+                .product(name: "Synchronizer", package: "synchronizer"),
                 .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions"),
                 .product(name: "Benchmark", package: "benchmark"),
                 .product(name: "Benchmark Clock", package: "benchmark"),
