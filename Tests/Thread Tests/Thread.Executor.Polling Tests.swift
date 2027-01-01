@@ -2,6 +2,7 @@ import Dispatch
 import Kernel_Event
 import Kernel_Test_Support
 import Kernel_Thread
+import Standard_Library_Extensions_Test_Support
 import Synchronization
 import Testing
 
@@ -63,14 +64,14 @@ import Testing
     }
 
     extension `Thread.Executor.Polling Tests` {
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `construct and shutdown with the platform source completes`() throws {
             let executor = Thread.Executor.Polling(source: try Kernel.Event.Source.platform()) { _ in .continue }
             executor.shutdown()
             executor.shutdown()
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a task on the platform source runs and gives its value`() async throws {
             let executor = Thread.Executor.Polling(source: try Kernel.Event.Source.platform()) { _ in .continue }
             let value = await Task(executorPreference: executor) { 42 }.value
@@ -81,7 +82,7 @@ import Testing
 
     extension `Thread.Executor.Polling Tests` {
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
         func `enqueue during shutdown drain never overlaps a still-draining job`() async throws {
             struct State {
                 var job1Running = false
@@ -107,7 +108,7 @@ import Testing
                 executor.shutdown()
             }
 
-            try await Task.sleep(for: .milliseconds(100))
+            await Thread.Executor.Test.Order.until(polling: ContinuousClock()) { executor.runtime == .draining }
 
             Task(executorPreference: executor) {
                 let depth = activeJobs.withLock {
@@ -134,7 +135,7 @@ import Testing
     }
 
     extension `Thread.Executor.Polling Tests` {
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `each polling executor's thread lives while it is held and ends when its last reference goes, without shutdown`() async {
             let ended = Thread.Executor.Test.Ended()
             var held = (0..<50).map { _ in
@@ -143,9 +144,9 @@ import Testing
             for executor in held {
                 #expect(await Thread.Executor.Test.Ending.plant(on: executor, ended))
             }
-            #expect(Thread.Executor.Test.Ending.count(ended, 1, within: 0) == 0)
+            #expect(Thread.Executor.Test.Ending.count(ended, 1, within: .zero) == 0)
             held.removeAll()
-            #expect(Thread.Executor.Test.Ending.count(ended, 50, within: 10) == 50)
+            #expect(Thread.Executor.Test.Ending.count(ended, 50, within: .seconds(10)) == 50)
         }
     }
 
@@ -184,7 +185,7 @@ import Testing
     }
 
     extension `Thread.Executor.Polling Tests` {
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `isolation holds on the executor's thread only, and is unknown after shutdown`() async {
             let executor = Thread.Executor.Polling(
                 source: Thread.Executor.Polling.Test.syntheticSource()
@@ -212,7 +213,7 @@ import Testing
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a job on the executor reaches its source, and no other code does`() async {
             let executor = Thread.Executor.Polling(
                 source: Thread.Executor.Polling.Test.syntheticSource()
@@ -230,7 +231,7 @@ import Testing
             #expect(count() == nil)
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `an executor that may take any number of events a poll runs its jobs`() async {
             let executor = Thread.Executor.Polling(
                 source: Thread.Executor.Polling.Test.syntheticSource(),
@@ -258,7 +259,7 @@ import Testing
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `tick receives the poll error from its events, then the events of later polls`() throws {
             struct Seen {
                 var failure: Kernel.Event.Driver.Error?
@@ -285,7 +286,7 @@ import Testing
             #expect(result.counts.allSatisfy { $0 == 0 })
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
         func `halt from tick ends the loop without a shutdown`() async throws {
             let ticked = Kernel.Thread.Test.Harness(false)
             let executor = Thread.Executor.Polling(
@@ -295,12 +296,12 @@ import Testing
                 return .halt
             }
             try ticked.wait(until: { $0 }, timeout: .seconds(10))
-            await Thread.Executor.Test.Order.until { executor.runtime == .terminated }
+            await Thread.Executor.Test.Order.until(polling: ContinuousClock()) { executor.runtime == .terminated }
             #expect(executor.runtime == .terminated)
             executor.shutdown()
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `rest from tick stops the polling, and jobs still run until shutdown`() async throws {
             let ticks = Kernel.Thread.Test.Harness(0)
             let executor = Thread.Executor.Polling(
@@ -320,7 +321,7 @@ import Testing
             #expect(executor.runtime == .terminated)
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
         func `a timed job runs at its instant on an executor at rest, whose source is polled no more`() async throws {
             let ticks = Kernel.Thread.Test.Harness(0)
             let executor = Thread.Executor.Polling(
@@ -330,7 +331,7 @@ import Testing
                 return .rest
             }
             try ticks.wait(until: { $0 == 1 }, timeout: .seconds(10))
-            let ran = await Thread.Executor.Test.Timed.run(on: executor) { job, delay, tolerance in
+            let ran = await Thread.Executor.Test.Timed.run(on: executor, measuring: ContinuousClock()) { job, delay, tolerance in
                 executor.enqueue(ExecutorJob(job), after: delay, tolerance: tolerance, clock: ContinuousClock())
             }
             #expect(Thread.Executor.Test.Timed.onTime(ran), "ran at \(ran)")
@@ -339,7 +340,7 @@ import Testing
             executor.shutdown()
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a source that refuses to end a registration leaves the executor running`() async throws {
             let removed = Kernel.Thread.Test.Box(0)
             let source = Kernel.Event.Source(
@@ -370,7 +371,7 @@ import Testing
     }
 
     extension `Thread.Executor.Polling Tests` {
-        @Test(.timeLimit(.minutes(2)))
+        @Test(.hang)
         func `each job runs once under many producers`() async {
             let executor = Thread.Executor.Polling(
                 source: Thread.Executor.Polling.Test.syntheticSource()
@@ -402,7 +403,7 @@ import Testing
     }
     extension `Thread.Executor.Polling Tests` {
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `high jobs run before an earlier low job, which runs within the fairness bound`() async {
             let executor = Thread.Executor.Polling(
                 source: Thread.Executor.Polling.Test.syntheticSource()
@@ -411,7 +412,7 @@ import Testing
             let hold = await order.hold(executor)
             let tasks = await order.enqueue(high: 40, on: executor)
             order.release()
-            await Thread.Executor.Test.Order.until { order.ran.count == 41 }
+            await order.changes.until { order.ran.count == 41 }
             #expect(order.isFair)
             await hold.value
             for task in tasks { await task.value }
@@ -425,7 +426,7 @@ import Testing
 
     extension `Thread.Executor.Polling Tests` {
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a job reads the name and has the stack its executor was given`() async {
             let executor = Thread.Executor.Polling(
                 source: Thread.Executor.Polling.Test.syntheticSource(),
@@ -439,7 +440,7 @@ import Testing
             executor.shutdown()
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `an executor made without options names its thread polling`() async {
             let executor = Thread.Executor.Polling(
                 source: Thread.Executor.Polling.Test.syntheticSource()

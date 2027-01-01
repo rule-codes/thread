@@ -1,9 +1,10 @@
 import Executor
+import Standard_Library_Extensions_Test_Support
 import Testing
 
 @testable import Thread
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.hang)
 struct `Thread.Executor.Hops Tests` {
 
     private static func areSingle(
@@ -23,7 +24,7 @@ struct `Thread.Executor.Hops Tests` {
         return single
     }
 
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `a job, a job after a delay and a job at an instant are one hop each on Cooperative`() async {
         let cooperative = Thread.Executor.Cooperative()
         let single = await Self.areSingle(
@@ -36,7 +37,7 @@ struct `Thread.Executor.Hops Tests` {
         #expect(single == [true, true, true])
     }
 
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `a job, a job after a delay and a job at an instant are one hop each on Completion`() async {
         let completion = Thread.Executor.Completion(kernel: Thread.Executor.Completion.Test.syntheticKernel()) { _ in .continue }
         let single = await Self.areSingle(
@@ -50,7 +51,7 @@ struct `Thread.Executor.Hops Tests` {
     }
 
     #if !os(Windows)
-        @Test
+        @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
         func `a job, a job after a delay and a job at an instant are one hop each on Polling`() async {
             let polling = Thread.Executor.Polling(source: Thread.Executor.Polling.Test.syntheticSource()) { _ in .continue }
             let single = await Self.areSingle(
@@ -65,7 +66,7 @@ struct `Thread.Executor.Hops Tests` {
     #endif
 
     #if !(os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS))
-        @Test
+        @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
         func `a job, a job after a delay and a job at an instant are one hop each on Main.shared`() async {
             await Thread.Executor.Test.Turn.exit.take()
             defer { Thread.Executor.Test.Turn.exit.give() }

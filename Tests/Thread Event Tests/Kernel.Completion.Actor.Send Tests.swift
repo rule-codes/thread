@@ -2,6 +2,7 @@
     #if os(Linux)
         import Linux_Kernel
         import Memory
+        import Standard_Library_Extensions_Test_Support
         import Testing
 
         @_spi(Syscall) @testable import Kernel
@@ -45,7 +46,7 @@
                 return Array(received[..<total])
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `a lease sent without a copy arrives, and comes back only after the notice`() async throws {
                 let actor = try Kernel.Completion.Actor()
                 await actor.pool(count: 1, size: 65_536)
@@ -69,7 +70,7 @@
                 await actor.shutdown()
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `a send the kernel refuses gives the lease back`() async throws {
                 let actor = try Kernel.Completion.Actor()
                 await actor.pool(count: 1, size: 4096)

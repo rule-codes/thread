@@ -55,7 +55,7 @@
 
         extension Allocations {
 
-            @Test(.enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"), .timeLimit(.minutes(1)))
+            @Test(.enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"))
             func `a lease of the completion loop and its give-back allocate nothing`() async throws {
                 let actor = try Kernel.Completion.Actor()
                 await actor.pool(count: 2, size: 4096)
@@ -68,7 +68,7 @@
                 await actor.shutdown()
             }
 
-            @Test(.enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"), .timeLimit(.minutes(1)))
+            @Test(.enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"))
             func `a read into a lease allocates nothing on a task that prefers the loop's executor`() async throws {
                 let actor = try Kernel.Completion.Actor()
                 await actor.pool(count: 2, size: 4096)

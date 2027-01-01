@@ -1,5 +1,6 @@
 import Clock_Concurrency
 import Kernel_Test_Support
+import Standard_Library_Extensions_Test_Support
 import Synchronization
 import Testing
 
@@ -32,7 +33,7 @@ extension `Thread.Timeout Tests` {
         }
     }
 
-    @Suite(.timeLimit(.minutes(1)))
+    @Suite(.hang)
     struct Test {
         @Test
         func `an answer that comes within the limit is what the wait gives, and the limit never expires`() async {
@@ -72,14 +73,14 @@ extension `Thread.Timeout Tests` {
             releasing.yield()
         }
 
-        @Test
+        @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
         func `the wait gives nil only once expired has run, however long that takes`() async {
             let expired = Count()
             let answer = await Thread.Timeout.answer(
                 within: .milliseconds(20),
                 measured: .kernel,
                 expired: {
-                    Self.block(milliseconds: 50)
+                    Self.block(milliseconds: 50, on: ContinuousClock())
                     expired.add()
                 },
                 { () async -> Int in
@@ -146,19 +147,19 @@ extension `Thread.Timeout Tests` {
             #expect(expired.total == 0)
         }
 
-        @Test
+        @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
         func `an operation that blocks the thread of its executor does not hold the limit up`() async {
             let executor = Thread.Executor()
             let answer = await Thread.Timeout.answer(within: .milliseconds(100), on: executor) { () -> Int in
-                Self.block(milliseconds: 1_000)
+                Self.block(milliseconds: 1_000, on: ContinuousClock())
                 return 1
             }
             #expect(answer == nil)
         }
 
-        nonisolated static func block(milliseconds: Int) {
-            let until = ContinuousClock.now + .milliseconds(milliseconds)
-            while ContinuousClock.now < until {}
+        nonisolated static func block<Source: _Concurrency.Clock<Duration>>(milliseconds: Int, on clock: Source) {
+            let until = clock.now.advanced(by: .milliseconds(milliseconds))
+            while clock.now < until {}
         }
 
         @Test
@@ -174,7 +175,7 @@ extension `Thread.Timeout Tests` {
             #expect(!stopping.cancel())
         }
 
-        @Test
+        @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
         func `a pause lasts its time, no time is no wait, and a cancelled pause ends at once`() async {
             var started = ContinuousClock.now
             await Thread.Timeout.pause(.milliseconds(100))
@@ -213,7 +214,7 @@ extension `Thread.Timeout Tests` {
             #expect(await waiting.value == nil)
         }
 
-        @Test(arguments: [Swift.Duration(attoseconds: .max), .seconds(Int64.max)])
+        @Test(.bug("https://github.com/rule-codes/Issues/issues/428"), arguments: [Swift.Duration(attoseconds: .max), .seconds(Int64.max)])
         func `a limit longer than a clock can count does not end the wait`(limit: Swift.Duration) async {
             let clock = Clock.Test()
             await clock.advance(by: .seconds(1))
@@ -250,7 +251,7 @@ extension `Thread.Timeout Tests` {
             #expect(fired.total == 1)
         }
 
-        @Test
+        @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
         func `an answer before a clock's limit cancels the sleep that kept the limit`() async {
             let clock = Thread.Pool.Test.Heard()
             let answer = await Thread.Timeout.answer(within: .seconds(1), clock: clock, on: Thread.Executor()) {
@@ -258,7 +259,7 @@ extension `Thread.Timeout Tests` {
                 return 42
             }
             #expect(answer == 42)
-            await Thread.Executor.Test.Order.until { clock.cancelled.withLock { $0 } == 1 }
+            await Thread.Executor.Test.Order.until(polling: ContinuousClock()) { clock.cancelled.withLock { $0 } == 1 }
             #expect(clock.cancelled.withLock { $0 } == 1)
         }
 

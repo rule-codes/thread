@@ -1,3 +1,4 @@
+import Standard_Library_Extensions_Test_Support
 import Synchronization
 import Testing
 
@@ -16,7 +17,7 @@ extension `Thread.Watch Tests` {
         var total: Int { value.load(ordering: .relaxed) }
     }
 
-    @Suite(.timeLimit(.minutes(1)))
+    @Suite(.hang)
     struct Test {
         @Test
         func `an executor that runs nothing calls the action once`() async {

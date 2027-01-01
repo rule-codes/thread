@@ -7,6 +7,7 @@
     import Thread
     #if !os(Windows)
 
+        import Standard_Library_Extensions_Test_Support
         import Testing
         @_spi(Syscall) import Kernel
         import Memory
@@ -21,7 +22,7 @@
             )
             struct Witness {
                 @Suite struct `Integration` {
-                    @Test(.timeLimit(.minutes(1))) func `pipe read/write round-trip`() async throws {
+                    @Test(.hang) func `pipe read/write round-trip`() async throws {
                         let io = try IO.preferred()
                         let pipe = try Kernel.Pipe.pipe()
                         try Kernel.File.Control.set(pipe.read, blocking: .disabled)
@@ -53,7 +54,7 @@
                         #expect(received == payload)
                     }
 
-                    @Test(.timeLimit(.minutes(1))) func `ready fires on pre-filled pipe`() async throws {
+                    @Test(.hang) func `ready fires on pre-filled pipe`() async throws {
                         let io = try IO.preferred()
                         let pipe = try Kernel.Pipe.pipe()
                         try Kernel.File.Control.set(pipe.read, blocking: .disabled)
@@ -80,7 +81,7 @@
                         #expect(unsafe oneByte[0] == 0x42)
                     }
 
-                    @Test(.timeLimit(.minutes(1))) func `ready is single-shot across calls`() async throws {
+                    @Test(.hang) func `ready is single-shot across calls`() async throws {
                         let io = try IO.preferred()
                         let pipe = try Kernel.Pipe.pipe()
                         try Kernel.File.Control.set(pipe.read, blocking: .disabled)
@@ -115,7 +116,7 @@
                         )
                     }
 
-                    @Test(.timeLimit(.minutes(1))) func `close completes without error`() async throws {
+                    @Test(.hang) func `close completes without error`() async throws {
                         let io = try IO.preferred()
                         let pipe = try Kernel.Pipe.pipe()
                         let duped = try Kernel.Descriptor.Duplicate.duplicate(pipe.write)
@@ -124,7 +125,7 @@
                 }
 
                 @Suite struct `Edge Case` {
-                    @Test(.timeLimit(.minutes(1)))
+                    @Test(.hang)
                     func `read returns only after original and cancel CQEs`() async throws {
                         let (actor, backend) = Kernel.Completion.Actor.fake()
                         backend.response = { submission in
@@ -157,9 +158,7 @@
                             )
                         }
 
-                        while backend.submissions.isEmpty {
-                            try await Task.sleep(for: .milliseconds(1))
-                        }
+                        await backend.recorded.until { !backend.submissions.isEmpty }
                         task.cancel()
 
                         await #expect(throws: Basic.Error.cancelled) {

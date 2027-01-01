@@ -4,13 +4,14 @@
     #if !os(Windows)
         @_spi(Syscall) import Kernel
         import Synchronization
+        import Standard_Library_Extensions_Test_Support
         import Testing
 
         @testable import Thread_Event
 
         extension Kernel.Event.Actor.`Edge Case` {
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
             func `two tasks wait on one registration with one system call and no duplicate`() async throws {
                 let controller = Kernel.Event.Fake.Controller()
                 let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
@@ -39,7 +40,7 @@
                 await actor.shutdown()
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
             func `cancelling a registration ends every wait on it, now and later, and leaves its descriptor open`() async throws {
                 let controller = Kernel.Event.Fake.Controller()
                 let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
@@ -68,7 +69,7 @@
 
         extension Kernel.Event.Actor.`Edge Case` {
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
             func `cancelling the first wait leaves the second, and a later one, to be ended by the event`() async throws {
                 let controller = Kernel.Event.Fake.Controller()
                 let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))

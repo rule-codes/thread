@@ -7,6 +7,7 @@
         @_spi(Syscall) import Kernel
         import Memory
         import Span
+        import Standard_Library_Extensions_Test_Support
         import Testing
 
         @testable import Thread_Event
@@ -25,7 +26,7 @@
 
         extension Kernel.Event.Actor.`Concurrent Ready` {
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `two concurrent awaits on the same registration ID`() async throws {
                 let actor = try Kernel.Event.Actor()
                 let io = IO.events(on: actor)
@@ -53,7 +54,7 @@
 
         extension Kernel.Event.Actor.`Concurrent Ready` {
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `sequential io.ready calls on the same fd`() async throws {
                 let actor = try Kernel.Event.Actor()
                 let io = IO.events(on: actor)

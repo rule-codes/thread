@@ -3,6 +3,7 @@
 
     #if !os(Windows)
         @_spi(Syscall) import Kernel
+        import Standard_Library_Extensions_Test_Support
         import Testing
 
         @testable import Thread_Event
@@ -10,7 +11,7 @@
 
         extension Kernel.Event.Actor.`Edge Case` {
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `registering one descriptor twice gives two registrations`() async throws {
                 let controller = Kernel.Event.Fake.Controller()
                 let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
@@ -26,7 +27,7 @@
                 await actor.shutdown()
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `a wait on a descriptor leaves no registration behind`() async throws {
                 let actor = try Kernel.Event.Actor()
                 let pipe = try Kernel.Pipe.pipe()
@@ -39,7 +40,7 @@
                 await actor.shutdown()
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `a descriptor number that is used again waits on the new file`() async throws {
                 let actor = try Kernel.Event.Actor()
                 do {
@@ -55,7 +56,7 @@
                 await actor.shutdown()
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `an event that comes before the first wait is kept for it`() async throws {
                 let controller = Kernel.Event.Fake.Controller()
                 let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))

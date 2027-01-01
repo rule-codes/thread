@@ -6,6 +6,7 @@
     import Thread
     #if !os(Windows)
         @_spi(Syscall) import Kernel
+        import Standard_Library_Extensions_Test_Support
         import Testing
 
         @testable import Thread_Event
@@ -21,7 +22,7 @@
             )
             struct `Test` {
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `register creates valid ID and stores mapping`() throws {
                     let controller = Kernel.Event.Fake.Controller()
                     let source = Kernel.Event.Fake.make(controller: controller)
@@ -37,7 +38,7 @@
                     #expect(registration?.interest == .read)
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `register with multiple interests stores all`() throws {
                     let controller = Kernel.Event.Fake.Controller()
                     let source = Kernel.Event.Fake.make(controller: controller)
@@ -52,7 +53,7 @@
                     #expect(registration?.interest.contains(.write) == true)
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `register generates unique IDs`() throws {
                     let controller = Kernel.Event.Fake.Controller()
                     let source = Kernel.Event.Fake.make(controller: controller)
@@ -75,7 +76,7 @@
                     #expect(id1 != id3)
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `modify updates interest correctly`() throws {
                     let controller = Kernel.Event.Fake.Controller()
                     let source = Kernel.Event.Fake.make(controller: controller)
@@ -90,7 +91,7 @@
                     #expect(registration?.interest == .write)
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `modify can add interests`() throws {
                     let controller = Kernel.Event.Fake.Controller()
                     let source = Kernel.Event.Fake.make(controller: controller)
@@ -106,7 +107,7 @@
                     #expect(registration?.interest.contains(.write) == true)
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `modify can remove interests`() throws {
                     let controller = Kernel.Event.Fake.Controller()
                     let source = Kernel.Event.Fake.make(controller: controller)
@@ -121,7 +122,7 @@
                     #expect(registration?.interest == .read)
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `modify on unregistered ID throws notRegistered`() throws {
                     let controller = Kernel.Event.Fake.Controller()
                     let source = Kernel.Event.Fake.make(controller: controller)
@@ -133,7 +134,7 @@
                     }
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `deregister removes registration`() throws {
                     let controller = Kernel.Event.Fake.Controller()
                     let source = Kernel.Event.Fake.make(controller: controller)
@@ -148,7 +149,7 @@
                     #expect(controller.isRegistered(id) == false)
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `deregister is idempotent`() throws {
                     let controller = Kernel.Event.Fake.Controller()
                     let source = Kernel.Event.Fake.make(controller: controller)
@@ -163,7 +164,7 @@
                     #expect(controller.isRegistered(id) == false)
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `deregister on never-registered ID succeeds`() throws {
                     let controller = Kernel.Event.Fake.Controller()
                     let source = Kernel.Event.Fake.make(controller: controller)
@@ -172,7 +173,7 @@
                     try source.deregister(id: fakeID)
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `poll drops events for deregistered IDs`() throws {
                     let controller = Kernel.Event.Fake.Controller()
                     let source = Kernel.Event.Fake.make(controller: controller)
@@ -190,7 +191,7 @@
                     #expect(count == 0)
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `poll returns events for registered IDs`() throws {
                     let controller = Kernel.Event.Fake.Controller()
                     let source = Kernel.Event.Fake.make(controller: controller)
@@ -209,7 +210,7 @@
                     #expect(buffer[0].interest == .read)
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `poll returns multiple events in order`() throws {
                     let controller = Kernel.Event.Fake.Controller()
                     let source = Kernel.Event.Fake.make(controller: controller)
@@ -235,7 +236,7 @@
                     #expect(buffer[1].id == id2)
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `wakeup causes poll to return immediately`() throws {
                     let controller = Kernel.Event.Fake.Controller()
                     let source = Kernel.Event.Fake.make(controller: controller)
@@ -248,7 +249,7 @@
                     #expect(count == 0)
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `close cleans up state`() throws {
                     let controller = Kernel.Event.Fake.Controller()
                     let source = Kernel.Event.Fake.make(controller: controller)
@@ -258,7 +259,7 @@
 
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `simulated shutdown rejects new registrations`() throws {
                     let controller = Kernel.Event.Fake.Controller()
                     let source = Kernel.Event.Fake.make(controller: controller)
@@ -270,7 +271,7 @@
                     }
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `simulated shutdown rejects modify`() throws {
                     let controller = Kernel.Event.Fake.Controller()
                     let source = Kernel.Event.Fake.make(controller: controller)

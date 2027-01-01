@@ -8,12 +8,13 @@
         import Thread_Event
         import Thread_Completion
         import Kernel
+        import Standard_Library_Extensions_Test_Support
         import Testing
 
         enum `IO.Event.Primitives Tests` {}
 
         extension `IO.Event.Primitives Tests` {
-            @Suite(.timeLimit(.minutes(1)))
+            @Suite(.hang)
             struct `Event Primitives` {
 
                 @Test

@@ -48,7 +48,7 @@
 
     extension Allocations {
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test
         func `an edge and the wait it ends allocate nothing`() async throws {
             let actor = try Kernel.Event.Actor()
             let pipe = try Kernel.Pipe.pipe()
@@ -62,7 +62,7 @@
             await actor.shutdown()
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test
         func `a lease of the event loop and its give-back allocate nothing`() async throws {
             let actor = try Kernel.Event.Actor()
             await actor.pool(count: 2, size: 4096)

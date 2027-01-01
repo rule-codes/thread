@@ -255,11 +255,11 @@
             executor.shutdown()
         }
 
-        @Test
+        @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
         func `a job with a deadline runs no earlier than it`() async {
             let executor = Thread.Executor.Message(thread: .init())
 
-            let ran = await Thread.Executor.Test.Timed.run(on: executor) { job, delay, tolerance in
+            let ran = await Thread.Executor.Test.Timed.run(on: executor, measuring: ContinuousClock()) { job, delay, tolerance in
                 executor.enqueue(ExecutorJob(job), after: delay, tolerance: tolerance, clock: ContinuousClock())
             }
 

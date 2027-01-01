@@ -3,6 +3,7 @@
 
     #if os(Linux)
         import Linux_Kernel
+        import Standard_Library_Extensions_Test_Support
         import Testing
 
         @_spi(Syscall) @testable import Kernel
@@ -36,7 +37,7 @@
                 try #require(try Kernel.Socket.Name.local(listener).address.ipv4?.port)
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `one multishot accept gives every connection, and a cancel ends the series`() async throws {
                 let actor = try Kernel.Completion.Actor()
                 let listener = try Self.listener()
@@ -64,7 +65,7 @@
                 _ = consume listener
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `an abandoned series closes what it accepted and leaves no connection open`() async throws {
                 let actor = try Kernel.Completion.Actor()
                 let listener = try Self.listener()
@@ -84,7 +85,7 @@
                 }
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
             func `a shutdown ends every wait and refuses new ones, and a series is still given up`() async throws {
                 let actor = try Kernel.Completion.Actor()
                 let listener = try Self.listener()
@@ -102,7 +103,9 @@
                         return nil
                     } catch { return error }
                 }
-                while await actor.submissions < 2 { try await Task.sleep(for: .milliseconds(1)) }
+                while await actor.submissions < 2 {
+                    try await Task.sleep(for: .milliseconds(1))
+                }
                 await actor.shutdown()
                 #expect(await accepting.value == .shutdown)
                 #expect(await reading.value == .shutdown)
@@ -112,7 +115,7 @@
                 await actor.abandon(series)
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `a cancelled wait ends, also when the next wait takes the wakeup that told of it`() async throws {
                 let actor = try Kernel.Completion.Actor()
                 let listener = try Self.listener()
@@ -134,7 +137,7 @@
                 _ = consume listener
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `more operations in one turn than the queue holds all complete`() async throws {
                 let actor = try Kernel.Completion.Actor()
                 let count = try await Task(executorPreference: actor.executor) {

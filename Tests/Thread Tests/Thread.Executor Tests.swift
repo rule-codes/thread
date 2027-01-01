@@ -25,7 +25,7 @@ extension Thread.Executor.Test.Unit {
         executor.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `executor conforms to TaskExecutor`() async {
         let executor = Thread.Executor()
 
@@ -53,7 +53,7 @@ extension Thread.Executor.Test.Unit {
 }
 
 extension Thread.Executor.Test.Unit {
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.hang)
     func `each job runs once under many producers`() async {
         let executor = Thread.Executor()
         let producers = 8
@@ -84,7 +84,7 @@ extension Thread.Executor.Test.Unit {
 
 extension Thread.Executor.Test.`Edge Case` {
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
     func `enqueue during shutdown drain never overlaps a still-draining job`() async throws {
         struct State {
             var job1Running = false
@@ -108,7 +108,7 @@ extension Thread.Executor.Test.`Edge Case` {
             executor.shutdown()
         }
 
-        try await Task.sleep(for: .milliseconds(100))
+        await Thread.Executor.Test.Order.until(polling: ContinuousClock()) { executor.runtime == .draining }
 
         Task(executorPreference: executor) {
             let depth = activeJobs.withLock {
@@ -136,7 +136,7 @@ extension Thread.Executor.Test.`Edge Case` {
 
 extension Thread.Executor.Test.Integration {
     #if !os(Windows)
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a dropped executor does not fault while its thread exits`() async {
             await #expect(processExitsWith: .success) {
                 await withTaskGroup(of: Void.self) { group in
@@ -152,7 +152,7 @@ extension Thread.Executor.Test.Integration {
         }
     #endif
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `task executor preference executes on thread`() async {
         let executor = Thread.Executor()
 
@@ -164,7 +164,7 @@ extension Thread.Executor.Test.Integration {
         executor.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `multiple tasks execute sequentially on same executor`() async {
         let executor = Thread.Executor()
 
@@ -187,29 +187,29 @@ extension Thread.Executor.Test.Integration {
     #elseif canImport(Musl)
         import Musl
     #endif
-    import Synchronization
-
     extension Thread.Executor.Test {
         final class Ended: Sendable {
-            // SAFETY: a thread's end and the test's poll run on different threads; the count is the only state they share.
-            private let pending = Mutex<Int>(0)
+            private let pending = Kernel.Thread.Test.Harness(0)
 
             func signal() {
-                pending.withLock { $0 += 1 }
+                pending.update { $0 += 1 }
             }
 
-            func wait(within seconds: Double) -> Bool {
-                let deadline = ContinuousClock.now + .seconds(seconds)
-                while ContinuousClock.now < deadline {
-                    let taken = pending.withLock { count -> Bool in
-                        guard count > 0 else { return false }
-                        count -= 1
-                        return true
+            func wait(within timeout: Swift.Duration) -> Bool {
+                var taken = false
+                while !taken {
+                    do {
+                        try pending.wait(until: { $0 > 0 }, timeout: timeout)
+                    } catch {
+                        return false
                     }
-                    if taken { return true }
-                    usleep(1_000)
+                    pending.update { count in
+                        guard count > 0 else { return }
+                        count -= 1
+                        taken = true
+                    }
                 }
-                return false
+                return true
             }
         }
 
@@ -252,14 +252,9 @@ extension Thread.Executor.Test.Integration {
             await Task(executorPreference: executor) { plant(ended) }.value
         }
 
-        static func count(_ ended: Thread.Executor.Test.Ended, _ count: Int, within seconds: Double) -> Int {
-            let deadline = ContinuousClock.now + .seconds(seconds)
+        static func count(_ ended: Thread.Executor.Test.Ended, _ count: Int, within timeout: Swift.Duration) -> Int {
             var seen = 0
-            while seen < count {
-                let left = deadline - ContinuousClock.now
-                guard left > .zero else { break }
-                let seconds = Double(left.components.seconds) + Double(left.components.attoseconds) / 1e18
-                guard ended.wait(within: seconds) else { break }
+            while seen < count, ended.wait(within: timeout) {
                 seen += 1
             }
             return seen
@@ -267,16 +262,16 @@ extension Thread.Executor.Test.Integration {
     }
 
     extension Thread.Executor.Test.Integration {
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `each executor's thread lives while it is held and ends when its last reference goes, without shutdown`() async {
             let ended = Thread.Executor.Test.Ended()
             var held = (0..<50).map { _ in Thread.Executor() }
             for executor in held {
                 #expect(await Thread.Executor.Test.Ending.plant(on: executor, ended))
             }
-            #expect(Thread.Executor.Test.Ending.count(ended, 1, within: 0) == 0)
+            #expect(Thread.Executor.Test.Ending.count(ended, 1, within: .zero) == 0)
             held.removeAll()
-            #expect(Thread.Executor.Test.Ending.count(ended, 50, within: 10) == 50)
+            #expect(Thread.Executor.Test.Ending.count(ended, 50, within: .seconds(10)) == 50)
         }
     }
 #endif
@@ -288,7 +283,7 @@ private actor Owner {
 }
 
 extension Thread.Executor.Test.`Edge Case` {
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `an executor that its own job frees outlives the enqueue that sent the job`() async {
         await withTaskGroup(of: Void.self) { group in
             for _ in 0..<8 {
@@ -312,7 +307,7 @@ private actor Counted {
 }
 
 extension Thread.Executor.Test.Integration {
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `each call to an actor on the executor is one hop`() async {
         let counted = Counted()
         let earlier = counted.executor.hops.capture()
@@ -322,7 +317,7 @@ extension Thread.Executor.Test.Integration {
         #expect(hops <= 1_000)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `a lent body on the executor is one hop`() async {
         let counted = Counted()
         let earlier = counted.executor.hops.capture()
@@ -335,14 +330,14 @@ extension Thread.Executor.Test.Integration {
 
 extension Thread.Executor.Test.Unit {
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `high jobs run before an earlier low job, which runs within the fairness bound`() async {
         let executor = Thread.Executor()
         let order = Thread.Executor.Test.Order()
         let hold = await order.hold(executor)
         let tasks = await order.enqueue(high: 40, on: executor)
         order.release()
-        await Thread.Executor.Test.Order.until { order.ran.count == 41 }
+        await order.changes.until { order.ran.count == 41 }
         #expect(order.isFair)
         await hold.value
         for task in tasks { await task.value }
@@ -366,7 +361,7 @@ extension Thread.Executor.Test.Unit {
         }
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `an executor that runs its jobs as a task executor keeps a task on its thread across a suspension`() async {
         let executor = Thread.Executor(mode: .task)
         let isolated = await Task(executorPreference: executor) { () -> [Bool?] in
@@ -378,7 +373,7 @@ extension Thread.Executor.Test.Unit {
         executor.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `isolation holds on the executor's thread only, and is unknown after shutdown`() async {
         let executor = Thread.Executor()
         #expect(executor.isIsolatingCurrentContext() == false)
@@ -394,7 +389,7 @@ extension Thread.Executor.Test.Unit {
 
 extension Thread.Executor.Test.Unit {
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `a job reads the name its executor was given`() async {
         let executor = Thread.Executor(thread: .init(name: "ledger"))
         let name = await Task(executorPreference: executor) { Kernel.Thread.Test.name() }.value
@@ -402,7 +397,7 @@ extension Thread.Executor.Test.Unit {
         executor.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `an executor made without options names its thread executor`() async {
         let executor = Thread.Executor()
         let name = await Task(executorPreference: executor) { Kernel.Thread.Test.name() }.value
@@ -410,7 +405,7 @@ extension Thread.Executor.Test.Unit {
         executor.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `options with only a stack keep the name of the executor`() async {
         let executor = Thread.Executor(thread: .init(stack: .init(size: 1_048_576)))
         let name = await Task(executorPreference: executor) { Kernel.Thread.Test.name() }.value
@@ -418,7 +413,7 @@ extension Thread.Executor.Test.Unit {
         executor.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `a name that is too long is cut at a character`() async {
         let executor = Thread.Executor(thread: .init(name: "ledger-entries" + Swift.String(repeating: "é", count: 40)))
         let name = await Task(executorPreference: executor) { Kernel.Thread.Test.name() }.value
@@ -430,7 +425,7 @@ extension Thread.Executor.Test.Unit {
         executor.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `a job recurses deeper than the default stack on a larger one`() async {
         let executor = Thread.Executor(thread: .init(stack: .init(size: 67_108_864)))
         let depth = await Task(executorPreference: executor) { Thread.Executor.Test.Descent.descend(32 << 20) }.value

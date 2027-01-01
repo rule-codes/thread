@@ -6,6 +6,7 @@
     import Thread
     #if !os(Windows)
         @_spi(Syscall) import Kernel
+        import Standard_Library_Extensions_Test_Support
         import Testing
 
         @testable import Thread_Event
@@ -27,7 +28,7 @@
                 }
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
             func `fatal poll error: actor leaves running and register fails fast`() async throws {
                 let controller = Kernel.Event.Fake.Controller()
                 let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
@@ -45,7 +46,7 @@
                 }
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
             func `fatal poll error: wait fails fast instead of hanging`() async throws {
                 let controller = Kernel.Event.Fake.Controller()
                 let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
@@ -64,16 +65,11 @@
                         return error
                     }
                 }
-                let watchdog = Task {
-                    do { try await Task.sleep(for: .seconds(2)) } catch {}
-                    waiter.cancel()
-                }
                 let failure = await waiter.value
-                watchdog.cancel()
                 #expect(failure == .left(.shutdown))
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `explicit repeated shutdown rejects register and wait`() async throws {
                 let controller = Kernel.Event.Fake.Controller()
                 let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
@@ -94,7 +90,7 @@
             }
 
             #if compiler(>=6.4)
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `arm failure propagates typed error and rolls back sender`() async throws {
                     let controller = Kernel.Event.Fake.Controller()
                     let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
@@ -116,7 +112,7 @@
                     await actor.shutdown()
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `cancelled wait removes only its sender and preserves a same-interest survivor`()
                     async throws
                 {
@@ -132,9 +128,7 @@
                             return error
                         }
                     }
-                    while controller.armCount() < 1 {
-                        try await Task.sleep(for: .milliseconds(1))
-                    }
+                    await controller.arms.until { controller.armCount() >= 1 }
                     let survivor = Task { () async -> Kernel.Event.Failure? in
                         do throws(Kernel.Event.Failure) {
                             try await actor.wait(for: id, interest: .read)
@@ -143,9 +137,7 @@
                             return error
                         }
                     }
-                    while controller.armCount() < 2 {
-                        try await Task.sleep(for: .milliseconds(1))
-                    }
+                    await controller.arms.until { controller.armCount() >= 2 }
 
                     cancelled.cancel()
                     let cancelledFailure = await cancelled.value
@@ -158,7 +150,7 @@
                     await actor.shutdown()
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `deregister ends a pending wait with deregistered`() async throws {
                     let controller = Kernel.Event.Fake.Controller()
                     let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
@@ -172,9 +164,7 @@
                             return error
                         }
                     }
-                    while controller.armCount() < 1 {
-                        try await Task.sleep(for: .milliseconds(1))
-                    }
+                    await controller.arms.until { controller.armCount() >= 1 }
 
                     await actor.deregister(id)
                     let failure = await waiter.value
@@ -183,7 +173,7 @@
                     await actor.shutdown()
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `cancellation racing dispatch completes exactly once`() async throws {
                     let controller = Kernel.Event.Fake.Controller()
                     let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
@@ -197,9 +187,7 @@
                             return error
                         }
                     }
-                    while controller.armCount() < 1 {
-                        try await Task.sleep(for: .milliseconds(1))
-                    }
+                    await controller.arms.until { controller.armCount() >= 1 }
 
                     controller.pushEvent(Kernel.Event(id: id, interest: .read, flags: []))
                     waiter.cancel()
@@ -209,7 +197,7 @@
                     await actor.shutdown()
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `cancellation racing shutdown closes waiter and clears tables`() async throws {
                     let controller = Kernel.Event.Fake.Controller()
                     let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
@@ -223,9 +211,7 @@
                             return error
                         }
                     }
-                    while controller.armCount() < 1 {
-                        try await Task.sleep(for: .milliseconds(1))
-                    }
+                    await controller.arms.until { controller.armCount() >= 1 }
 
                     waiter.cancel()
                     await actor.shutdown()

@@ -1,5 +1,6 @@
 import Kernel_Test_Support
 import Kernel_Thread
+import Standard_Library_Extensions_Test_Support
 import Synchronization
 import Testing
 
@@ -54,31 +55,6 @@ private actor Tally {
     func mark(_ slot: Int) { runs[slot] += 1 }
 }
 
-private final class OneShot: Sendable {
-    private let resumed = Atomic<Bool>(false)
-
-    func claim() -> Bool {
-        !resumed.exchange(true, ordering: .sequentiallyConsistent)
-    }
-}
-
-private func withDeadline<T: Sendable>(
-    _ deadline: Swift.Duration = .seconds(5),
-    _ operation: @escaping @Sendable () async -> T
-) async -> T? {
-    let gate = OneShot()
-    return await withCheckedContinuation { (continuation: CheckedContinuation<T?, Never>) in
-        Task {
-            let value = await operation()
-            if gate.claim() { continuation.resume(returning: value) }
-        }
-        Task {
-            do { try await Task.sleep(for: deadline) } catch {}
-            if gate.claim() { continuation.resume(returning: nil) }
-        }
-    }
-}
-
 extension `Thread.Executor.Cooperative Tests` {
     @Test
     func `create and shutdown`() {
@@ -110,7 +86,8 @@ extension `Thread.Executor.Cooperative Tests` {
             executor.shutdown()
             let helper = Cooperator(executor)
 
-            _ = await withDeadline(.seconds(5)) { await helper.increment() }
+            Thread.Executor.Test.Turn.limit(.seconds(60))
+            await helper.increment()
         }
         if _isDebugAssertConfiguration() {
             let message = result.map { Swift.String(decoding: $0.standardErrorContent, as: UTF8.self) } ?? ""
@@ -120,7 +97,7 @@ extension `Thread.Executor.Cooperative Tests` {
 }
 
 extension `Thread.Executor.Cooperative Tests` {
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `run while another thread runs the executor is refused, and the first goes on`() async throws {
         let executor = Thread.Executor.Cooperative()
         let tally = Tally(executor, slots: 2)
@@ -134,13 +111,13 @@ extension `Thread.Executor.Cooperative Tests` {
         executor.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `run returns on shutdown from another thread`() async throws {
         let executor = Thread.Executor.Cooperative()
 
         let thread = try Thread.Executor.Test.spawn { try executor.run() }
 
-        do { try await Task.sleep(for: .milliseconds(50)) } catch {}
+        _ = await Cooperator(executor).check()
         executor.shutdown()
 
         do throws(Kernel.Thread.Error) {
@@ -149,13 +126,13 @@ extension `Thread.Executor.Cooperative Tests` {
         }
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `stop causes run to return`() async throws {
         let executor = Thread.Executor.Cooperative()
 
         let thread = try Thread.Executor.Test.spawn { try executor.run() }
 
-        do { try await Task.sleep(for: .milliseconds(50)) } catch {}
+        _ = await Cooperator(executor).check()
         executor.stop()
 
         do throws(Kernel.Thread.Error) {
@@ -166,13 +143,13 @@ extension `Thread.Executor.Cooperative Tests` {
         executor.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `stop from another thread causes run(until:) to return`() async throws {
         let executor = Thread.Executor.Cooperative()
 
         let thread = try Thread.Executor.Test.spawn { try executor.run(until: { false }) }
 
-        do { try await Task.sleep(for: .milliseconds(50)) } catch {}
+        _ = await Cooperator(executor).check()
         executor.stop()
 
         do throws(Kernel.Thread.Error) {
@@ -182,14 +159,12 @@ extension `Thread.Executor.Cooperative Tests` {
         executor.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `actor method runs on donated thread`() async throws {
         let executor = Thread.Executor.Cooperative()
         let helper = Cooperator(executor)
 
         let thread = try Thread.Executor.Test.spawn { try executor.run() }
-
-        do { try await Task.sleep(for: .milliseconds(50)) } catch {}
 
         await helper.increment()
         let result = await helper.value
@@ -203,7 +178,7 @@ extension `Thread.Executor.Cooperative Tests` {
         }
     }
 
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.hang)
     func `each job runs once under many producers`() async throws {
         let executor = Thread.Executor.Cooperative()
         let producers = 8
@@ -235,13 +210,13 @@ extension `Thread.Executor.Cooperative Tests` {
         }
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `shutdown dominates stop`() async throws {
         let executor = Thread.Executor.Cooperative()
 
         let thread = try Thread.Executor.Test.spawn { try executor.run() }
 
-        do { try await Task.sleep(for: .milliseconds(50)) } catch {}
+        _ = await Cooperator(executor).check()
 
         executor.stop()
         executor.shutdown()
@@ -255,7 +230,7 @@ extension `Thread.Executor.Cooperative Tests` {
 
 extension `Thread.Executor.Cooperative Tests` {
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `high jobs run before an earlier low job, which runs within the fairness bound`() async throws {
         let cooperative = Thread.Executor.Cooperative()
         let order = Thread.Executor.Test.Order()
@@ -285,14 +260,14 @@ extension `Thread.Executor.Cooperative Tests` {
 
             let blocker = Task { await helper.block(started: started, released: released) }
             try started.wait(until: { $0 }, timeout: .seconds(10))
-            await Thread.Executor.Test.Order.until { helper.queued.count >= 1 }
+            await helper.queued.changes.until { helper.queued.count >= 1 }
             let accepted = (0..<8).map { _ in Task { await helper.check() } }
-            await Thread.Executor.Test.Order.until { helper.queued.count >= 9 }
+            await helper.queued.changes.until { helper.queued.count >= 9 }
 
             executor.shutdown()
             let draining = executor.runtime
             let late = Task { await helper.check() }
-            await Thread.Executor.Test.Order.until { helper.queued.count >= 10 }
+            await helper.queued.changes.until { helper.queued.count >= 10 }
             released.update { $0 = true }
             try runner.join()
             await blocker.value
@@ -317,7 +292,7 @@ extension `Thread.Executor.Cooperative Tests` {
             let helper = Cooperator(executor)
             #expect(executor.runtime == .running)
             let accepted = (0..<4).map { _ in Task { await helper.check() } }
-            await Thread.Executor.Test.Order.until { helper.queued.count >= 4 }
+            await helper.queued.changes.until { helper.queued.count >= 4 }
 
             executor.shutdown()
             #expect(executor.runtime == .terminated)

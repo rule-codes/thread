@@ -2,14 +2,15 @@ import Clock_Concurrency
 import Either
 import Kernel_Test_Support
 import Kernel_Thread
+import Standard_Library_Extensions_Test_Support
 import Testing
 @testable import Thread
 
 extension Thread.Pool {
     enum Test {
-        @Suite(.timeLimit(.minutes(1))) struct Unit {}
-        @Suite(.timeLimit(.minutes(1))) struct `Edge Case` {}
-        @Suite(.timeLimit(.minutes(1))) struct Integration {}
+        @Suite(.hang) struct Unit {}
+        @Suite(.hang) struct `Edge Case` {}
+        @Suite(.hang) struct Integration {}
     }
 }
 
@@ -52,7 +53,7 @@ extension Thread.Pool.Test.Unit {
         pool.shutdown()
     }
 
-    @Test(arguments: [Swift.Duration(attoseconds: .max), .seconds(Int64.max)])
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"), arguments: [Swift.Duration(attoseconds: .max), .seconds(Int64.max)])
     func `a timeout longer than a clock can count does not end the wait`(timeout: Swift.Duration) async throws {
         let clock = Clock.Test()
         await clock.advance(by: .seconds(1))
@@ -853,18 +854,18 @@ extension Thread.Pool.Test {
 
 extension Thread.Pool.Test.`Edge Case` {
 
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `a pool cancels the timer that an earlier deadline replaces, and its last one when it shuts down`() async throws {
         let clock = Thread.Pool.Test.Heard()
         let pool = Thread.Pool(.init(workers: 1, clock: Clock.`Any`(clock)))
         try await pool.run(timeout: .seconds(2)) {}
         try await clock.base.asleep(until: clock.now.advanced(by: .seconds(2)))
         try await pool.run(timeout: .seconds(1)) {}
-        await Thread.Executor.Test.Order.until { clock.cancelled.withLock { $0 } == 1 }
+        await Thread.Executor.Test.Order.until(polling: ContinuousClock()) { clock.cancelled.withLock { $0 } == 1 }
         #expect(clock.cancelled.withLock { $0 } == 1)
         try await clock.base.asleep(until: clock.now.advanced(by: .seconds(1)))
         pool.shutdown()
-        await Thread.Executor.Test.Order.until { clock.cancelled.withLock { $0 } == 2 }
+        await Thread.Executor.Test.Order.until(polling: ContinuousClock()) { clock.cancelled.withLock { $0 } == 2 }
         #expect(clock.cancelled.withLock { $0 } == 2)
     }
 

@@ -6,6 +6,7 @@
     import Memory
     import Span
     import Synchronization
+    import Standard_Library_Extensions_Test_Support
     import Testing
     import Thread
 
@@ -17,14 +18,14 @@
         )
     )
     private struct `Default Tests` {
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `IO.default() returns an IO with a non-default executor`() async throws {
             let io = IO.default()
 
             _ = unsafe io.unownedExecutor
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `IO.default() round-trips bytes through a pipe`() async throws {
             let io = IO.default()
             let pipe = try Kernel.Pipe.pipe()

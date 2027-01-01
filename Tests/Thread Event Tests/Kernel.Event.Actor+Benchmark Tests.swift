@@ -4,6 +4,7 @@
     #if !os(Windows)
         import Benchmark
         import Kernel
+        import Standard_Library_Extensions_Test_Support
         import Testing
         #if os(Linux)
             import Linux_Kernel
@@ -43,7 +44,7 @@
 
         extension Kernel.Event.Actor.Test.Performance {
 
-            @Test(.timeLimit(.minutes(2)))
+            @Test(.hang)
             func `benchmark: a write and a read of one byte on the event loop`() async throws {
                 let actor = try Kernel.Event.Actor()
                 let io = IO.events(on: actor)
@@ -57,7 +58,7 @@
                 #expect(receipt.measurement.values.count == 10)
             }
 
-            @Test(.timeLimit(.minutes(2)))
+            @Test(.hang)
             func `benchmark: 8 producers call the event loop's actor`() async throws {
                 let actor = try Kernel.Event.Actor()
                 let receipt = try await Measure.run("event loop executor, 8 producers", operations: 8_000) {
@@ -84,7 +85,7 @@
 
             extension Kernel.Completion.Actor.Test.Performance {
 
-                @Test(.timeLimit(.minutes(2)))
+                @Test(.hang)
                 func `benchmark: a write and a read of one byte on the completion loop`() async throws {
                     let actor = try Kernel.Completion.Actor()
                     let io = IO.completions(on: actor)
@@ -97,7 +98,7 @@
                     #expect(receipt.measurement.values.count == 10)
                 }
 
-                @Test(.timeLimit(.minutes(2)))
+                @Test(.hang)
                 func `benchmark: 8 producers call the completion loop's actor`() async throws {
                     let actor = try Kernel.Completion.Actor()
                     let receipt = try await Measure.run("completion loop executor, 8 producers", operations: 8_000) {

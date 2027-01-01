@@ -6,13 +6,14 @@
     import Memory
     import Span
     import Synchronization
+    import Standard_Library_Extensions_Test_Support
     import Testing
     import Thread
 
     enum `IO.Blocking.Run Tests` {}
 
     extension `IO.Blocking.Run Tests` {
-        @Suite(.timeLimit(.minutes(1)))
+        @Suite(.hang)
         struct `IO blocking run tests` {
             @Test
             func `read/write through pipe`() async throws {

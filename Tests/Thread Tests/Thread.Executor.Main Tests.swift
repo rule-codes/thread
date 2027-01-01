@@ -1,5 +1,6 @@
 import Kernel_Test_Support
 import Kernel_Thread
+import Standard_Library_Extensions_Test_Support
 import Testing
 
 @testable import Thread
@@ -72,7 +73,7 @@ extension `Thread.Executor.Main Tests` {
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `Main.shared runs jobs until stop, until its condition holds, and not after shutdown`() async throws {
             let main = Thread.Executor.Main.shared
             let actor = OnMain()

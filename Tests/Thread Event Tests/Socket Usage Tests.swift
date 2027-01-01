@@ -5,6 +5,7 @@
     import Kernel
     import Memory
     import Synchronization
+    import Standard_Library_Extensions_Test_Support
     import Testing
     import Thread
 
@@ -89,7 +90,7 @@
 
     extension Socket.Test.Integration {
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `client-style socket sequence: connect, send, recv, close`() async throws {
             let recorder = Recorder()
             let io = fake(recorder: recorder)
@@ -111,7 +112,7 @@
             )
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `accept returns a fresh descriptor — no ready+raw_accept pattern`() async throws {
             let recorder = Recorder()
             let io = fake(recorder: recorder)

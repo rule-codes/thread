@@ -1,10 +1,11 @@
 #if !os(Windows)
     import Kernel_Thread
+    import Standard_Library_Extensions_Test_Support
     import Testing
 
     @testable import Thread
 
-    @Suite(.timeLimit(.minutes(1)))
+    @Suite(.hang)
     struct `Kernel.Thread.trap Tests` {
 
         @Test
