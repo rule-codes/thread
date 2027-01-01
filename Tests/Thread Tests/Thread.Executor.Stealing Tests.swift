@@ -630,7 +630,7 @@ extension `Thread.Executor.Stealing Tests` {
         Self.run(of: crew, kept: kept)
     }
 
-    @Test(.timeLimit(.minutes(1)), .bug("https://github.com/rule-codes/Issues/issues/412"))
+    @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/412"))
     func `a timed job from a worker that stays busy runs at its time on a sleeping worker`() async {
         let pool = Thread.Executor.Stealing(.init(count: 3))
         let far = Thread.Executor.Test.Hand(then: pool) { job in
@@ -661,7 +661,7 @@ extension `Thread.Executor.Stealing Tests` {
         await waiting?.value
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/412"))
     func `a keeper that is called away calls a sleeper to keep the time in its place`() async throws {
         let kept = Kept()
         var handed = false
