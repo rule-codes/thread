@@ -165,7 +165,6 @@ extension Thread.Executor.Stealing.Worker.Owner {
 
         while !crew.shutdown.isSet {
             if let job = next() {
-                crew.relay()
                 run(job)
                 continue
             }
@@ -174,21 +173,20 @@ extension Thread.Executor.Stealing.Worker.Owner {
                 found = next()
                 return found != nil
             }) {
-                if let job = found {
-                    crew.relay()
-                    run(job)
-                }
+                if let job = found { run(job) }
             }
         }
         drain()
     }
 
     func drain() {
+        var flushed = false
         repeat {
             while let job = next() { run(job) }
             var due: [UnownedJob] = []
             crew.flush { due.append($0) }
             for job in due { run(job) }
-        } while !isEmpty || crew.isTiming || !crew.close()
+            flushed = !due.isEmpty
+        } while flushed || !isEmpty || !crew.close()
     }
 }

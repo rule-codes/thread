@@ -17,8 +17,7 @@ extension Thread.Executor.Stealing {
 
         private let sleepers: CPU.Cache.Padded<Atomic<Int>>
         private let due: Atomic<UInt64>
-        private let kept: Atomic<Bool>
-        // SAFETY: a worker with no job must block, and a timed job runs on whichever worker is free; the lock guards the counts of workers asleep and of permits, the keeper's instant and the timed jobs, on the way to sleep, on a wake and when timed jobs come or fall due. An enqueue takes it only when sleepers says a worker sleeps, and a worker between jobs only when a timed job came or is due, or when a sleeper has to keep the time.
+        // SAFETY: a worker with no job must block, and a timed job runs on whichever worker is free; the lock guards the counts of workers asleep and of permits, the keeper's instant and the timed jobs, on the way to sleep, on a wake and when timed jobs come or fall due. An enqueue takes it only when sleepers says a worker sleeps, and a worker between jobs only when a timed job came or is due.
         private let idle: Synchronizer.Owning<2, Idle>
 
         init(workers: [Worker], timed: Thread.Executor.Timed.Count, followsOverride: Bool) {
@@ -30,7 +29,6 @@ extension Thread.Executor.Stealing {
             self.followsOverride = followsOverride
             self.sleepers = .init(Atomic<Int>(0))
             self.due = .init(.max)
-            self.kept = .init(false)
             self.idle = .init(Idle(schedules: .init(count: timed)))
         }
     }
@@ -61,8 +59,6 @@ extension Thread.Executor.Stealing.Crew {
 }
 
 extension Thread.Executor.Stealing.Crew {
-
-    var isTiming: Bool { due.load(ordering: .acquiring) != .max }
 
     func schedule(_ job: UnownedJob, at instant: Thread.Executor.Timed.Instant, tolerance: Swift.Duration) {
         signal(
@@ -106,12 +102,8 @@ extension Thread.Executor.Stealing.Crew {
     }
 
     private func retime(_ idle: inout Idle) -> Idle.Call? {
-        guard !idle.schedules.isEmpty else {
-            due.store(.max, ordering: .releasing)
-            return nil
-        }
         guard let earliest = idle.schedules.earliest else {
-            due.store(.max - 1, ordering: .releasing)
+            due.store(.max, ordering: .releasing)
             return nil
         }
         due.store(earliest.offset.ticks, ordering: .releasing)
@@ -126,11 +118,6 @@ extension Thread.Executor.Stealing.Crew {
         Thread.Executor.fence()
         guard sleepers.value.load(ordering: .sequentiallyConsistent) > 0 else { return }
         signal(idle.synchronize { $0.permit() ?? $0.rouse() })
-    }
-
-    func relay() {
-        guard isTiming, !kept.load(ordering: .acquiring), sleepers.value.load(ordering: .sequentiallyConsistent) > 0 else { return }
-        signal(idle.synchronize { idle in idle.keeper == nil ? idle.permit() : nil })
     }
 
     private func signal(_ call: Idle.Call?) {
@@ -154,7 +141,6 @@ extension Thread.Executor.Stealing.Crew {
             guard idle.permits == 0, !shutdown.isSet, idle.keeper == nil, let earliest = idle.schedules.earliest else { return nil }
             idle.asleep -= 1
             idle.keeper = earliest
-            kept.store(true, ordering: .releasing)
             return earliest
         }
         if let deadline {
@@ -171,13 +157,14 @@ extension Thread.Executor.Stealing.Crew {
     }
 
     private func keep(until deadline: Clock.Continuous.Instant) {
-        _ = idle.wait(condition: 1, until: .at(deadline)) { idle, expired -> Void? in
+        let call = idle.wait(condition: 1, until: .at(deadline)) { idle, expired -> Idle.Call?? in
             guard idle.roused || shutdown.isSet || expired else { return nil }
+            let next = idle.roused ? idle.permit() : nil
             idle.roused = false
             idle.keeper = nil
-            kept.store(false, ordering: .releasing)
-            return ()
+            return .some(next)
         }
+        signal(call ?? nil)
     }
 }
 

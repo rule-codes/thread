@@ -659,7 +659,11 @@ extension `Thread.Executor.Stealing Tests` {
     @Test(.timeLimit(.minutes(1)), .bug("https://github.com/rule-codes/Issues/issues/412"))
     func `a timed job from a worker that stays busy runs at its time on a sleeping worker`() async {
         let pool = Thread.Executor.Stealing(.init(count: 3))
-        for round in 0..<5 {
+        let far = Thread.Executor.Test.Hand(then: pool) { job in
+            pool.enqueue(ExecutorJob(job), after: .seconds(3600), clock: ContinuousClock())
+        }
+        var waiting: Task<Void, Never>?
+        for round in 0..<10 {
             let ran = Atomic<Bool>(false)
             let (seen, job) = await Task(executorPreference: pool) {
                 let hand = Thread.Executor.Test.Hand(then: Inline()) { job in
@@ -674,8 +678,46 @@ extension `Thread.Executor.Stealing Tests` {
             await job.value
             #expect(seen, "round \(round): a due job waited for the busy worker that scheduled it")
             if !seen { break }
+            if round == 4 {
+                waiting = Task(executorPreference: far) {}
+                do { try await Task.sleep(for: .milliseconds(20)) } catch {}
+            }
         }
         pool.shutdown()
+        await waiting?.value
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a keeper that is called away calls a sleeper to keep the time in its place`() async throws {
+        let kept = Kept()
+        var handed = false
+        for _ in 0..<20 where !handed {
+            let crew = Thread.Executor.Stealing.Crew(workers: [], timed: .init(), followsOverride: false)
+            Self.schedule(on: crew, kept: kept, after: .seconds(3600))
+            let first = Thread.Gate()
+            let second = Thread.Gate()
+            let called = Atomic<Bool>(false)
+            let keeper = Kernel.Thread.trap(.init(), crew) { crew in
+                first.open()
+                _ = crew.sleep { false }
+            }
+            first.wait()
+            try await Task.sleep(for: .milliseconds(10))
+            let sleeper = Kernel.Thread.trap(.init(), crew) { crew in
+                crew.notify()
+                _ = crew.sleep { false }
+                called.store(true, ordering: .releasing)
+                second.open()
+            }
+            try await Task.sleep(for: .milliseconds(100))
+            handed = called.load(ordering: .acquiring)
+            crew.end()
+            try keeper.join()
+            try sleeper.join()
+            Self.run(of: crew, kept: kept)
+            kept.jobs.withLock { $0.removeAll() }
+        }
+        #expect(handed, "no sleeper was called when the keeper was called away")
     }
 
     @Test(.timeLimit(.minutes(1)))
