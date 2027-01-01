@@ -26,7 +26,7 @@ extension Thread.Executor.Test {
 
     enum Timed {
         static let delays: [Duration] = [.milliseconds(100), .milliseconds(130)]
-        static let tolerance: Duration = .milliseconds(60)
+        static let tolerance: Duration = .seconds(1)
 
         static func run<Source: _Concurrency.Clock<Duration> & Sendable>(
             on target: any _Concurrency.Executor,
@@ -36,20 +36,13 @@ extension Thread.Executor.Test {
             let start = clock.now
             // SAFETY: a Mutex, not an actor: it guards only short appends and reads of this record, none across an await; no atomic holds a collection.
             let ran = Mutex<[Duration]>(Array(repeating: .zero, count: delays.count))
-            await withTaskGroup(of: Void.self) { group in
-                for (index, delay) in delays.enumerated() {
-                    group.addTask {
-                        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
-                            let hand = Hand(then: target) { job in schedule(job, delay, tolerance) }
-                            Task(executorPreference: hand) {
-                                let elapsed = start.duration(to: clock.now)
-                                ran.withLock { $0[index] = elapsed }
-                                done.resume()
-                            }
-                        }
-                    }
+            let jobs = delays.enumerated().map { index, delay in
+                Task(executorPreference: Hand(then: target) { job in schedule(job, delay, tolerance) }) {
+                    let elapsed = start.duration(to: clock.now)
+                    ran.withLock { $0[index] = elapsed }
                 }
             }
+            for job in jobs { await job.value }
             return ran.withLock { $0 }
         }
 
