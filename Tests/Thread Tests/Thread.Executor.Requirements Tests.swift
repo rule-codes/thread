@@ -12,18 +12,19 @@ struct `Thread.Executor.Requirements Tests` {}
 
 extension `Thread.Executor.Requirements Tests` {
 
-    static func runsAt(
+    static func runsAt<Source: _Concurrency::Clock<Duration>>(
         on target: any _Concurrency::Executor,
-        _ enqueue: @escaping @Sendable (UnownedJob, ContinuousClock.Instant) -> Void
+        measuring clock: Source,
+        _ enqueue: @escaping @Sendable (UnownedJob, Source.Instant) -> Void
     ) async -> Duration {
-        let start = ContinuousClock.now
+        let start = clock.now
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
             let hand = Thread.Executor.Test.Hand(then: target) { job in
                 enqueue(job, start.advanced(by: .milliseconds(50)))
             }
             Task(executorPreference: hand) { done.resume() }
         }
-        return ContinuousClock.now - start
+        return start.duration(to: clock.now)
     }
 
     actor Owner {
@@ -41,14 +42,17 @@ extension `Thread.Executor.Requirements Tests` {
             check()
         }
 
-        func runsOwnTimedJob(_ enqueue: @escaping @Sendable (UnownedJob) -> Void) async -> Duration {
+        func runsOwnTimedJob<Source: _Concurrency::Clock<Duration>>(
+            measuring clock: Source,
+            _ enqueue: @escaping @Sendable (UnownedJob) -> Void
+        ) async -> Duration {
             let target = executor
-            let start = ContinuousClock.now
+            let start = clock.now
             await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
                 let hand = Thread.Executor.Test.Hand(then: target) { job in enqueue(job) }
                 Task(executorPreference: hand) { @concurrent in done.resume() }
             }
-            return ContinuousClock.now - start
+            return start.duration(to: clock.now)
         }
     }
 
@@ -71,11 +75,11 @@ extension `Thread.Executor.Requirements Tests` {
         return ran.withLock { $0 }
     }
 
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `Cooperative runs a job at its instant, knows its thread, and holds a timed job of its own thread`() async throws {
         let cooperative = Thread.Executor.Cooperative()
         let running = try Thread.Executor.Test.spawn { try cooperative.run() }
-        let elapsed = await `Thread.Executor.Requirements Tests`.runsAt(on: cooperative) { job, instant in
+        let elapsed = await `Thread.Executor.Requirements Tests`.runsAt(on: cooperative, measuring: ContinuousClock()) { job, instant in
             cooperative.enqueue(ExecutorJob(job), at: instant, clock: ContinuousClock())
         }
         #expect(elapsed >= .milliseconds(50))
@@ -85,7 +89,7 @@ extension `Thread.Executor.Requirements Tests` {
             return cooperative.isIsolatingCurrentContext()
         }
         #expect(inside == true)
-        let own = await owner.runsOwnTimedJob { job in
+        let own = await owner.runsOwnTimedJob(measuring: ContinuousClock()) { job in
             cooperative.enqueue(ExecutorJob(job), after: .milliseconds(50), clock: ContinuousClock())
         }
         #expect(own >= .milliseconds(50))
@@ -94,13 +98,13 @@ extension `Thread.Executor.Requirements Tests` {
     }
 
     #if !os(Windows)
-        @Test
+        @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
         func `Polling runs a job at its instant and at shutdown one that is not due`() async throws {
             let polling = Thread.Executor.Polling(source: try Kernel.Event.Source.platform()) { events in
                 do { try events { _ in } } catch {}
                 return .continue
             }
-            let polled = await `Thread.Executor.Requirements Tests`.runsAt(on: polling) { job, instant in
+            let polled = await `Thread.Executor.Requirements Tests`.runsAt(on: polling, measuring: ContinuousClock()) { job, instant in
                 polling.enqueue(ExecutorJob(job), at: instant, clock: ContinuousClock())
             }
             #expect(polled >= .milliseconds(50))
@@ -115,7 +119,7 @@ extension `Thread.Executor.Requirements Tests` {
         }
     #endif
 
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `Completion runs a job at its instant and at shutdown one that is not due`() async {
         let kernel: Kernel.Completion
         do {
@@ -127,7 +131,7 @@ extension `Thread.Executor.Requirements Tests` {
             do { try events { _ in } } catch {}
             return .continue
         }
-        let completed = await `Thread.Executor.Requirements Tests`.runsAt(on: completion) { job, instant in
+        let completed = await `Thread.Executor.Requirements Tests`.runsAt(on: completion, measuring: ContinuousClock()) { job, instant in
             completion.enqueue(ExecutorJob(job), at: instant, clock: ContinuousClock())
         }
         #expect(completed >= .milliseconds(50))
@@ -141,7 +145,7 @@ extension `Thread.Executor.Requirements Tests` {
         )
     }
 
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `Cooperative and Stealing run a timed job that is not due when they shut down`() async {
         let cooperative = Thread.Executor.Cooperative()
         #expect(
@@ -163,11 +167,11 @@ extension `Thread.Executor.Requirements Tests` {
         )
     }
 
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `Stealing runs a job at its instant, and a timed job of its own worker`() async {
         let pool = Thread.Executor.Stealing(.init(count: 2))
         defer { pool.shutdown() }
-        let elapsed = await `Thread.Executor.Requirements Tests`.runsAt(on: pool) { job, instant in
+        let elapsed = await `Thread.Executor.Requirements Tests`.runsAt(on: pool, measuring: ContinuousClock()) { job, instant in
             pool.enqueue(ExecutorJob(job), at: instant, clock: ContinuousClock())
         }
         #expect(elapsed >= .milliseconds(50))
@@ -198,7 +202,7 @@ extension `Thread.Executor.Requirements Tests` {
     }
 
     #if !(os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS))
-        @Test
+        @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
         func `Main.shared runs until its condition holds, runs a job at its instant and knows its thread`() async {
             await Thread.Executor.Test.Turn.exit.take()
             defer { Thread.Executor.Test.Turn.exit.give() }
@@ -217,7 +221,7 @@ extension `Thread.Executor.Requirements Tests` {
                 precondition(isOnMain == true, "runUntil did not run the job its condition waits for")
                 try until.join()
                 let running = try Thread.Executor.Test.spawn { try main.run() }
-                let elapsed = await `Thread.Executor.Requirements Tests`.runsAt(on: main) { job, instant in
+                let elapsed = await `Thread.Executor.Requirements Tests`.runsAt(on: main, measuring: ContinuousClock()) { job, instant in
                     main.enqueue(ExecutorJob(job), at: instant, clock: ContinuousClock())
                 }
                 precondition(elapsed >= .milliseconds(50), "ran early")

@@ -1,7 +1,8 @@
+import Standard_Library_Extensions_Test_Support
 import Testing
 import Thread
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.hang)
 struct `Thread.String Tests` {
     @Test
     func `String in a file that imports Thread is Swift.String`() {

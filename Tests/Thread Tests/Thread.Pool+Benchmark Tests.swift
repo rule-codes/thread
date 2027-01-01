@@ -1,11 +1,12 @@
 import Benchmark
+import Standard_Library_Extensions_Test_Support
 import Testing
 
 @testable import Thread
 
 extension Thread.Executor.Test.Performance {
 
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.hang)
     func `benchmark: a pool runs one operation after another`() async throws {
         let pool = Thread.Pool(.init(workers: 1))
         let operations = 2_000

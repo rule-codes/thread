@@ -3,6 +3,7 @@
 
     #if !os(Windows)
         @_spi(Syscall) import Kernel
+        import Standard_Library_Extensions_Test_Support
         import Testing
 
         @testable import Thread_Event
@@ -37,7 +38,7 @@
 
         extension `Kernel.Event.Actor.Edge Tests`.Unit {
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `a wait after the registration makes no driver call`() async throws {
                 let controller = Kernel.Event.Fake.Controller()
                 let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
@@ -58,7 +59,7 @@
                 await actor.shutdown()
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
             func `an edge that comes before the wait is latched, once`() async throws {
                 let controller = Kernel.Event.Fake.Controller()
                 let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
@@ -82,7 +83,7 @@
 
         extension `Kernel.Event.Actor.Edge Tests`.Integration {
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `one registration serves many reads of a pipe`() async throws {
                 let actor = try Kernel.Event.Actor()
                 let pipe = try Kernel.Pipe.pipe()
@@ -99,7 +100,7 @@
                 await actor.shutdown()
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
             func `a cancelled wait ends with cancelled and empties its slot`() async throws {
                 let actor = try Kernel.Event.Actor()
                 let pipe = try Kernel.Pipe.pipe()
@@ -121,7 +122,7 @@
                 await actor.shutdown()
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
             func `deregister ends a waiter with deregistered`() async throws {
                 let actor = try Kernel.Event.Actor()
                 let pipe = try Kernel.Pipe.pipe()
@@ -138,7 +139,7 @@
                 await actor.shutdown()
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
             func `shutdown ends a waiter with shutdown`() async throws {
                 let actor = try Kernel.Event.Actor()
                 let pipe = try Kernel.Pipe.pipe()

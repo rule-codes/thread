@@ -1,11 +1,12 @@
 import Benchmark
+import Standard_Library_Extensions_Test_Support
 import Testing
 
 @testable import Thread
 
 extension Thread.Executor.Test.Performance {
 
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.hang)
     func `benchmark: enqueue and yield on one executor thread`() async throws {
         let executor = Thread.Executor()
         let operations = 10_000
@@ -20,7 +21,7 @@ extension Thread.Executor.Test.Performance {
         #expect(receipt.measurement.values.count == 10)
     }
 
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.hang)
     func `benchmark: an actor call on its own executor thread`() async throws {
         let executor = Thread.Executor()
         let sink = Thread.Executor.Test.Sink(executor)
@@ -36,7 +37,7 @@ extension Thread.Executor.Test.Performance {
         #expect(receipt.measurement.values.count == 10)
     }
 
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.hang)
     func `benchmark: an actor hop to another executor thread and back`() async throws {
         let home = Thread.Executor()
         let away = Thread.Executor()
@@ -57,7 +58,7 @@ extension Thread.Executor.Test.Performance {
 
 extension Thread.Executor.Test.Performance {
 
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.hang)
     func `benchmark: 8 producers call an actor on one executor thread`() async throws {
         let executor = Thread.Executor()
         let sinks = [Thread.Executor.Test.Sink(executor)]
@@ -70,7 +71,7 @@ extension Thread.Executor.Test.Performance {
         #expect(receipt.measurement.values.count == 10)
     }
 
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.hang)
     func `benchmark: 8 producers call actors on 4 shards`() async throws {
         let sharded = Thread.Executor.Sharded(.init(count: 4))
         let sinks = (0..<4).map { _ in
@@ -85,7 +86,7 @@ extension Thread.Executor.Test.Performance {
         #expect(receipt.measurement.values.count == 10)
     }
 
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.hang)
     func `benchmark: 8 producers yield on a stealing pool of 4 workers`() async throws {
         let pool = Thread.Executor.Stealing(.init(count: 4))
         let receipt = try await Thread.Executor.Test.measure("stealing executor, 8 producers", operations: 8_000) {
@@ -103,7 +104,7 @@ extension Thread.Executor.Test.Performance {
         #expect(receipt.measurement.values.count == 10)
     }
 
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.hang)
     func `benchmark: 8 producers call an actor on a cooperative executor`() async throws {
         let cooperative = Thread.Executor.Cooperative()
         let sinks = [Thread.Executor.Test.Sink(cooperative)]

@@ -1,4 +1,5 @@
 import Benchmark
+import Standard_Library_Extensions_Test_Support
 import Synchronization
 import Testing
 
@@ -6,7 +7,7 @@ import Testing
 
 extension Thread.Executor.Test.Performance {
 
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.hang)
     func `benchmark: a timeout timer armed and cancelled`() async throws {
         let operations = 1_000
         let receipt = try await Thread.Executor.Test.measure("timer armed and cancelled", operations: operations) {
@@ -18,7 +19,7 @@ extension Thread.Executor.Test.Performance {
         #expect(receipt.measurement.values.count == 10)
     }
 
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.hang)
     func `benchmark: an answer that comes before its timeout`() async throws {
         let operations = 1_000
         let receipt = try await Thread.Executor.Test.measure("answer before the timeout", operations: operations) {
@@ -31,7 +32,7 @@ extension Thread.Executor.Test.Performance {
         #expect(receipt.measurement.values.count == 10)
     }
 
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.hang)
     func `benchmark: a pause of one millisecond`() async throws {
         let operations = 20
         let receipt = try await Thread.Executor.Test.measure("pause of 1 ms", operations: operations) {
@@ -42,7 +43,7 @@ extension Thread.Executor.Test.Performance {
         #expect(receipt.measurement.values.count == 10)
     }
 
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
     func `benchmark: 1000 timed jobs enqueued on one executor thread`() async throws {
         let executor = Thread.Executor()
         let operations = 1_000

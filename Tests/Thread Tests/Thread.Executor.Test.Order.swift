@@ -10,6 +10,7 @@ extension Thread.Executor.Test {
         private let held = Thread.Gate()
         private let released = Thread.Gate()
         private let marked = Thread.Gate()
+        let changes = Thread.Executor.Test.Changes()
     }
 
     actor Probe {
@@ -42,10 +43,12 @@ extension Thread.Executor.Test.Order {
     func mark(_ id: Int) {
         log.withLock { $0.append(id) }
         marked.open()
+        changes.changed()
     }
 
     func hold() {
         held.open()
+        changes.changed()
         released.wait()
     }
 
@@ -53,13 +56,9 @@ extension Thread.Executor.Test.Order {
         released.open()
     }
 
-    static func until(_ condition: () -> Bool) async {
-        let deadline = ContinuousClock.now + .seconds(10)
-        while !condition() && ContinuousClock.now < deadline {
-            do {
-                try await Task.sleep(for: .milliseconds(1))
-            } catch {
-            }
+    static func until<Source: _Concurrency.Clock<Duration>>(polling clock: Source, _ condition: () -> Bool) async {
+        while !condition() && !Task.isCancelled {
+            do { try await clock.sleep(for: .milliseconds(1)) } catch {}
         }
     }
 }
@@ -76,7 +75,7 @@ extension Thread.Executor.Test.Order {
 
     func hold(_ start: () -> Task<Void, Never>) async -> Task<Void, Never> {
         let task = start()
-        await Self.until { isHeld }
+        await changes.until { isHeld }
         return task
     }
 
@@ -87,13 +86,14 @@ extension Thread.Executor.Test.Order {
     func enqueue(
         high: Int,
         queued: () -> Int,
+        changes queue: Thread.Executor.Test.Changes,
         start: (Int, TaskPriority) -> Task<Void, Never>
     ) async -> [Task<Void, Never>] {
         var tasks: [Task<Void, Never>] = []
         for (ids, priority) in [(0..<1, TaskPriority.background), (1..<(1 + high), TaskPriority.high)] {
             let before = queued()
             tasks += ids.map { start($0, priority) }
-            await Self.until { queued() - before >= ids.count }
+            await queue.until { queued() - before >= ids.count }
         }
         return tasks
     }
@@ -103,6 +103,7 @@ extension Thread.Executor.Test.Order {
         return await enqueue(
             high: high,
             queued: { queued.count },
+            changes: queued.changes,
             start: { id, priority in
                 Task(priority: priority) { await Thread.Executor.Test.Probe(queued, order: self).mark(id) }
             }

@@ -5,6 +5,7 @@
     import Kernel
     import Memory
     import Synchronization
+    import Standard_Library_Extensions_Test_Support
     import Testing
     import Thread
 
@@ -85,7 +86,7 @@
 
     extension Server.Test.Integration {
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `server lifecycle: bind → listen → accept → close`() async throws {
             let recorder = Recorder()
             let peer = Server.Address(host: "client.example", port: 54321)

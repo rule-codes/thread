@@ -5,6 +5,7 @@
     import Kernel
     import Memory
     import Synchronization
+    import Standard_Library_Extensions_Test_Support
     import Testing
     import Thread
 
@@ -28,7 +29,7 @@
 
     extension `Runner Tests`.Unit {
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `Runner stores the backend actor and the shutdown closure`() async {
             let counter = Counter()
             let backend = Backend()
@@ -60,7 +61,7 @@
             #expect(retained == nil)
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `each shutdown call reaches the supplied implementation`() async {
             let counter = Counter()
             let runner = IO<Int>.Runner(

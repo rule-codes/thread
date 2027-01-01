@@ -2,6 +2,7 @@
     #if !os(Windows)
         @_spi(Syscall) import Kernel
         import Memory
+        import Standard_Library_Extensions_Test_Support
         import Testing
         import Thread
 
@@ -240,7 +241,7 @@
                             return nil
                         } catch { return error }
                     }
-                    while backend.submissions.count < 2 { try await Task.sleep(for: .milliseconds(1)) }
+                    await backend.recorded.until { backend.submissions.count >= 2 }
                     #expect(await actor.notices == .zero)
 
                     await actor.dispatch(Kernel.Completion.Event(token: 1, result: .init(rawValue: 0), flags: .notice))
@@ -317,7 +318,7 @@
                     await actor.shutdown()
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `a shutdown cancels a series and ends a wait on it, also when the driver never answers`() async throws {
                     let (actor, backend) = Kernel.Completion.Actor.fake()
                     let pipe = try Kernel.Pipe.pipe()
@@ -331,27 +332,29 @@
                     #expect(backend.cancels == [series.token])
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang)
                 func `a series released from any thread is cancelled by the loop`() async throws {
                     let (actor, backend) = Kernel.Completion.Actor.fake()
                     let pipe = try Kernel.Pipe.pipe()
                     let series = try await actor.start(.accept, on: pipe.read)
 
                     actor.release(series)
-                    while backend.cancels.isEmpty { try await Task.sleep(for: .milliseconds(1)) }
+                    await backend.recorded.until { !backend.cancels.isEmpty }
 
                     #expect(backend.cancels == [series.token])
                     await actor.shutdown()
                 }
 
-                @Test(.enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"))
+                @Test(.enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"), .bug("https://github.com/rule-codes/Issues/issues/428"))
                 func `a series given up while events of it wait gives their buffers back`() async throws {
                     let actor = try Kernel.Completion.Actor()
                     try await actor.provide(group: .init(7), count: 1, size: 256)
                     let pair = try `Kernel.Completion.Actor.Send Tests`.pair()
                     let series = try await actor.start(.receive(address: 0, length: 0), on: pair.server, group: .init(7), flags: .bufferSelect)
                     try `Kernel.Lease Tests`.write(`Kernel.Lease Tests`.message, to: pair.client)
-                    while series.state.withLock({ $0.events.isEmpty }) { try await Task.sleep(for: .milliseconds(1)) }
+                    while series.state.withLock({ $0.events.isEmpty }) {
+                        try await Task.sleep(for: .milliseconds(1))
+                    }
 
                     await actor.abandon(series)
 

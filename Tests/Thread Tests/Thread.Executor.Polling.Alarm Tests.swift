@@ -2,6 +2,7 @@
 
     import Kernel_Event
     import Kernel_Test_Support
+    import Standard_Library_Extensions_Test_Support
     import Testing
 
     @testable import Thread
@@ -142,7 +143,7 @@
             source.close()
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `a polling executor gives its timer back once, also where the source refuses`() async {
             for refused in [false, true] {
                 let calls = Kernel.Thread.Test.Box<[Call]>([])

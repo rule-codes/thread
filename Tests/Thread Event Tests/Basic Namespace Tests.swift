@@ -5,13 +5,14 @@
     import Kernel
     import Memory
     import Synchronization
+    import Standard_Library_Extensions_Test_Support
     import Testing
     import Thread
 
     enum `Basic Tests` {}
 
     extension `Basic Tests` {
-        @Suite(.timeLimit(.minutes(1)))
+        @Suite(.hang)
         struct `Test` {
             @Suite struct `Unit` {}
             @Suite struct `Edge Case` {}

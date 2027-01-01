@@ -1,5 +1,6 @@
 import Kernel_Test_Support
 import Kernel_Thread
+import Standard_Library_Extensions_Test_Support
 import Testing
 
 @testable import Thread
@@ -58,7 +59,7 @@ extension Thread.Executor.Sharded.Test.Unit {
         pool.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `a pool asked for no threads has one, which every index names`() async {
         let pool = Thread.Executor.Sharded(.init(count: 0))
         #expect(pool.count == 1)
@@ -88,7 +89,7 @@ extension Thread.Executor.Sharded.Test.Unit {
         #expect(options.override == .ignored)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `tracked priority runs jobs correctly`() async {
         let pool = Thread.Executor.Sharded(
             .init(count: 2, override: .tracked)
@@ -107,7 +108,7 @@ extension Thread.Executor.Sharded.Test.Unit {
         pool.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `isIsolatingCurrentContext returns true from shard thread`() async {
         let pool = Thread.Executor.Sharded(.init(count: 2))
         let shard = pool.next()
@@ -150,7 +151,7 @@ extension Thread.Executor.Sharded.Test.Integration {
         pool.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `tasks on different executors run independently`() async {
         let pool = Thread.Executor.Sharded(.init(count: 2))
 
@@ -180,12 +181,12 @@ extension Thread.Executor.Sharded.Test.Unit {
         return names
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `each shard has the given name with its position`() async {
         #expect(await Self.names(.init(name: "shard")) == ["shard-0", "shard-1"])
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `an executor made without options names its threads sharded`() async {
         #expect(await Self.names(.init()) == ["sharded-0", "sharded-1"])
     }
@@ -193,7 +194,7 @@ extension Thread.Executor.Sharded.Test.Unit {
 
 extension Thread.Executor.Sharded.Test.Unit {
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
     func `a pool drains while one of its shards still runs a job and no other takes any`() async {
         let pool = Thread.Executor.Sharded(.init(count: 2))
         let started = Thread.Gate()
@@ -204,7 +205,7 @@ extension Thread.Executor.Sharded.Test.Unit {
         }
         started.wait()
         let shutdown = Task.detached { pool.shutdown() }
-        await Thread.Executor.Test.Order.until { pool.runtime != .running }
+        await Thread.Executor.Test.Order.until(polling: ContinuousClock()) { pool.runtime != .running }
         #expect(pool.runtime == .draining)
         release.open()
         await job.value

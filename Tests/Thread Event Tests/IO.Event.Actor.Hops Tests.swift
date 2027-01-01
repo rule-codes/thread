@@ -2,6 +2,7 @@
     #if !os(Windows) && !DEBUG
         @_spi(Syscall) import Kernel
         import Kernel_Event
+        import Standard_Library_Extensions_Test_Support
         import Testing
 
         @testable import Thread_Event
@@ -41,7 +42,7 @@
 
         extension Kernel.Event.Actor.Performance {
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `a pipe round is a hop per operation, and the lent form is one hop`() async throws {
                 let actor = try Kernel.Event.Actor()
                 let pipe = try Kernel.Pipe.pipe()

@@ -5,6 +5,7 @@
         #endif
         import Linux_Kernel
         import Memory
+        import Standard_Library_Extensions_Test_Support
         import Testing
 
         @_spi(Syscall) @testable import Kernel
@@ -40,7 +41,7 @@
                 }
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `a lease from the pool is filled, read and given back`() async throws {
                 let actor = try Kernel.Completion.Actor()
                 await actor.pool(count: 1, size: 4096)
@@ -61,7 +62,7 @@
                 await actor.shutdown()
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `the kernel reads into a lease from the pool`() async throws {
                 let actor = try Kernel.Completion.Actor()
                 await actor.pool(count: 1, size: 4096)
@@ -79,7 +80,7 @@
                 await actor.shutdown()
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `the kernel writes from a lease of the pool and of a registered slot`() async throws {
                 let actor = try Kernel.Completion.Actor()
                 await actor.pool(count: 1, size: 4096)
@@ -108,7 +109,7 @@
                 await actor.shutdown()
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `a lease larger than the pool's buffers, or with no pool, is refused`() async throws {
                 let actor = try Kernel.Completion.Actor()
                 await #expect(throws: Kernel.Lease.Error.absent) {
@@ -121,7 +122,7 @@
                 await actor.shutdown()
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `a lease of a registered slot is filled, read and given back`() async throws {
                 let actor = try Kernel.Completion.Actor()
                 await #expect(throws: Kernel.Lease.Error.absent) {
@@ -149,7 +150,7 @@
                 #expect(Self.bytes(of: again) == [Self.message[0]])
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `a lease of the buffer the kernel chose is read and given back`() async throws {
                 let actor = try Kernel.Completion.Actor()
                 try await actor.provide(group: .init(7), count: 1, size: 256)
@@ -181,7 +182,7 @@
                 }
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `a lease given back on another task is used again`() async throws {
                 let actor = try Kernel.Completion.Actor()
                 await actor.pool(count: 1, size: 64)
@@ -196,7 +197,7 @@
                 await actor.shutdown()
             }
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `shutdown does not wait for a lease that is out, and the lease stays usable`() async throws {
                 let completion = try Kernel.Completion.Actor()
                 await completion.pool(count: 1, size: 64)
@@ -232,16 +233,15 @@
                     return pages.map { $0 * sysconf(Int32(_SC_PAGESIZE)) }
                 }
 
-                static func isFreed(since before: Int) async -> Bool {
+                static func isFreed<Source: _Concurrency.Clock<Swift.Duration>>(since before: Int, polling clock: Source) async -> Bool {
                     let freed = { mapped().map { $0 - before < 10 << 29 } ?? false }
-                    let deadline = ContinuousClock.now + .seconds(10)
-                    while !freed() && ContinuousClock.now < deadline {
-                        do { try await Task.sleep(for: .milliseconds(1)) } catch {}
+                    while !freed() && !Task.isCancelled {
+                        do { try await clock.sleep(for: .milliseconds(1)) } catch {}
                     }
                     return freed()
                 }
 
-                @Test(.timeLimit(.minutes(1)))
+                @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
                 func `an actor freed without shutdown, or given a second pool, frees its buffers`() async {
                     await #expect(processExitsWith: .success) {
                         let before = try #require(`Kernel.Lease Tests`.mapped())
@@ -255,12 +255,12 @@
                                 try await events.lease(minimum: 1).release()
                             }
                         }
-                        #expect(await `Kernel.Lease Tests`.isFreed(since: before))
+                        #expect(await `Kernel.Lease Tests`.isFreed(since: before, polling: ContinuousClock()))
                     }
                 }
             #endif
 
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `a lease from the pool of the event loop is filled, read and given back`() async throws {
                 let actor = try Kernel.Event.Actor()
                 await #expect(throws: Kernel.Lease.Error.absent) {

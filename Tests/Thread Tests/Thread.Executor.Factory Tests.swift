@@ -1,5 +1,6 @@
 #if !(os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS))
     @_spi(ExperimentalCustomExecutors) import _Concurrency
+    import Standard_Library_Extensions_Test_Support
     import Testing
     import Thread
 
@@ -9,7 +10,7 @@
 
     extension `Thread.Executor.Factory Tests` {
 
-        @Suite(.timeLimit(.minutes(1)))
+        @Suite(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
         struct Test {
 
             @Test

@@ -7,6 +7,7 @@ extension Thread.Executor.Test {
     final class Queued<Base: _Concurrency.Executor>: _Concurrency.Executor {
         let base: Base
         private let returned = Atomic<Int>(0)
+        let changes = Thread.Executor.Test.Changes()
 
         init(_ base: Base) {
             self.base = base
@@ -23,6 +24,7 @@ extension Thread.Executor.Test.Queued {
         Thread.Executor.holding(self) {
             base.enqueue(ExecutorJob(unowned))
             returned.wrappingAdd(1, ordering: .releasing)
+            changes.changed()
         }
     }
 }

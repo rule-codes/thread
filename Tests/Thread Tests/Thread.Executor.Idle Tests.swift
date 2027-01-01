@@ -1,11 +1,12 @@
 import Executor
 import Kernel_Test_Support
 import Kernel_Thread
+import Standard_Library_Extensions_Test_Support
 import Testing
 
 @testable import Thread
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.hang)
 struct `Thread.Executor.Idle Tests` {
 
     private static func instant(_ seconds: Int64) -> Clock.Continuous.Instant {
@@ -84,7 +85,7 @@ struct `Thread.Executor.Idle Tests` {
         #expect(count.withLock { $0 } == 2)
     }
 
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `a timed job due before the period ends runs, and shutdown reclaims nothing`() async {
         let count = Kernel.Thread.Test.Box(0)
         let (executor, _) = Self.reclaiming(after: .seconds(3600), count)

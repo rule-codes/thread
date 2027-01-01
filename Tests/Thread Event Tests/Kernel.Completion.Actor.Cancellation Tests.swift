@@ -3,12 +3,13 @@
 
     #if os(Linux)
         import Linux_Kernel
+        import Standard_Library_Extensions_Test_Support
         import Testing
 
         @_spi(Syscall) @testable import Kernel
         @testable import Thread_Completion
 
-        @Suite(.serialized, .enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"), .timeLimit(.minutes(1)))
+        @Suite(.serialized, .enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"), .hang)
         struct `Kernel.Completion.Actor.Cancellation Tests` {
 
             @Test
@@ -59,7 +60,7 @@
                 await actor.shutdown()
             }
 
-            @Test
+            @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
             func `a completion that is in the queue when a series is asked is taken at once`() async throws {
                 let actor = try Kernel.Completion.Actor()
                 let listener = Held.Listener(try `Kernel.Completion.Actor.Series Tests`.listener())

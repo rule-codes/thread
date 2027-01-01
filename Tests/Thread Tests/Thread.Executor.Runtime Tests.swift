@@ -1,5 +1,6 @@
 import Kernel_Test_Support
 import Kernel_Thread
+import Standard_Library_Extensions_Test_Support
 import Testing
 
 @testable import Thread
@@ -97,8 +98,9 @@ extension Executor.Runtime.Test {
         var released = false
     }
 
-    static func drain(
+    static func drain<Source: _Concurrency.Clock<Swift.Duration>>(
         _ executor: some TaskExecutor,
+        polling clock: Source,
         isolated: @escaping @Sendable () -> Bool?,
         runtime: @escaping @Sendable () -> Executor.Runtime,
         shutdown: @escaping @Sendable () -> Void
@@ -112,11 +114,7 @@ extension Executor.Runtime.Test {
 
         let accepted = (0..<8).map { _ in Task(executorPreference: executor) { isolated() } }
         let ending = try Kernel.Thread.spawn { shutdown() }
-        var waited = 0
-        while runtime() == .running && waited < 1_000 {
-            try await Task.sleep(for: .milliseconds(10))
-            waited += 1
-        }
+        await Thread.Executor.Test.Order.until(polling: clock) { runtime() != .running }
         let draining = runtime()
         let late = Task(executorPreference: executor) { isolated() }
 
@@ -131,11 +129,12 @@ extension Executor.Runtime.Test {
 
 extension `Thread.Executor.Runtime Tests` {
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
     func `Thread.Executor runs every accepted job and a job enqueued while draining on its thread, then terminates`() async throws {
         let executor = Thread.Executor()
         let drained = try await Executor.Runtime.Test.drain(
             executor,
+            polling: ContinuousClock(),
             isolated: { executor.isIsolatingCurrentContext() },
             runtime: { executor.runtime },
             shutdown: { executor.shutdown() }
@@ -146,11 +145,12 @@ extension `Thread.Executor.Runtime Tests` {
         #expect(drained.ended == .terminated)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
     func `Stealing runs every accepted job and a job enqueued while draining on a worker, then terminates`() async throws {
         let pool = Thread.Executor.Stealing(.init(count: 1))
         let drained = try await Executor.Runtime.Test.drain(
             pool,
+            polling: ContinuousClock(),
             isolated: { pool.isIsolatingCurrentContext() },
             runtime: { pool.runtime },
             shutdown: { pool.shutdown() }
@@ -162,7 +162,7 @@ extension `Thread.Executor.Runtime Tests` {
     }
 
     #if !os(Windows)
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
         func `Polling runs every accepted job and a job enqueued while draining on its thread, then terminates`() async throws {
             let executor = Thread.Executor.Polling(
                 source: Thread.Executor.Polling.Test.syntheticSource()
@@ -170,6 +170,7 @@ extension `Thread.Executor.Runtime Tests` {
             #expect(executor.runtime == .running)
             let drained = try await Executor.Runtime.Test.drain(
                 executor,
+                polling: ContinuousClock(),
                 isolated: { executor.isIsolatingCurrentContext() },
                 runtime: { executor.runtime },
                 shutdown: { executor.shutdown() }
@@ -181,7 +182,7 @@ extension `Thread.Executor.Runtime Tests` {
         }
     #endif
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
     func `Completion runs every accepted job and a job enqueued while draining on its thread, then terminates`() async throws {
         let executor = Thread.Executor.Completion(
             kernel: Thread.Executor.Completion.Test.syntheticKernel()
@@ -189,6 +190,7 @@ extension `Thread.Executor.Runtime Tests` {
         #expect(executor.runtime == .running)
         let drained = try await Executor.Runtime.Test.drain(
             executor,
+            polling: ContinuousClock(),
             isolated: { executor.isIsolatingCurrentContext() },
             runtime: { executor.runtime },
             shutdown: { executor.shutdown() }
@@ -233,7 +235,7 @@ extension `Thread.Executor.Runtime Tests` {
 }
 
 extension `Thread.Executor.Runtime Tests` {
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `Thread.Executor traps on a timed enqueue after shutdown and names itself`() async {
         await Thread.Executor.Test.Turn.exit.take()
         defer { Thread.Executor.Test.Turn.exit.give() }
@@ -252,7 +254,7 @@ extension `Thread.Executor.Runtime Tests` {
         }
     }
 
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `Cooperative traps on a timed enqueue after shutdown and names itself`() async {
         await Thread.Executor.Test.Turn.exit.take()
         defer { Thread.Executor.Test.Turn.exit.give() }
@@ -271,7 +273,7 @@ extension `Thread.Executor.Runtime Tests` {
         }
     }
 
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `Completion traps on a timed enqueue after shutdown and names itself`() async {
         await Thread.Executor.Test.Turn.exit.take()
         defer { Thread.Executor.Test.Turn.exit.give() }
@@ -291,7 +293,7 @@ extension `Thread.Executor.Runtime Tests` {
     }
 
     #if !os(Windows)
-        @Test
+        @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
         func `Polling traps on a timed enqueue after shutdown and names itself`() async {
             await Thread.Executor.Test.Turn.exit.take()
             defer { Thread.Executor.Test.Turn.exit.give() }

@@ -7,6 +7,7 @@
         @_spi(Syscall) import Kernel
         import Stream
         import Stream_Test_Support
+        import Standard_Library_Extensions_Test_Support
         import Testing
         import Thread_Event_Stream
 
@@ -19,7 +20,7 @@
         #endif
 
         extension Kernel.Descriptor {
-            @Suite(.timeLimit(.minutes(1)))
+            @Suite(.hang)
             struct Streams {
                 typealias Pair = Stream.Laws.Pair<Kernel.Descriptor.Reader, Kernel.Descriptor.Writer>
 
@@ -166,17 +167,23 @@
                 @Test
                 func `a deadline ends a read that waits, and the reader is usable after it`() async throws {
                     var pair = try await Self.pipes()
+                    let clock = Clock.Test()
+                    let passing = Task {
+                        try await clock.asleep()
+                        await clock.advance(by: .milliseconds(20))
+                    }
                     await #expect(throws: Clock.Interruption<Kernel.Event.Failure>.expired(.left(.cancelled))) {
-                        _ = try await ContinuousClock().within(.milliseconds(20)) { () async throws(Kernel.Event.Failure) in
+                        _ = try await clock.within(.milliseconds(20)) { () async throws(Kernel.Event.Failure) in
                             try await Stream.Laws.read(once: &pair.second.reader, maximum: 8).bytes
                         }
                     }
+                    try await passing.value
                     try await pair.first.writer.write([Byte(bitPattern: 7)].span)
                     let got = try await Stream.Laws.read(once: &pair.second.reader, maximum: 8)
                     #expect(got.bytes == [Byte(bitPattern: 7)])
                 }
 
-                @Test
+                @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
                 func `the end of the loop ends a read that waits`() async throws {
                     let events = try Kernel.Event.Actor()
                     let pipe = try Kernel.Pipe.pipe()

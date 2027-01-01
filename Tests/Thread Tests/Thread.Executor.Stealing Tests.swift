@@ -2,6 +2,7 @@ import Executor
 import Kernel_Test_Support
 import Kernel_Thread
 import Stack_Atomic
+import Standard_Library_Extensions_Test_Support
 import Synchronization
 import Testing
 
@@ -14,35 +15,10 @@ extension Thread.Executor.Stealing {
 @Suite
 struct `Thread.Executor.Stealing Tests` {}
 
-private final class OneShot: Sendable {
-    private let resumed = Atomic<Bool>(false)
-
-    func claim() -> Bool {
-        !resumed.exchange(true, ordering: .sequentiallyConsistent)
-    }
-}
-
 private final class Backlog: Sendable {
     let started = Atomic<Bool>(false)
     let released = Atomic<Bool>(false)
     let completed = Atomic<Int>(0)
-}
-
-private func withDeadline<T: Sendable>(
-    _ deadline: Swift.Duration = .seconds(15),
-    _ operation: @escaping @Sendable () async -> T
-) async -> T? {
-    let gate = OneShot()
-    return await withCheckedContinuation { (continuation: CheckedContinuation<T?, Never>) in
-        Task {
-            let value = await operation()
-            if gate.claim() { continuation.resume(returning: value) }
-        }
-        Task {
-            do { try await Task.sleep(for: deadline) } catch {}
-            if gate.claim() { continuation.resume(returning: nil) }
-        }
-    }
 }
 
 extension `Thread.Executor.Stealing Tests` {
@@ -52,7 +28,7 @@ extension `Thread.Executor.Stealing Tests` {
         pool.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.hang)
     func `more jobs than a worker deque holds all run`() async {
         let pool = Thread.Executor.Stealing(.init(count: 1))
         let backlog = Backlog()
@@ -69,14 +45,11 @@ extension `Thread.Executor.Stealing Tests` {
         }
         backlog.released.store(true, ordering: .releasing)
 
-        let completed = await withDeadline {
-            await blocker.value
-            for task in tasks {
-                await task.value
-            }
-            return backlog.completed.load(ordering: .relaxed)
+        await blocker.value
+        for task in tasks {
+            await task.value
         }
-        #expect(completed == 2048)
+        #expect(backlog.completed.load(ordering: .relaxed) == 2048)
         pool.shutdown()
     }
 
@@ -93,7 +66,7 @@ extension `Thread.Executor.Stealing Tests` {
         #expect(options.override == .ignored)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `tracked priority runs jobs correctly`() async {
         let pool = Thread.Executor.Stealing(
             .init(count: 2, override: .tracked)
@@ -114,10 +87,10 @@ extension `Thread.Executor.Stealing Tests` {
                     group.addTask(executorPreference: pool) {
                         let planted = Thread.Executor.Test.Ending.plant(ended)
                         arrived.signal()
-                        return planted && gate.wait(within: 10)
+                        return planted && gate.wait(within: .seconds(10))
                     }
                 }
-                if Thread.Executor.Test.Ending.count(arrived, count, within: 10) == count {
+                if Thread.Executor.Test.Ending.count(arrived, count, within: .seconds(10)) == count {
                     for _ in 0..<count { gate.signal() }
                 }
                 var planted = 0
@@ -126,22 +99,22 @@ extension `Thread.Executor.Stealing Tests` {
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `each stealing pool's threads live while it is held and end when its last reference goes, without shutdown`() async {
             let ended = Thread.Executor.Test.Ended()
             var held = (0..<10).map { _ in Thread.Executor.Stealing(.init(count: 4)) }
             for pool in held {
                 #expect(await Self.plant(on: pool, count: 4, ended) == 4)
             }
-            #expect(Thread.Executor.Test.Ending.count(ended, 1, within: 0) == 0)
+            #expect(Thread.Executor.Test.Ending.count(ended, 1, within: .zero) == 0)
             held.removeAll()
-            #expect(Thread.Executor.Test.Ending.count(ended, 40, within: 10) == 40)
+            #expect(Thread.Executor.Test.Ending.count(ended, 40, within: .seconds(10)) == 40)
         }
     }
 #endif
 
 extension `Thread.Executor.Stealing Tests` {
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.hang)
     func `each task the pool is given is one hop`() async {
         let pool = Thread.Executor.Stealing(.init(count: 2))
         let earlier = pool.hops.capture()
@@ -160,7 +133,7 @@ private final class Inline: TaskExecutor {
 }
 
 private final class Rendezvous: Sendable {
-    let arrived = Atomic<Int>(0)
+    let arrived = Kernel.Thread.Test.Harness(0)
     let parties: Int
 
     init(parties: Int) {
@@ -168,18 +141,18 @@ private final class Rendezvous: Sendable {
     }
 
     func meet() -> Bool {
-        _ = arrived.add(1, ordering: .sequentiallyConsistent)
-        let clock = ContinuousClock()
-        let deadline = clock.now.advanced(by: .seconds(10))
-        while arrived.load(ordering: .sequentiallyConsistent) < parties {
-            if clock.now > deadline { return false }
+        arrived.update { $0 += 1 }
+        do {
+            try arrived.wait(until: { $0 >= parties }, timeout: .seconds(10))
+        } catch {
+            return false
         }
         return true
     }
 }
 
 extension `Thread.Executor.Stealing Tests` {
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.hang)
     func `each job runs once under many producers and spawning workers`() async {
         let pool = Thread.Executor.Stealing(.init(count: 4))
         let producers = 8
@@ -210,7 +183,7 @@ extension `Thread.Executor.Stealing Tests` {
         pool.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.hang)
     func `a job spawned on a worker runs on that worker when nobody steals it`() async {
         let pool = Thread.Executor.Stealing(.init(count: 2))
         let backlog = Backlog()
@@ -235,7 +208,7 @@ extension `Thread.Executor.Stealing Tests` {
         pool.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
     func `no worker sleeps while a job waits`() async {
         let count = 4
         let pool = Thread.Executor.Stealing(.init(count: 4))
@@ -271,7 +244,7 @@ extension `Thread.Executor.Stealing Tests` {
 
 extension `Thread.Executor.Stealing Tests` {
 
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
     func `timed jobs that fall due together run on as many threads as the pool has`() async {
         let count = 3
         let pool = Thread.Executor.Stealing(.init(count: 3))
@@ -295,7 +268,7 @@ extension `Thread.Executor.Stealing Tests` {
         pool.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.hang)
     func `jobs that one worker takes from the inbox together run on as many threads as the pool has`() async {
         let count = 3
         let pool = Thread.Executor.Stealing(.init(count: 3))
@@ -320,7 +293,7 @@ extension `Thread.Executor.Stealing Tests` {
 
 extension `Thread.Executor.Stealing Tests` {
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
     func `a job that comes after a worker's last look and before its sleep wakes the worker`() {
         let crew = Thread.Executor.Stealing.Crew(workers: [], timed: .init(), followsOverride: false)
         let kept = Kept()
@@ -335,7 +308,7 @@ extension `Thread.Executor.Stealing Tests` {
         Self.run(of: crew, kept: kept)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `high jobs run before an earlier low job, which runs within the fairness bound`() async {
         let pool = Thread.Executor.Stealing(.init(count: 1))
         let order = Thread.Executor.Test.Order()
@@ -344,17 +317,18 @@ extension `Thread.Executor.Stealing Tests` {
         let tasks = await order.enqueue(
             high: 40,
             queued: { queued.count },
+            changes: queued.changes,
             start: { id, priority in Task(executorPreference: queued, priority: priority) { order.mark(id) } }
         )
         order.release()
-        await Thread.Executor.Test.Order.until { order.ran.count == 41 }
+        await order.changes.until { order.ran.count == 41 }
         #expect(order.isFair)
         await hold.value
         for task in tasks { await task.value }
         pool.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `a thief takes from its victim's highest band first`() async {
         let pool = Thread.Executor.Stealing(.init(count: 2))
         let order = Thread.Executor.Test.Order()
@@ -369,7 +343,7 @@ extension `Thread.Executor.Stealing Tests` {
             order.awaitMark()
         }
         let held = Task(executorPreference: pool) { thief.hold() }
-        await Thread.Executor.Test.Order.until { order.ran.count == 4 }
+        await order.changes.until { order.ran.count == 4 }
         #expect(order.ran.first == 3)
         await victim.value
         await held.value
@@ -379,7 +353,7 @@ extension `Thread.Executor.Stealing Tests` {
 
 extension `Thread.Executor.Stealing Tests` {
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `isolation holds on a worker thread only`() async {
         let pool = Thread.Executor.Stealing(.init(count: 2))
         #expect(pool.isIsolatingCurrentContext() == false)
@@ -390,7 +364,7 @@ extension `Thread.Executor.Stealing Tests` {
         pool.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `isolation holds on the threads of the pool that is asked, not on those of another`() async {
         let pool = Thread.Executor.Stealing(.init(count: 1))
         let other = Thread.Executor.Stealing(.init(count: 1))
@@ -408,7 +382,7 @@ extension `Thread.Executor.Stealing Tests` {
         #expect(crews.allSatisfy { $0.current == nil })
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `a pool asked for no threads has one, which runs its jobs`() async {
         let pool = Thread.Executor.Stealing(.init(count: 0))
         #expect(pool.count == 1)
@@ -451,7 +425,7 @@ extension `Thread.Executor.Stealing Tests` {
         }
     }
 
-    @Test(.timeLimit(.minutes(5)))
+    @Test(.hang)
     func `a pool whose last reference goes while its jobs still drain ends without a trap`() async {
         for round in 0..<1000 {
             let dropped = Dropped()
@@ -465,7 +439,7 @@ extension `Thread.Executor.Stealing Tests` {
 }
 
 extension `Thread.Executor.Stealing Tests` {
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `a pool whose last reference goes off its workers has stopped each worker when that ends`() {
         for round in 0..<100 {
             var pool: Thread.Executor.Stealing? = Thread.Executor.Stealing(.init(count: 4))
@@ -499,7 +473,7 @@ extension `Thread.Executor.Stealing Tests` {
         return names
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `the threads of one executor have different names`() async {
         let names = await Self.names(.init(name: "a-long-worker-name"))
         #if os(Linux)
@@ -509,13 +483,13 @@ extension `Thread.Executor.Stealing Tests` {
         #endif
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `an executor made without options names its threads stealing`() async {
         let names = await Self.names(.init())
         #expect(names == ["stealing-0", "stealing-1"])
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `a job of a worker recurses deeper than the default stack on a larger one`() async {
         let executor = Thread.Executor.Stealing(.init(count: 1, thread: .init(stack: .init(size: 67_108_864))))
         let depth = await Task(executorPreference: executor) { Thread.Executor.Test.Descent.descend(32 << 20) }.value
@@ -575,7 +549,7 @@ extension `Thread.Executor.Stealing Tests` {
         #expect(order.ran.count == 32)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `due jobs that neither a worker's deque nor a closed inbox takes still run`() async {
         let kept = Kept()
         let ran = Atomic<Int>(0)
@@ -598,7 +572,7 @@ extension `Thread.Executor.Stealing Tests` {
         #expect(ran.load(ordering: .relaxed) == 1100)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
     func `a pool that one of its own jobs shuts down ends its threads and returns`() async {
         let pool = Thread.Executor.Stealing(.init(count: 2))
         let runtime = await Task(executorPreference: pool) {
@@ -606,11 +580,11 @@ extension `Thread.Executor.Stealing Tests` {
             return pool.runtime
         }.value
         #expect(runtime == .draining)
-        await Thread.Executor.Test.Order.until { pool.runtime == .terminated }
+        await Thread.Executor.Test.Order.until(polling: ContinuousClock()) { pool.runtime == .terminated }
         #expect(pool.runtime == .terminated)
     }
 
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `a timed job that comes after shutdown stops the process, which names the executor`() async {
         await Thread.Executor.Test.Turn.exit.take()
         defer { Thread.Executor.Test.Turn.exit.give() }
@@ -632,7 +606,7 @@ extension `Thread.Executor.Stealing Tests` {
 
 extension `Thread.Executor.Stealing Tests` {
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `wakes that no worker waits for do not cut a later sleep short`() {
         let crew = Thread.Executor.Stealing.Crew(workers: [], timed: .init(), followsOverride: false)
         #expect(
@@ -721,7 +695,7 @@ extension `Thread.Executor.Stealing Tests` {
         #expect(handed, "no sleeper was called when the keeper was called away")
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
     func `two timed jobs that fall due together run on two workers`() async {
         let pool = Thread.Executor.Stealing(.init(count: 2))
         let rendezvous = Rendezvous(parties: 2)
@@ -746,7 +720,7 @@ extension `Thread.Executor.Stealing Tests` {
         ignored.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `a pool that its own job lets go runs the jobs it still holds before it is gone`() async {
         let held = Mutex<Thread.Executor.Stealing?>(Thread.Executor.Stealing(.init(count: 1)))
         let forward = held.withLock { $0.map { Forward($0) } }
@@ -760,7 +734,7 @@ extension `Thread.Executor.Stealing Tests` {
         #expect(await earlier.value)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `a job that a worker gives a pool whose queues are full and closed runs at once`() async {
         let pool = Thread.Executor.Stealing(.init(count: 1))
         let ran = Atomic<Int>(0)
@@ -776,7 +750,7 @@ extension `Thread.Executor.Stealing Tests` {
         #expect(ran.load(ordering: .relaxed) == 1030)
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
     func `a timed job counts as one hop, from outside the pool and from its own worker`() async {
         let pool = Thread.Executor.Stealing(.init(count: 1))
         let hand = { @Sendable in

@@ -175,6 +175,7 @@ let package = Package(
                 .product(name: "Kernel Event", package: "kernel", condition: .when(traits: ["Event"])),
                 .product(name: "Stream", package: "stream", condition: .when(traits: ["Event"])),
                 .product(name: "Stream Test Support", package: "stream", condition: .when(traits: ["Event"])),
+                .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions", condition: .when(traits: ["Event"])),
             ]
         ),
         .target(
@@ -225,16 +226,13 @@ let package = Package(
                     package: "linux-kernel",
                     condition: .when(platforms: [.linux], traits: ["Event", "Completion"])
                 ),
-                .product(
-                    name: "Kernel Test Support",
-                    package: "kernel",
-                    condition: .when(platforms: [.windows], traits: ["Event", "Completion"])
-                ),
+                .product(name: "Kernel Test Support", package: "kernel", condition: .when(traits: ["Event", "Completion"])),
                 .product(
                     name: "Microsoft Windows 32 Kernel Socket",
                     package: "microsoft-windows-32",
                     condition: .when(platforms: [.windows], traits: ["Event", "Completion"])
                 ),
+                .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions", condition: .when(traits: ["Event", "Completion"])),
             ]
         ),
         .testTarget(

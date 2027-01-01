@@ -4,12 +4,13 @@ import Kernel_Event
 import Kernel_Test_Support
 import Kernel_Thread
 import Stack_Atomic
+import Standard_Library_Extensions_Test_Support
 import Synchronizer
 import Testing
 
 @testable import Thread
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.hang)
 struct `Thread.Executor.Loop Tests` {
 
     private static func runs(
@@ -24,7 +25,11 @@ struct `Thread.Executor.Loop Tests` {
         return task
     }
 
-    private static func wakes(_ sleeper: Synchronizer.Blocking<1>, _ wake: @escaping @Sendable () -> Void) async {
+    private static func wakes<Source: _Concurrency.Clock<Duration>>(
+        _ sleeper: Synchronizer.Blocking<1>,
+        measuring clock: Source,
+        _ wake: @escaping @Sendable () -> Void
+    ) async {
         let hasWoken = Kernel.Thread.Test.Box(false)
         let other = Thread.Executor()
         let waker = sleeper.synchronize {
@@ -32,8 +37,8 @@ struct `Thread.Executor.Loop Tests` {
                 wake()
                 hasWoken.withLock { $0 = true }
             }
-            let deadline = ContinuousClock.now + .milliseconds(100)
-            while !hasWoken.withLock({ $0 }) && ContinuousClock.now < deadline { Kernel.Thread.yield() }
+            let deadline = clock.now.advanced(by: .milliseconds(100))
+            while !hasWoken.withLock({ $0 }) && clock.now < deadline { Kernel.Thread.yield() }
             #expect(!hasWoken.withLock { $0 })
             #expect(sleeper.wait(condition: 0, timeout: .seconds(10)))
             return waker
@@ -42,13 +47,13 @@ struct `Thread.Executor.Loop Tests` {
         other.shutdown()
     }
 
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `a wake of an inbox waits for a loop on its way to sleep, and then wakes it`() async {
         let loop = Thread.Executor.Loop(mode: .serial, followsOverride: false)
-        await Self.wakes(loop.inbox.wait) { loop.inbox.wake() }
+        await Self.wakes(loop.inbox.wait, measuring: ContinuousClock()) { loop.inbox.wake() }
     }
 
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `Completion takes a timed job among the jobs without a time once it takes no more timed ones`() async throws {
         let loop = Thread.Executor.Completion.Loop(kernel: Thread.Executor.Completion.Test.syntheticKernel())
         let isClosed = loop.timed.close()
@@ -60,7 +65,7 @@ struct `Thread.Executor.Loop Tests` {
         #expect(value == 42)
     }
 
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `a timed job sent from the thread of one Completion runs on the thread of the other`() async {
         let sender = Thread.Executor.Completion(kernel: Thread.Executor.Completion.Test.syntheticKernel()) { _ in .continue }
         let receiver = Thread.Executor.Completion(kernel: Thread.Executor.Completion.Test.syntheticKernel()) { _ in .continue }
@@ -113,7 +118,7 @@ struct `Thread.Executor.Loop Tests` {
             #expect(await tasks[0].value + tasks[1].value == 3)
         }
 
-        @Test
+        @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
         func `a timed job wakes a Completion that waits, and the next one leaves it to that wake`() async {
             let wakes = Kernel.Thread.Test.Box(0)
             let loop = Self.counted(wakes)
@@ -132,7 +137,7 @@ struct `Thread.Executor.Loop Tests` {
             #expect(await tasks[0].value + tasks[1].value == 3)
         }
 
-        @Test
+        @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
         func `Polling takes a timed job among the jobs without a time once it takes no more timed ones`() async throws {
             let loop = Thread.Executor.Polling.Loop(source: Thread.Executor.Polling.Test.syntheticSource(), followsOverride: false)
             let isClosed = loop.timed.close()
@@ -144,13 +149,13 @@ struct `Thread.Executor.Loop Tests` {
             #expect(value == 42)
         }
 
-        @Test
+        @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
         func `a wake of Polling waits for a loop on its way to sleep, and then wakes it`() async {
             let loop = Thread.Executor.Polling.Loop(source: Thread.Executor.Polling.Test.syntheticSource(), followsOverride: false)
-            await Self.wakes(loop.idle) { loop.wake() }
+            await Self.wakes(loop.idle, measuring: ContinuousClock()) { loop.wake() }
         }
 
-        @Test
+        @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
         func `a timed job sent from the thread of one Polling runs on the thread of the other`() async {
             let sender = Thread.Executor.Polling(source: Thread.Executor.Polling.Test.syntheticSource()) { _ in .continue }
             let receiver = Thread.Executor.Polling(source: Thread.Executor.Polling.Test.syntheticSource()) { _ in .continue }

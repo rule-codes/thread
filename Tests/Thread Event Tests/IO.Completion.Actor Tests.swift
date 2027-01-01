@@ -6,6 +6,7 @@
     import Thread
     #if !os(Windows)
 
+        import Standard_Library_Extensions_Test_Support
         import Testing
         @testable import Thread_Event
         @testable import Thread_Completion
@@ -24,13 +25,13 @@
 
                 @Suite struct `Unit` {
 
-                    @Test(.timeLimit(.minutes(1))) func `init with fake kernel boots executor`() async {
+                    @Test(.hang) func `init with fake kernel boots executor`() async {
                         let (actor, backend) = Kernel.Completion.Actor.fake()
                         #expect(!backend.isClosed)
                         _ = actor
                     }
 
-                    @Test(.timeLimit(.minutes(1))) func `deinit shuts down backend`() async {
+                    @Test(.hang) func `deinit shuts down backend`() async {
                         let backend: Kernel.Completion.Fake
                         do {
                             let (actor, b) = Kernel.Completion.Actor.fake()
@@ -41,7 +42,7 @@
                         #expect(backend.closed(timeout: .seconds(2)))
                     }
 
-                    @Test(.timeLimit(.minutes(1))) func `submit records in backend`() async throws {
+                    @Test(.hang) func `submit records in backend`() async throws {
                         let (actor, backend) = Kernel.Completion.Actor.fake()
                         backend.reply = { submission in
                             Kernel.Completion.Event(
@@ -54,7 +55,7 @@
                         #expect(backend.submissions.count >= 1)
                     }
 
-                    @Test(.timeLimit(.minutes(1))) func `flush is called after submit`() async throws {
+                    @Test(.hang) func `flush is called after submit`() async throws {
                         let (actor, backend) = Kernel.Completion.Actor.fake()
                         backend.reply = { submission in
                             Kernel.Completion.Event(
@@ -67,7 +68,7 @@
                         #expect(backend.flushes >= 1)
                     }
 
-                    @Test(.timeLimit(.minutes(1))) func `ID generation is monotonic`() async throws {
+                    @Test(.hang) func `ID generation is monotonic`() async throws {
                         let (actor, backend) = Kernel.Completion.Actor.fake()
                         backend.reply = { submission in
                             Kernel.Completion.Event(
@@ -86,7 +87,7 @@
 
                 @Suite struct `Edge Case` {
 
-                    @Test(.timeLimit(.minutes(1)))
+                    @Test(.hang)
                     func `rejected submission throws the kernel error`() async throws {
                         let (actor, backend) = Kernel.Completion.Actor.fake()
                         backend.reject(with: .invalidDescriptor)
@@ -97,7 +98,7 @@
                         #expect(backend.submissions.isEmpty)
                     }
 
-                    @Test(.timeLimit(.minutes(1)))
+                    @Test(.hang)
                     func `a full submission queue is flushed and the submission tried again`() async throws {
                         let (actor, backend) = Kernel.Completion.Actor.fake()
                         backend.reply = { submission in
@@ -112,7 +113,7 @@
                         #expect(backend.submissions.count == 1)
                     }
 
-                    @Test(.timeLimit(.minutes(1)))
+                    @Test(.hang)
                     func `success completion after cancel began reaches the caller`() async throws {
                         let (actor, backend) = Kernel.Completion.Actor.fake()
                         backend.response = { submission in
@@ -129,9 +130,7 @@
                                 return .failure(error)
                             }
                         }
-                        while backend.submissions.isEmpty {
-                            try await Task.sleep(for: .milliseconds(1))
-                        }
+                        await backend.recorded.until { !backend.submissions.isEmpty }
                         call.cancel()
 
                         #expect(await call.value == .success(7))
@@ -141,7 +140,7 @@
                         }
                     }
 
-                    @Test(.timeLimit(.minutes(1)))
+                    @Test(.hang)
                     func `error completion after cancel began throws cancelled`() async throws {
                         let (actor, backend) = Kernel.Completion.Actor.fake()
                         backend.response = { submission in
@@ -158,16 +157,14 @@
                                 return .failure(error)
                             }
                         }
-                        while backend.submissions.isEmpty {
-                            try await Task.sleep(for: .milliseconds(1))
-                        }
+                        await backend.recorded.until { !backend.submissions.isEmpty }
                         call.cancel()
 
                         #expect(await call.value == .failure(.cancelled))
                         #expect(backend.submissions.count == 2)
                     }
 
-                    @Test(.timeLimit(.minutes(1))) func `error CQE maps to Basic.Error`() async throws {
+                    @Test(.hang) func `error CQE maps to Basic.Error`() async throws {
                         let (actor, backend) = Kernel.Completion.Actor.fake()
                         backend.reply = { submission in
                             Kernel.Completion.Event(

@@ -2,6 +2,7 @@ import Kernel_Completion
 import Kernel_Event
 import Kernel_Test_Support
 import Kernel_Thread
+import Standard_Library_Extensions_Test_Support
 import Testing
 
 @testable import Thread
@@ -22,26 +23,26 @@ extension `Thread.Executor.Timed Tests` {
             unsafe executor.asUnownedSerialExecutor()
         }
 
-        func run() async -> Duration {
+        func run<Source: _Concurrency.Clock<Duration> & Sendable>(on clock: Source) async -> Duration {
             let executor = self.executor
-            let start = ContinuousClock.now
+            let start = clock.now
             return await withCheckedContinuation { (done: CheckedContinuation<Duration, Never>) in
                 let hand = Thread.Executor.Test.Hand(then: executor) { job in
                     precondition(executor.isIsolatingCurrentContext() == true, "the timed enqueue is on the loop's own thread")
-                    executor.enqueue(ExecutorJob(job), after: .milliseconds(100), clock: ContinuousClock())
+                    executor.enqueue(ExecutorJob(job), after: .milliseconds(100), clock: clock)
                 }
                 Task(executorPreference: hand) { @concurrent in
-                    done.resume(returning: ContinuousClock.now - start)
+                    done.resume(returning: start.duration(to: clock.now))
                 }
             }
         }
     }
 
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `Thread.Executor runs no timed job before its deadline, and two whose tolerances overlap in one wake`() async {
         let executor = Thread.Executor()
         defer { executor.shutdown() }
-        let ran = await Thread.Executor.Test.Timed.run(on: executor) { job, delay, tolerance in
+        let ran = await Thread.Executor.Test.Timed.run(on: executor, measuring: ContinuousClock()) { job, delay, tolerance in
             executor.enqueue(ExecutorJob(job), after: delay, tolerance: tolerance, clock: ContinuousClock())
         }
         #expect(Thread.Executor.Test.Timed.onTime(ran), "ran at \(ran)")
@@ -49,13 +50,13 @@ extension `Thread.Executor.Timed Tests` {
         #expect(executor.timed.wakes == 1)
     }
 
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `Thread.Executor holds a timed job enqueued on its own thread, and an instant on the suspending clock`() async {
         let executor = Thread.Executor()
         defer { executor.shutdown() }
-        let own = await Owner(executor).run()
+        let own = await Owner(executor).run(on: ContinuousClock())
         #expect(own >= .milliseconds(100), "ran at \(own)")
-        let suspending = await Thread.Executor.Test.Timed.run(on: executor) { job, delay, tolerance in
+        let suspending = await Thread.Executor.Test.Timed.run(on: executor, measuring: ContinuousClock()) { job, delay, tolerance in
             let clock = SuspendingClock()
             executor.enqueue(ExecutorJob(job), at: clock.now.advanced(by: delay), tolerance: tolerance, clock: clock)
         }
@@ -64,7 +65,7 @@ extension `Thread.Executor.Timed Tests` {
         #expect(executor.timed.wakes == 2)
     }
 
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `Thread.Executor runs a timed job that is not due when it shuts down, at once`() async {
         let executor = Thread.Executor()
         let other = Thread.Executor()
@@ -79,7 +80,7 @@ extension `Thread.Executor.Timed Tests` {
         #expect(ran.withLock { $0 })
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: [Swift.Duration(attoseconds: .max), .seconds(Int64.max)])
+    @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"), arguments: [Swift.Duration(attoseconds: .max), .seconds(Int64.max)])
     func `a job after a delay no clock can count waits, and runs when its executor shuts down`(delay: Swift.Duration) async {
         let executor = Thread.Executor()
         let pool = Thread.Executor.Stealing(.init(count: 1))
@@ -128,7 +129,7 @@ extension `Thread.Executor.Timed Tests` {
         return answer == 42 && scheduled.withLock { $0 } >= 2 && timed(target) == 2
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
     func `a timed job that an executor runs as it shuts down may schedule another, which runs too`() async {
         #expect(
             await Self.reschedules(
@@ -166,7 +167,7 @@ extension `Thread.Executor.Timed Tests` {
         #endif
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
     func `a job whose instant lies as far back as a duration reaches runs at once`() async {
         let pool = Thread.Executor.Stealing(.init(count: 1))
         for clock in [SuspendingClock(), ContinuousClock()] as [any _Concurrency.Clock<Swift.Duration>] {
@@ -178,7 +179,7 @@ extension `Thread.Executor.Timed Tests` {
         pool.shutdown()
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
     func `a job at an instant further back than a duration reaches runs at once`() async {
         let executor = Thread.Executor()
         let furthest = Swift.Duration(attoseconds: .min)
@@ -194,7 +195,7 @@ extension `Thread.Executor.Timed Tests` {
     }
 
     #if os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
-        @Test(arguments: [Swift.Duration(attoseconds: .max), .seconds(Int64.max)])
+        @Test(.bug("https://github.com/rule-codes/Issues/issues/428"), arguments: [Swift.Duration(attoseconds: .max), .seconds(Int64.max)])
         func `the delay left to an instant no clock can count is the longest wait`(delay: Swift.Duration) {
             for clock in [SuspendingClock(), ContinuousClock()] as [any _Concurrency.Clock<Swift.Duration>] {
                 #expect(Thread.Executor.Timed.Instant(after: delay, clock: clock).delay == Thread.Timeout.longest)
@@ -202,7 +203,7 @@ extension `Thread.Executor.Timed Tests` {
         }
     #endif
 
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `an instant is kept on the clock that measures it`() {
         let suspending = Thread.Executor.Timed.Instant(after: .zero, clock: SuspendingClock())
         guard case .suspending = suspending else {
@@ -254,11 +255,11 @@ extension `Thread.Executor.Timed Tests` {
         }
     }
 
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `Stealing runs no timed job before its deadline, and two whose tolerances overlap in one wake of a worker`() async {
         let pool = Thread.Executor.Stealing(.init(count: 4))
         defer { pool.shutdown() }
-        let ran = await Thread.Executor.Test.Timed.run(on: pool) { job, delay, tolerance in
+        let ran = await Thread.Executor.Test.Timed.run(on: pool, measuring: ContinuousClock()) { job, delay, tolerance in
             pool.enqueue(ExecutorJob(job), after: delay, tolerance: tolerance, clock: ContinuousClock())
         }
         #expect(Thread.Executor.Test.Timed.onTime(ran), "ran at \(ran)")
@@ -266,7 +267,7 @@ extension `Thread.Executor.Timed Tests` {
 
         let single = Thread.Executor.Stealing(.init(count: 1))
         defer { single.shutdown() }
-        let alone = await Thread.Executor.Test.Timed.run(on: single) { job, delay, tolerance in
+        let alone = await Thread.Executor.Test.Timed.run(on: single, measuring: ContinuousClock()) { job, delay, tolerance in
             single.enqueue(ExecutorJob(job), after: delay, tolerance: tolerance, clock: ContinuousClock())
         }
         #expect(Thread.Executor.Test.Timed.onTime(alone), "ran at \(alone)")
@@ -274,11 +275,11 @@ extension `Thread.Executor.Timed Tests` {
         #expect(single.timed.wakes == 1)
     }
 
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `Cooperative runs no timed job before its deadline, and two whose tolerances overlap in one wake`() async throws {
         let cooperative = Thread.Executor.Cooperative()
         let running = try Thread.Executor.Test.spawn { try cooperative.run() }
-        let ran = await Thread.Executor.Test.Timed.run(on: cooperative) { job, delay, tolerance in
+        let ran = await Thread.Executor.Test.Timed.run(on: cooperative, measuring: ContinuousClock()) { job, delay, tolerance in
             cooperative.enqueue(ExecutorJob(job), after: delay, tolerance: tolerance, clock: ContinuousClock())
         }
         cooperative.stop()
@@ -289,7 +290,7 @@ extension `Thread.Executor.Timed Tests` {
     }
 
     #if !(os(macOS) || os(iOS) || os(tvOS) || os(watchOS) || os(visionOS))
-        @Test
+        @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
         func `Main.shared runs no timed job before its deadline, and two whose tolerances overlap in one wake`() async {
             await Thread.Executor.Test.Turn.exit.take()
             defer { Thread.Executor.Test.Turn.exit.give() }
@@ -297,7 +298,7 @@ extension `Thread.Executor.Timed Tests` {
             await #expect(processExitsWith: .success) {
                 let main = Thread.Executor.Main.shared
                 let running = try Thread.Executor.Test.spawn { try main.run() }
-                let ran = await Thread.Executor.Test.Timed.run(on: main) { job, delay, tolerance in
+                let ran = await Thread.Executor.Test.Timed.run(on: main, measuring: ContinuousClock()) { job, delay, tolerance in
                     main.enqueue(ExecutorJob(job), after: delay, tolerance: tolerance, clock: ContinuousClock())
                 }
                 main.stop()
@@ -309,21 +310,21 @@ extension `Thread.Executor.Timed Tests` {
     #endif
 
     #if !os(Windows)
-        @Test
+        @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
         func `Polling runs no timed job before its deadline, and two whose tolerances overlap in one wake`() async throws {
             let executor = Thread.Executor.Polling(source: try Kernel.Event.Source.platform()) { events in
                 do { try events { _ in } } catch {}
                 return .continue
             }
             defer { executor.shutdown() }
-            let ran = await Thread.Executor.Test.Timed.run(on: executor) { job, delay, tolerance in
+            let ran = await Thread.Executor.Test.Timed.run(on: executor, measuring: ContinuousClock()) { job, delay, tolerance in
                 executor.enqueue(ExecutorJob(job), after: delay, tolerance: tolerance, clock: ContinuousClock())
             }
             #expect(Thread.Executor.Test.Timed.onTime(ran), "ran at \(ran)")
             #expect(executor.timed.jobs == 2)
             #expect(executor.timed.wakes == 1)
 
-            let suspending = await Thread.Executor.Test.Timed.run(on: executor) { job, delay, tolerance in
+            let suspending = await Thread.Executor.Test.Timed.run(on: executor, measuring: ContinuousClock()) { job, delay, tolerance in
                 executor.enqueue(ExecutorJob(job), after: delay, tolerance: tolerance, clock: SuspendingClock())
             }
             #expect(Thread.Executor.Test.Timed.onTime(suspending), "ran at \(suspending)")
@@ -331,7 +332,7 @@ extension `Thread.Executor.Timed Tests` {
         }
     #endif
 
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `Completion runs no timed job before its deadline, and two whose tolerances overlap in one wake`() async {
         let kernel: Kernel.Completion
         do {
@@ -344,7 +345,7 @@ extension `Thread.Executor.Timed Tests` {
             return .continue
         }
         defer { executor.shutdown() }
-        let ran = await Thread.Executor.Test.Timed.run(on: executor) { job, delay, tolerance in
+        let ran = await Thread.Executor.Test.Timed.run(on: executor, measuring: ContinuousClock()) { job, delay, tolerance in
             executor.enqueue(ExecutorJob(job), after: delay, tolerance: tolerance, clock: ContinuousClock())
         }
         #expect(Thread.Executor.Test.Timed.onTime(ran), "ran at \(ran)")

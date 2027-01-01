@@ -3,6 +3,7 @@
 
     #if !os(Windows)
         @_spi(Syscall) import Kernel
+        import Kernel_Test_Support
         import Testing
         import Thread
 

@@ -1,9 +1,10 @@
 import Stack_Atomic
+import Standard_Library_Extensions_Test_Support
 import Testing
 
 @testable import Thread
 
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.hang)
 struct `Thread.Executor.Wait.Inbox Tests` {
 
     private final class Holder: Sendable {
@@ -23,7 +24,7 @@ struct `Thread.Executor.Wait.Inbox Tests` {
         }
     }
 
-    @Test
+    @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
     func `a timed job that comes when only jobs without a time are still taken runs among them`() async {
         let holder = Holder()
         let untimed = Thread.Executor.Test.Hand { #expect(holder.push($0)) }

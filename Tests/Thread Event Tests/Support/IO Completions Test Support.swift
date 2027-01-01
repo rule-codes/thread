@@ -41,6 +41,7 @@
                 private let state = Mutex(State())
                 private let running = Thread.Gate()
                 private let ended = Thread.Gate()
+                let recorded = Kernel.Event.Fake.Changes()
 
                 init(held: Bool = false) {
                     if !held {
@@ -115,6 +116,7 @@
                     }
                     return nil
                 }
+                recorded.changed()
                 if let failure {
                     throw failure
                 }

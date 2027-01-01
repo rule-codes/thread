@@ -3,14 +3,15 @@
 
     #if !os(Windows)
         @_spi(Syscall) import Kernel
+        import Standard_Library_Extensions_Test_Support
         import Testing
 
         @_spi(Testing) @testable import Thread_Event
 
-        @Suite(.timeLimit(.minutes(1)))
+        @Suite(.hang)
         struct `Kernel.Event.Actor.Waiting Tests` {
 
-            @Test
+            @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
             func `a cancelled wait for another interest than read or write leaves no registration behind`() async throws {
                 let controller = Kernel.Event.Fake.Controller()
                 let actor = Kernel.Event.Actor(source: Kernel.Event.Fake.make(controller: controller))
@@ -22,7 +23,9 @@
                         return nil
                     } catch { return error }
                 }
-                while await actor.registrations.isEmpty { try await Task.sleep(for: .milliseconds(1)) }
+                while await actor.registrations.isEmpty {
+                    try await Task.sleep(for: .milliseconds(1))
+                }
                 waiting.cancel()
 
                 #expect(await waiting.value == .left(.cancelled))

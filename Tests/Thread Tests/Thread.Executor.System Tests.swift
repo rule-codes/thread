@@ -100,11 +100,11 @@
             for task in tasks { await task.value }
         }
 
-        @Test
+        @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
         func `a job with a deadline runs no earlier than it, and two whose tolerances overlap in one wake`() async {
             let system = Thread.Executor.System()
             defer { system.shutdown() }
-            let ran = await Thread.Executor.Test.Timed.run(on: system) { job, delay, tolerance in
+            let ran = await Thread.Executor.Test.Timed.run(on: system, measuring: ContinuousClock()) { job, delay, tolerance in
                 system.enqueue(ExecutorJob(job), after: delay, tolerance: tolerance, clock: ContinuousClock())
             }
             #expect(Thread.Executor.Test.Timed.onTime(ran), "ran at \(ran)")
@@ -112,7 +112,7 @@
             #expect(system.timed.wakes == 1)
         }
 
-        @Test
+        @Test(.bug("https://github.com/rule-codes/Issues/issues/428"))
         func `a timed job that is not due when the executor shuts down runs at once`() async {
             let system = Thread.Executor.System()
             let other = Thread.Executor()

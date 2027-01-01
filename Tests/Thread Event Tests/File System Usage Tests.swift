@@ -5,6 +5,7 @@
     import Kernel
     import Memory
     import Synchronization
+    import Standard_Library_Extensions_Test_Support
     import Testing
     import Thread
 
@@ -103,7 +104,7 @@
 
     extension File.Test.Integration {
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `full read lifecycle: open → read → close`() async throws {
             let recorder = Recorder()
             let io = fake(recorder: recorder)
@@ -124,7 +125,7 @@
             )
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test(.hang)
         func `path-based ops are first-class — no fd involved`() async throws {
             let recorder = Recorder()
             let io = fake(recorder: recorder)

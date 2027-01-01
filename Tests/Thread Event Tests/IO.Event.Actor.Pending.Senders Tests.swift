@@ -8,6 +8,7 @@
     #if !os(Windows)
         import Async_Channel
         import Ownership
+        import Standard_Library_Extensions_Test_Support
         import Testing
 
         @_spi(Syscall) @testable import Thread_Event
@@ -23,7 +24,7 @@
         }
 
         extension Kernel.Event.Actor.Pending.Senders.Test.Unit {
-            @Test(.timeLimit(.minutes(1)))
+            @Test(.hang)
             func `remove closes only the exact sender and preserves ordered survivors`() async throws(Async
                 .Channel<Kernel.Event, Never>.Interruption)
             {
@@ -53,7 +54,7 @@
                 #expect(senders.read.isEmpty)
             }
 
-            @Test(.timeLimit(.minutes(1)), arguments: [Kernel.Event.Interest.read, .write, .priority])
+            @Test(.hang, arguments: [Kernel.Event.Interest.read, .write, .priority])
             func `each interest has its own senders, which an event, a removal and a close end`(
                 _ interest: Kernel.Event.Interest
             ) async throws(Async.Channel<Kernel.Event, Never>.Interruption) {

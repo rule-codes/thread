@@ -4,8 +4,8 @@
     import Memory
     import Thread
     #if !os(Windows)
+        import Kernel_Test_Support
         @_spi(Syscall) @_spi(Internal) import Kernel
-        import Synchronization
 
         @_spi(Syscall) @testable import Thread_Event
         @_spi(Syscall) @testable import Thread_Completion
@@ -19,7 +19,7 @@
 
             static func make(controller: Controller) -> Kernel.Event.Source {
                 let fakeWakeup = Kernel.Wakeup.Channel {
-                    controller.state.withLock { $0.wakeupPending = true }
+                    controller.state.update { $0.wakeupPending = true }
                 }
 
                 let driver = Kernel.Event.Driver(
@@ -60,10 +60,10 @@
                     },
                     poll: {
                         (
-                            _: Clock.Continuous.Deadline?,
+                            deadline: Clock.Continuous.Deadline?,
                             output: inout [Kernel.Event]
                         ) throws(Kernel.Event.Driver.Error) -> Int in
-                        try controller.poll(into: &output)
+                        try controller.poll(into: &output, until: deadline)
                     },
                     close: {
                         controller.close()
@@ -77,11 +77,11 @@
         extension Kernel.Event.Fake {
 
             final class Controller: Sendable {
-                // SAFETY: a Mutex, not an actor: these fields change together in one step with no await inside; no atomic holds them.
-                let state: Mutex<State>
+                let arms = Kernel.Event.Fake.Changes()
+                let state: Kernel.Thread.Test.Harness<State>
 
                 init() {
-                    self.state = Mutex(State())
+                    self.state = .init(State())
                 }
             }
         }
@@ -126,19 +126,19 @@
             }
 
             func pushEvent(_ event: Kernel.Event) {
-                state.withLock { $0.pendingEvents.append(event) }
+                state.update { $0.pendingEvents.append(event) }
             }
 
             func pushEvents(_ events: [Kernel.Event]) {
-                state.withLock { $0.pendingEvents.append(contentsOf: events) }
+                state.update { $0.pendingEvents.append(contentsOf: events) }
             }
 
             func simulateShutdown() {
-                state.withLock { $0.isShutdown = true }
+                state.update { $0.isShutdown = true }
             }
 
             func failNextPoll(with error: Kernel.Event.Driver.Error) {
-                state.withLock { $0.nextPollError = error }
+                state.update { $0.nextPollError = error }
             }
 
             func failNextArm(with error: Kernel.Event.Driver.Error) {
@@ -231,12 +231,21 @@
                         error = next
                     }
                 }
+                arms.changed()
                 if let error { throw error }
             }
 
-            func poll(into buffer: inout [Kernel.Event]) throws(Kernel.Event.Driver.Error) -> Int {
+            func poll(
+                into buffer: inout [Kernel.Event],
+                until deadline: Clock.Continuous.Deadline?
+            ) throws(Kernel.Event.Driver.Error) -> Int {
                 var pollError: Kernel.Event.Driver.Error?
-                var idle = false
+                do {
+                    try state.wait(
+                        until: { $0.wakeupPending || !$0.pendingEvents.isEmpty || $0.nextPollError != nil },
+                        timeout: deadline.flatMap { $0.remaining(at: Clock.Continuous.now) } ?? .seconds(10)
+                    )
+                } catch {}
                 let count = state.withLock { state -> Int in
                     if let error = state.nextPollError {
                         state.nextPollError = nil
@@ -251,11 +260,9 @@
                     state.pendingEvents = []
                     let count = min(events.count, buffer.count)
                     for i in 0..<count { buffer[i] = events[i] }
-                    idle = count == 0
                     return count
                 }
                 if let pollError { throw pollError }
-                if idle { Kernel.Thread.sleep(.milliseconds(1)) }
                 return count
             }
 

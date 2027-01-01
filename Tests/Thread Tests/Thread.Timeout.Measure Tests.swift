@@ -1,4 +1,5 @@
 import Kernel_Thread
+import Standard_Library_Extensions_Test_Support
 import Synchronization
 import Testing
 
@@ -6,7 +7,7 @@ import Testing
 
 @Suite
 struct `Thread.Timeout.Measure Tests` {
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
     func `a pause the kernel measures lasts its limit`() async {
         let clock = ContinuousClock()
         let start = clock.now
@@ -14,7 +15,7 @@ struct `Thread.Timeout.Measure Tests` {
         #expect(clock.now - start >= .milliseconds(100))
     }
 
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.hang)
     func `an answer that never comes ends at a limit the kernel measures`() async {
         let expired = `Thread.Timeout Tests`.Count()
         let answer: Int? = await Thread.Timeout.answer(
