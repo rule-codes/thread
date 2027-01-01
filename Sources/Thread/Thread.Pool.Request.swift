@@ -42,8 +42,10 @@ extension Thread.Pool.Request: Thread.Pool.Work where T: ~Copyable {
         // REASON: the operation runs on the pool's thread past a timeout or a cancellation, which only stop the wait; Lifecycle counts it until finish(), and shutdown() waits for that count.
         Task<Void, Never>(executorPreference: pool.executors.next()) {
             self.execute()
-            pool.lifecycle.resolve(ObjectIdentifier(self))?.end(with: nil)
-            pool.lifecycle.finish()?.start(on: pool)
+            let delivery = pool.lifecycle.resolve(ObjectIdentifier(self))
+            let next = pool.lifecycle.finish()
+            delivery?.end(with: nil)
+            next?.start(on: pool)
         }
     }
 }

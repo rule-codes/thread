@@ -918,3 +918,14 @@ extension Thread.Pool.Test.`Edge Case` {
         #expect(pool.executors.runtime == .terminated)
     }
 }
+
+extension Thread.Pool.Test.`Edge Case` {
+    @Test
+    func `a run that returned has given its place back`() async throws(Thread.Pool.Error) {
+        let pool = Thread.Pool(.init(workers: .init(1), admitted: .init(UInt(1)), queued: .init(UInt(0))))
+        defer { pool.shutdown() }
+        for value in 0..<10_000 {
+            #expect(try await pool.run { value } == value)
+        }
+    }
+}
