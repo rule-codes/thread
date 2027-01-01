@@ -297,7 +297,7 @@ extension `Thread.Executor.Stealing Tests` {
     func `a job that comes after a worker's last look and before its sleep wakes the worker`() {
         let crew = Thread.Executor.Stealing.Crew(workers: [], timed: .init(), followsOverride: false)
         let kept = Kept()
-        Self.schedule(on: crew, kept: kept, after: .seconds(10))
+        Self.schedule(on: crew, kept: kept, after: .seconds(10), clock: ContinuousClock())
         let start = ContinuousClock.now
         let slept = crew.sleep {
             crew.notify()
@@ -510,10 +510,15 @@ extension `Thread.Executor.Stealing Tests` {
         }
     }
 
-    private static func schedule(on crew: Thread.Executor.Stealing.Crew, kept: Kept, after delay: Swift.Duration) {
+    private static func schedule<Source: _Concurrency.Clock<Swift.Duration>>(
+        on crew: Thread.Executor.Stealing.Crew,
+        kept: Kept,
+        after delay: Swift.Duration,
+        clock: Source
+    ) {
         Task(executorPreference: kept) {}
         if let job = kept.jobs.withLock({ $0.last }) {
-            crew.schedule(job, at: .init(after: delay, clock: ContinuousClock()), tolerance: .zero)
+            crew.schedule(job, at: .init(after: delay, clock: clock), tolerance: .zero)
         }
     }
 
@@ -606,7 +611,7 @@ extension `Thread.Executor.Stealing Tests` {
 
 extension `Thread.Executor.Stealing Tests` {
 
-    @Test(.hang)
+    @Test(.hang, .bug("https://github.com/rule-codes/Issues/issues/428"))
     func `wakes that no worker waits for do not cut a later sleep short`() {
         let crew = Thread.Executor.Stealing.Crew(workers: [], timed: .init(), followsOverride: false)
         #expect(
@@ -624,7 +629,7 @@ extension `Thread.Executor.Stealing Tests` {
         )
         let kept = Kept()
         let start = Clock.Continuous.now
-        Self.schedule(on: crew, kept: kept, after: .milliseconds(50))
+        Self.schedule(on: crew, kept: kept, after: .milliseconds(50), clock: ContinuousClock())
         #expect(crew.sleep { false })
         #expect(Clock.Continuous.now.offset - start.offset >= .milliseconds(50))
         Self.run(of: crew, kept: kept)
@@ -667,7 +672,7 @@ extension `Thread.Executor.Stealing Tests` {
         var handed = false
         for _ in 0..<20 where !handed {
             let crew = Thread.Executor.Stealing.Crew(workers: [], timed: .init(), followsOverride: false)
-            Self.schedule(on: crew, kept: kept, after: .seconds(3600))
+            Self.schedule(on: crew, kept: kept, after: .seconds(3600), clock: ContinuousClock())
             let first = Thread.Gate()
             let second = Thread.Gate()
             let called = Atomic<Bool>(false)
@@ -677,7 +682,7 @@ extension `Thread.Executor.Stealing Tests` {
             }
             first.wait()
             try await Task.sleep(for: .milliseconds(10))
-            Self.schedule(on: crew, kept: kept, after: .seconds(7200))
+            Self.schedule(on: crew, kept: kept, after: .seconds(7200), clock: ContinuousClock())
             let sleeper = Kernel.Thread.trap(.init(), crew) { crew in
                 crew.notify()
                 _ = crew.sleep { false }

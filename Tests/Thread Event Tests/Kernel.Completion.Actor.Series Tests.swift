@@ -9,7 +9,7 @@
         @_spi(Syscall) @testable import Kernel
         @testable import Thread_Completion
 
-        @Suite(.serialized, .enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"))
+        @Suite(.enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"))
         struct `Kernel.Completion.Actor.Series Tests` {
 
             final class Client: Sendable {

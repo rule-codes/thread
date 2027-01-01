@@ -9,7 +9,7 @@
         @testable import Thread_Event
         @testable import Thread_Completion
 
-        @Suite(.serialized)
+        @Suite
         enum `Kernel.Event.Actor.Edge Tests` {
             @Suite struct Unit {}
             @Suite struct Integration {}

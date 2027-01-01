@@ -12,7 +12,7 @@
         @testable import Thread_Completion
         @testable import Thread_Event
 
-        @Suite(.serialized, .enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"))
+        @Suite(.enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"))
         struct `Kernel.Lease Tests` {
 
             static let message: [Byte] = Array("lease".utf8).map { Byte($0) }

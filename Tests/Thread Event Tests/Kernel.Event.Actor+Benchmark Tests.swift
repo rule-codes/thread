@@ -22,7 +22,7 @@
         }
 
         extension Kernel.Event.Actor.Test {
-            @Suite(.serialized)
+            @Suite
             struct Performance {}
         }
 
@@ -79,7 +79,7 @@
 
         #if os(Linux)
             extension Kernel.Completion.Actor.Test {
-                @Suite(.serialized, .enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"))
+                @Suite(.enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"))
                 struct Performance {}
             }
 

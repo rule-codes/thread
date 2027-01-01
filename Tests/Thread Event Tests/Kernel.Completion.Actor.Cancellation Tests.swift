@@ -9,7 +9,7 @@
         @_spi(Syscall) @testable import Kernel
         @testable import Thread_Completion
 
-        @Suite(.serialized, .enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"), .hang)
+        @Suite(.enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"), .hang)
         struct `Kernel.Completion.Actor.Cancellation Tests` {
 
             @Test

@@ -9,7 +9,7 @@
         @testable import Thread_Completion
         @testable import Thread_Event
 
-        @Suite(.serialized, .enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"))
+        @Suite(.enabled(if: Kernel.IO.Uring.isSupported, "the kernel refuses io_uring"))
         struct `Kernel.Completion.Actor.Send Tests` {
 
             struct Pair: ~Copyable {

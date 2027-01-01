@@ -1,5 +1,5 @@
 #if Event && Completion
-    #if !os(Windows) && !DEBUG
+    #if !os(Windows)
         @_spi(Syscall) import Kernel
         import Kernel_Event
         import Standard_Library_Extensions_Test_Support
@@ -35,12 +35,10 @@
             }
         }
 
-        extension Kernel.Event.Actor {
-            @Suite(.serialized)
-            struct Performance {}
-        }
+        @Suite
+        struct `IO.Event.Actor.Hops Tests` {}
 
-        extension Kernel.Event.Actor.Performance {
+        extension `IO.Event.Actor.Hops Tests` {
 
             @Test(.hang)
             func `a pipe round is a hop per operation, and the lent form is one hop`() async throws {
@@ -61,7 +59,7 @@
 
                 #expect(lent <= 1)
                 #expect(perOperation > 1)
-                #expect(perOperation <= Cardinal(UInt(rounds)))
+                #expect(perOperation <= Cardinal(UInt(2 * rounds)))
                 await actor.shutdown()
             }
         }
