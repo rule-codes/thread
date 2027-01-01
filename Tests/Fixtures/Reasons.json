@@ -57,24 +57,24 @@
   },
   {
     "place": "Sources/Thread/Thread.Executor.Stealing.Crew.swift Thread.Executor.Stealing.Crew.notify call",
-    "digest": "8fd13f08265a1e28",
+    "digest": "2e542bb7a50884be",
     "claim": "unnoticeable",
     "reason": "What a fence orders is when one processor sees a write of another; no input and no answer shows it. A push into the inbox is a compare-exchange, itself a full barrier on the processors the tests run on. A job in a worker's own deque is run by that worker after its current one, so without the fence it only waits longer for a thread that could have been woken.",
-    "writer": 9924
+    "writer": 12089
   },
   {
     "place": "Sources/Thread/Thread.Executor.Stealing.Crew.swift Thread.Executor.Stealing.Crew.sleep call",
-    "digest": "968d2609cf10ce14",
+    "digest": "1b40e20edc7428ca",
     "claim": "unnoticeable",
     "reason": "`wrappingAdd` before it is itself sequentially consistent, a full barrier on the processors the tests run on. The fence states the order for the others, and no input and no answer shows it.",
-    "writer": 9924
+    "writer": 12089
   },
   {
     "place": "Sources/Thread/Thread.Executor.Stealing.Crew.swift Thread.Executor.Stealing.Crew.sleep call",
-    "digest": "850c299970db7f8e",
+    "digest": "619cbf9d8dce38f0",
     "claim": "unnoticeable",
-    "reason": "`sleepers` only spares `notify` the lock when nobody sleeps. When it stays above zero, `notify` takes the lock each time and finds `permits` and `asleep` there, which alone decide the wake: the same answer, slower.",
-    "writer": 9924
+    "reason": "`sleepers` only spares `notify` the lock when nobody sleeps. When it stays above zero, `notify` takes the lock each time and finds `permits`, `asleep` and the keeper there, which alone decide the wake: the same answer, slower.",
+    "writer": 12089
   },
   {
     "place": "Sources/Thread/Thread.Executor.Stealing.Worker.Owner.swift Thread.Executor.Stealing.Worker.Owner.nextRandom result",

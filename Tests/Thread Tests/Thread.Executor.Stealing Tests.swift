@@ -538,7 +538,7 @@ extension `Thread.Executor.Stealing Tests` {
 
     private static func schedule(on crew: Thread.Executor.Stealing.Crew, kept: Kept, after delay: Swift.Duration) {
         Task(executorPreference: kept) {}
-        for job in kept.jobs.withLock({ $0 }) {
+        if let job = kept.jobs.withLock({ $0.last }) {
             crew.schedule(job, at: .init(after: delay, clock: ContinuousClock()), tolerance: .zero)
         }
     }
@@ -703,6 +703,7 @@ extension `Thread.Executor.Stealing Tests` {
             }
             first.wait()
             try await Task.sleep(for: .milliseconds(10))
+            Self.schedule(on: crew, kept: kept, after: .seconds(7200))
             let sleeper = Kernel.Thread.trap(.init(), crew) { crew in
                 crew.notify()
                 _ = crew.sleep { false }

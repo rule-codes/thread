@@ -102,11 +102,9 @@ extension Thread.Executor.Stealing.Crew {
     }
 
     private func retime(_ idle: inout Idle) -> Idle.Call? {
-        guard let earliest = idle.schedules.earliest else {
-            due.store(.max, ordering: .releasing)
-            return nil
-        }
-        due.store(earliest.offset.ticks, ordering: .releasing)
+        let earliest = idle.schedules.earliest
+        due.store(earliest.map(\.offset.ticks) ?? .max, ordering: .releasing)
+        guard let earliest else { return nil }
         guard let keeper = idle.keeper else { return idle.permit() }
         return earliest < keeper ? idle.rouse() : nil
     }
@@ -157,14 +155,15 @@ extension Thread.Executor.Stealing.Crew {
     }
 
     private func keep(until deadline: Clock.Continuous.Instant) {
-        let call = idle.wait(condition: 1, until: .at(deadline)) { idle, expired -> Idle.Call?? in
+        var successor: Idle.Call?
+        _ = idle.wait(condition: 1, until: .at(deadline)) { idle, expired -> Void? in
             guard idle.roused || shutdown.isSet || expired else { return nil }
-            let next = idle.roused ? idle.permit() : nil
+            if idle.roused { successor = idle.permit() }
             idle.roused = false
             idle.keeper = nil
-            return .some(next)
+            return ()
         }
-        signal(call ?? nil)
+        signal(successor)
     }
 }
 
