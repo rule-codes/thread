@@ -1,25 +1,18 @@
 #if (os(macOS) || os(Linux)) && !DEBUG
     @_spi(Syscall) import Kernel
+    import Kernel_Memory_Allocation
     import Memory
     import Testing
     @_spi(Testing) import Thread_Event
 
-    #if os(macOS)
-        import Apple_Darwin
-        import Apple_Darwin_Memory
-    #else
-        import Linux_Kernel
-        import Linux_Kernel_Memory_Standard
-    #endif
-
     extension Kernel.Event.Actor {
 
         static var allocations: Swift.UInt {
-            #if os(macOS)
-                Apple.Darwin.Memory.Allocation.Count.capture().calls.rawValue
-            #else
-                Linux.Kernel.Memory.Allocation.Count.capture().calls.rawValue
-            #endif
+            do {
+                return try Memory.Allocation.Count.capture().calls.rawValue
+            } catch {
+                preconditionFailure("allocations are not counted: \(error)")
+            }
         }
 
         func allocations(

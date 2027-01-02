@@ -1,8 +1,8 @@
 #if (os(macOS) || os(Linux)) && !DEBUG
     #if os(Linux)
         @_spi(Syscall) import Kernel
+        import Kernel_Memory_Allocation
         import Linux_Kernel
-        import Linux_Kernel_Memory_Standard
         import Memory
         import Testing
         import Thread_Completion
@@ -10,7 +10,11 @@
         extension Kernel.Completion.Actor {
 
             static var allocations: Swift.UInt {
-                Linux.Kernel.Memory.Allocation.Count.capture().calls.rawValue
+                do {
+                    return try Memory.Allocation.Count.capture().calls.rawValue
+                } catch {
+                    preconditionFailure("allocations are not counted: \(error)")
+                }
             }
 
             func allocations(leases rounds: Int) async throws(Kernel.Lease.Error) -> Swift.UInt {
