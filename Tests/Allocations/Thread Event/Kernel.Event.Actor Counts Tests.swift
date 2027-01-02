@@ -8,7 +8,7 @@
     extension Kernel.Event.Actor {
 
         static var allocations: Swift.UInt {
-            do {
+            do throws(Memory.Allocation.Count.Error) {
                 return try Memory.Allocation.Count.capture().calls.rawValue
             } catch {
                 preconditionFailure("allocations are not counted: \(error)")
