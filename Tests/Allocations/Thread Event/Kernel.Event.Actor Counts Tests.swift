@@ -18,7 +18,7 @@
             #if os(macOS)
                 Apple.Darwin.Memory.Allocation.Count.capture().calls.rawValue
             #else
-                Linux.Memory.Allocation.Count.capture().calls.rawValue
+                Linux.Kernel.Memory.Allocation.Count.capture().calls.rawValue
             #endif
         }
 

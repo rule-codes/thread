@@ -10,7 +10,7 @@
         extension Kernel.Completion.Actor {
 
             static var allocations: Swift.UInt {
-                Linux.Memory.Allocation.Count.capture().calls.rawValue
+                Linux.Kernel.Memory.Allocation.Count.capture().calls.rawValue
             }
 
             func allocations(leases rounds: Int) async throws(Kernel.Lease.Error) -> Swift.UInt {
